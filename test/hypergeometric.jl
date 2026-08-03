@@ -2,6 +2,8 @@ using Test
 using SoleDecisionTrees
 const SDT = SoleDecisionTrees
 
+using StatsBase: mean
+
 using Random
 
 @testset "hypergeometric" begin
