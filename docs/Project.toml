@@ -1,3 +1,6 @@
 [deps]
 Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
 SoleDecisionTrees = "9eb65cc3-76f4-4139-8277-49b43858aab4"
+
+[compat]
+Documenter = "1.17.0"
