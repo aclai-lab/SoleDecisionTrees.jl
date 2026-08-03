@@ -9,6 +9,15 @@ Documentation for [SoleDecisionTrees](https://github.com/aclai-lab/SoleDecisionT
 ```@index
 ```
 
-```@autodocs
-Modules = [SoleDecisionTrees]
-```
+---
+
+## License
+
+MIT License
+
+---
+
+## About
+
+Developed by the [ACLAI Lab](https://aclai.unife.it/en/) @
+University of Ferrara.
