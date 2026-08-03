@@ -1,0 +1,10 @@
+# This file is machine-generated - editing it directly is not advised
+
+julia_version = "1.12.6"
+manifest_format = "2.0"
+project_hash = "ef34092d5120db4d4399483719ad90e968c9ffe5"
+
+[[deps.SoleDecisionTrees]]
+path = "."
+uuid = "9eb65cc3-76f4-4139-8277-49b43858aab4"
+version = "1.0.0-DEV"
