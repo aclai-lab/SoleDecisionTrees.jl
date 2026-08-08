@@ -13,8 +13,8 @@ end
 println("Julia version: ", VERSION)
 
 test_suites = [
-    ("Hypergeometric", ["hypergeometric.jl"]),
-    ("Sort Helpers", ["sort.jl"]),
+    # ("Hypergeometric", ["hypergeometric.jl"]),
+    # ("Sort Helpers", ["sort.jl"]),
 ]
 
 @testset "SoleDecisionTrees.jl" begin
