@@ -1,13 +1,4 @@
 # ---------------------------------------------------------------------------- #
-#                                   types                                      #
-# ---------------------------------------------------------------------------- #
-abstract type AbstractMethod end
-abstract type Classifier <: AbstractMethod end
-abstract type Regressor <: AbstractMethod end
-
-const AvailLossClassifier = [:entropy, :gini]
-
-# ---------------------------------------------------------------------------- #
 #                  decision tree classifier config struct                      #
 # ---------------------------------------------------------------------------- #
 struct DecisionTree{M<:AbstractMethod,U<:Unsigned} <: AbstractConfig

@@ -3,7 +3,7 @@ module SoleDecisionTrees
 using SoleModels: Label, CLabel, RLabel
 
 using StatsBase: counts
-using LinearAlgebra: I
+using LinearAlgebra: I, dot
 
 using CategoricalArrays
 using DataFrames
@@ -14,9 +14,11 @@ using Random
 # ---------------------------------------------------------------------------- #
 abstract type AbstractConfig end
 
-# temporary working buffers used while evaluating a split candidate for a node
-# abstract type AbstractSplit end
-# abstract type LossFunction end
+abstract type AbstractMethod end
+abstract type Classifier <: AbstractMethod end
+abstract type Regressor <: AbstractMethod end
+
+const AvailLossClassifier = [:entropy, :gini]
 
 const Float = Union{Float32,Float64}
 

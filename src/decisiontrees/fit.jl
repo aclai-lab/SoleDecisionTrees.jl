@@ -36,13 +36,15 @@ function weights(
 )
     n = length(y)
     cnts = counts(y, nclass)
+    class_w = T.((n / nclass) ./ cnts)
+
 
     return if allequal(cnts)
-        ones(T, n)
+        ones(T, n), class_w
     else
         class_w = T.((n / nclass) ./ cnts)
         w = class_w[y]
-        w ./ sum(w)
+        w ./ sum(w), class_w
     end
 end
 
@@ -64,9 +66,10 @@ function fit(
 
     y_coded, cnames = levels(y, U)
     nclass = length(cnames)
-    loss_matrix = ones(Float32, nclass, nclass) - I(nclass) .* 1
-    wt = weights(y_coded, nclass)
+    wt, class_weights = weights(y_coded, nclass)
     cross_val = cross_validation(config.cross_val, nobs, config.rng)
+
+    # num_resp, mstate = classifier_init(nobs, y, parms, wt)
 
     # ncat credo serva a selezionare le colonne che hanno dati categorici.
     # in teoria, datatreatments dovrebbe già risolverlo
