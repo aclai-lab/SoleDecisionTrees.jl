@@ -1,15 +1,14 @@
 # ---------------------------------------------------------------------------- #
 #                  decision tree classifier config struct                      #
 # ---------------------------------------------------------------------------- #
-struct DecisionTree{M<:AbstractMethod,U<:Unsigned} <: AbstractConfig
+mutable struct DecisionTree{M<:AbstractMethod,U<:Unsigned} <: AbstractConfig
     loss::Symbol
     maxdepth::U
     minsplit::U
     minnodes::U
     maxnodes::UInt32
     maxcompete::U
-    complexity::Float32
-    cross_val::U
+    alpha::Float32
     rng::AbstractRNG
 
     function DecisionTree(
@@ -18,8 +17,7 @@ struct DecisionTree{M<:AbstractMethod,U<:Unsigned} <: AbstractConfig
         maxdepth::Int=30,
         minsplit::Int=20,
         maxcompete::Int=4,
-        complexity::Float64=0.01,
-        cross_val::Int=10,
+        alpha::Float64=0.01,
         uint_type::Type{<:Unsigned}=UInt16,
         seed::Int=42
     ) where {M<:AbstractMethod}
@@ -31,10 +29,9 @@ struct DecisionTree{M<:AbstractMethod,U<:Unsigned} <: AbstractConfig
             loss,
             maxdepth,
             minsplit,
-            round(Int, minsplit / 3),
             2^maxdepth - 1,
             max(maxcompete + 1, 1),
-            complexity,
+            alpha,
             cross_val,
             Xoshiro(seed))
     end
@@ -60,7 +57,7 @@ function Base.show(io::IO, config::DecisionTree{M,U}) where {M,U}
         loss=:", config.loss,
         ", maxdepth=", config.maxdepth,
         ", minsplit=", config.minsplit,
-        ", complexity=", config.complexity, ")")
+        ", alpha=", config.alpha, ")")
 end
 
 function Base.show(
@@ -73,7 +70,7 @@ function Base.show(
     println(io, "  maxdepth:      ", config.maxdepth)
     println(io, "  minsplit:      ", config.minsplit)
     println(io, "  maxcompete:    ", config.maxcompete)
-    println(io, "  complexity:    ", config.complexity)
+    println(io, "  alpha:         ", config.alpha)
     println(io, "  cross_val:     ", config.cross_val)
     print(io,   "  rng:           ", typeof(config.rng))
 end

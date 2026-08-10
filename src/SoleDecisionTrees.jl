@@ -18,9 +18,18 @@ abstract type AbstractMethod end
 abstract type Classifier <: AbstractMethod end
 abstract type Regressor <: AbstractMethod end
 
-const AvailLossClassifier = [:entropy, :gini]
-
 const Float = Union{Float32,Float64}
+
+const Left, Right = false, true
+const Direction = Dict(
+    false => -1,
+    true => 1
+)
+const AvailLossClassifier = [:entropy, :gini]
+const Imp = Dict(
+    :gini => (p) -> p * (1.0 - p),
+    :entropy => (p) -> p == 0 ? 0.0 : -p * log(p)
+)
 
 # ---------------------------------------------------------------------------- #
 #                                  includes                                    #
