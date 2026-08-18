@@ -14,7 +14,7 @@
 # `Xf`: feature values for the samples in the current node region.
 # `yf`: class labels for the samples in the current node region.
 # `wf`: sample weights for the samples in the current node region.
-mutable struct SplitEvaluationState{S<:Float,T<:CLabel} <: AbstractSplit
+mutable struct BufferState{S<:Float,T<:Label}
     nc::Vector{T}
     ncl::Vector{T}
     ncr::Vector{T}
@@ -22,7 +22,7 @@ mutable struct SplitEvaluationState{S<:Float,T<:CLabel} <: AbstractSplit
     yf::Vector{T}
     wf::Vector{T}
 
-    function SplitEvaluationState(
+    function BufferState(
         ::Matrix{S},
         ::Vector{T},
         ::Vector{S},

@@ -2,8 +2,8 @@ module SoleDecisionTrees
 
 using SoleModels: Label, CLabel, RLabel
 
-using StatsBase: counts
-using LinearAlgebra: I, dot
+# using StatsBase: counts
+# using LinearAlgebra: I, dot
 
 using CategoricalArrays
 using DataFrames
