@@ -79,17 +79,42 @@ function fit(
     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
     check_missing(X, y)
 
-    # y_coded, cnames = levels(y, R)
-    # config.nclass = length(cnames)
-    # wt, config.prior = weights(y_coded, config.nclass)
+    buf_state = BufferState(X, y_coded, length(classnames), nobs)
+    # idxs = Vector(one(U):nobs)
+    # nodes = make_tree_graph(U)
 
-    # config = DecisionTreeClassifier()
-    # config.nclass = length(cnames)
-    # wt, config.prior = weights(y_coded, config.nclass)
+#     root = BufferNode{U,S}(collect(one(U):nfeats), one(U):nobs, zero(U))
+#     stack = Tuple{BufferNode{U,S},U,Symbol}[(root, one(U), :root)]
+#     id = zero(U)
 
-    # return _fit(config, X, y_coded, wt, vnames)
+#     @inbounds while length(stack) > 0
+#         node, parent, side = pop!(stack)
+#         node.node_id = id += one(U)
 
-    buf_config
+#         is_node = split!(
+#             nodes,
+#             node,
+#             config,
+#             X,
+#             y_coded,
+#             w,
+#             buffer,
+#             idxs,
+#             config.rng
+#         )
+
+#         nodes[parent, id] = side
+
+#         if is_node
+#             fork!(node)
+#             push!(stack, (node.r, id, :right))
+#             push!(stack, (node.l, id, :left))
+#         end
+#     end
+
+#     return DecisionGraph{S,T}(nodes, GraphInfo(vnames, classnames))
+
+    buf_config, buf_state
 end
 
 # ---------------------------------------------------------------------------- #
@@ -143,51 +168,3 @@ function fit(
 ) where {T<:Float}
     fit(config, X, CategoricalArray(y); kwargs...)
 end
-
-# function fit(
-#     config::DecisionTreeClassifier{U,L},
-#     X::Matrix{S},
-#     y::Vector{T};
-#     w::Vector{S}=balance_weights(X, y),
-#     vnames::Vector{String}=["V$i" for i in 1:size(X, 2)]
-# ) where {U<:Unsigned,L<:LossFunction,S<:Float,T<:SM.CLabel}
-#     nobs, nfeats = U.(size(X))
-#     config.max_features == 0 && (config.max_features = nfeats)
-#     classnames, y_coded = assign(U, y)
-
-#     buffer = BufferState(X, y_coded, w, classnames, vnames, nobs)
-#     idxs = Vector(one(U):nobs)
-
-#     nodes = make_tree_graph(U)
-
-#     root = BufferNode{U,S}(collect(one(U):nfeats), one(U):nobs, zero(U))
-#     stack = Tuple{BufferNode{U,S},U,Symbol}[(root, one(U), :root)]
-#     id = zero(U)
-
-#     @inbounds while length(stack) > 0
-#         node, parent, side = pop!(stack)
-#         node.node_id = id += one(U)
-
-#         is_node = split!(
-#             nodes,
-#             node,
-#             config,
-#             X,
-#             y_coded,
-#             w,
-#             buffer,
-#             idxs,
-#             config.rng
-#         )
-
-#         nodes[parent, id] = side
-
-#         if is_node
-#             fork!(node)
-#             push!(stack, (node.r, id, :right))
-#             push!(stack, (node.l, id, :left))
-#         end
-#     end
-
-#     return DecisionGraph{S,T}(nodes, GraphInfo(vnames, classnames))
-# end
