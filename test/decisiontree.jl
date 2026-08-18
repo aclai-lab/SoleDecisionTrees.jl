@@ -2,9 +2,6 @@ using Test
 using SoleDecisionTrees
 const SDT = SoleDecisionTrees
 
-using DataFrames, CategoricalArrays
-using Random
-
 using RDatasets
 iris_df = dataset("datasets", "iris")
 y = iris_df.Species

@@ -2,7 +2,7 @@ module SoleDecisionTrees
 
 using SoleModels: Label, CLabel, RLabel
 
-# using StatsBase: counts
+using StatsBase: countmap
 # using LinearAlgebra: I, dot
 
 using CategoricalArrays
@@ -29,14 +29,10 @@ include("utils/loss_functions.jl")
 # include("utils/split_structs.jl")
 
 export DecisionTreeClassifier, DecisionTreeRegressor
-# export get_loss_function, get_max_depth, get_min_samples_leaf,
-#     get_min_samples_split, get_min_purity_increase, get_n_subfeatures,
-#     get_balanced_weights, get_rng
 include("decisiontrees/config.jl")
+include("decisiontrees/buffer_structs.jl")
 
-# include("decisiontrees/init.jl")
-
-# export fit
-# include("decisiontrees/fit.jl")
+export fit
+include("decisiontrees/fit.jl")
 
 end

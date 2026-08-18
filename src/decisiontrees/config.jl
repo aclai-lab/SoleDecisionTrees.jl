@@ -63,7 +63,7 @@ end
 #                   decision tree regressor config struct                      #
 # ---------------------------------------------------------------------------- #
 mutable struct DecisionTreeRegressor{
-    R<:Float,L<:LossFunction
+    T<:Float,L<:LossFunction
 } <: AbstractConfig
     max_depth::UInt16
     min_samples_leaf::UInt16
