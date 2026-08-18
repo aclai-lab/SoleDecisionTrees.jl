@@ -13,23 +13,13 @@ using Random
 #                                   types                                      #
 # ---------------------------------------------------------------------------- #
 abstract type AbstractConfig end
-
-abstract type AbstractMethod end
-abstract type Classifier <: AbstractMethod end
-abstract type Regressor <: AbstractMethod end
+abstract type LossFunction end
 
 const Float = Union{Float32,Float64}
 
-const Left, Right = false, true
-const Direction = Dict(
-    false => -1,
-    true => 1
-)
-const AvailLossClassifier = [:entropy, :gini]
-const Imp = Dict(
-    :gini => (p) -> p * (1.0 - p),
-    :entropy => (p) -> p == 0 ? 0.0 : -p * log(p)
-)
+export ZeroOne, Gini, Entropy
+export Anova
+include("utils/loss_functions.jl")
 
 # ---------------------------------------------------------------------------- #
 #                                  includes                                    #
@@ -44,9 +34,9 @@ export DecisionTreeClassifier, DecisionTreeRegressor
 #     get_balanced_weights, get_rng
 include("decisiontrees/config.jl")
 
-include("decisiontrees/init.jl")
+# include("decisiontrees/init.jl")
 
-export fit
-include("decisiontrees/fit.jl")
+# export fit
+# include("decisiontrees/fit.jl")
 
 end

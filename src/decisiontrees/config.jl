@@ -1,76 +1,121 @@
 # ---------------------------------------------------------------------------- #
 #                  decision tree classifier config struct                      #
 # ---------------------------------------------------------------------------- #
-mutable struct DecisionTree{M<:AbstractMethod,U<:Unsigned} <: AbstractConfig
-    loss::Symbol
-    maxdepth::U
-    minsplit::U
-    minnodes::U
-    maxnodes::UInt32
-    maxcompete::U
-    alpha::Float32
+mutable struct DecisionTreeClassifier{
+    R<:Unsigned,L<:LossFunction
+} <: AbstractConfig
+    max_depth::UInt16
+    min_samples_leaf::UInt16
+    min_samples_split::UInt16
+    min_purity_increase::Float32
+    max_features::UInt16
     rng::AbstractRNG
 
-    function DecisionTree(
-        ::Type{M},
-        loss::Symbol;
-        maxdepth::Int=30,
-        minsplit::Int=20,
-        maxcompete::Int=4,
-        alpha::Float64=0.01,
-        uint_type::Type{<:Unsigned}=UInt16,
-        seed::Int=42
-    ) where {M<:AbstractMethod}
-        @assert 1 ≤ maxdepth ≤ 30 "maxdepth must be between 1 and 30."
-        @assert maxcompete ≥ 0 "maxcompete must be > 0."
-        @assert cross_val ≥ 0 "cross_val must be > 0."
+    function DecisionTreeClassifier(
+        ::Type{L}=Entropy;
+        max_depth::Int=30,
+        min_samples_leaf::Int=1,
+        min_samples_split::Int=2,
+        min_purity_increase::Float64=0.0,
+        max_features::Int=0,
+        seed::Int=42,
+        resolution::Type=UInt32
+    ) where{L<:LossFunction}
+        @assert 1 ≤ max_depth ≤ 30 "maxdepth must be between 1 and 30."
 
-        new{M, uint_type}(
-            loss,
-            maxdepth,
-            minsplit,
-            2^maxdepth - 1,
-            max(maxcompete + 1, 1),
-            alpha,
-            cross_val,
-            Xoshiro(seed))
+        new{resolution,L}(
+            max_depth,
+            min_samples_leaf,
+            min_samples_split,
+            min_purity_increase,
+            max_features,
+            Xoshiro(seed)
+        )
     end
 end
-
-function DecisionTreeClassifier(;
-    loss::Symbol=:gini,
-    kwargs...
-)
-    @assert loss ∈ AvailLossClassifier
-        "loss must be one of $(AvailLossClassifier)."
-
-    DecisionTree(Classifier, loss; kwargs...)
-end
-
-DecisionTreeRegressor(; kwargs...) = DecisionTree(Regressor, :anova; kwargs...)
 
 # ---------------------------------------------------------------------------- #
 #                                 Base.show                                    #
 # ---------------------------------------------------------------------------- #
-function Base.show(io::IO, config::DecisionTree{M,U}) where {M,U}
-    print(io, "DecisionTree{$M,$U}(
-        loss=:", config.loss,
-        ", maxdepth=", config.maxdepth,
-        ", minsplit=", config.minsplit,
-        ", alpha=", config.alpha, ")")
+function Base.show(io::IO, ::DecisionTreeClassifier{R,L}) where {R,L}
+    print(io, "DecisionTreeClassifier{$M,$R}(
+        resolution=:", R,
+        "loss=:", L, ")")
 end
 
 function Base.show(
     io::IO,
     ::MIME"text/plain",
-    config::DecisionTree{M,U}
-) where {M,U}
-    println(io, "DecisionTree{$M,$U}")
-    println(io, "  loss:          :", config.loss)
-    println(io, "  maxdepth:      ", config.maxdepth)
-    println(io, "  minsplit:      ", config.minsplit)
-    println(io, "  maxcompete:    ", config.maxcompete)
-    println(io, "  alpha:         ", config.alpha)
-    println(io, "  cross_val:     ", config.cross_val)
-    print(io,   "  rng:           ", typeof(config.rng))
+    config::DecisionTreeClassifier{R,L}
+) where {R,L}
+    println(io, "DecisionTreeClassifier{$R,$L}")
+    println(io, "  resolution         :", R)
+    println(io, "  loss:              :", L)
+    println(io, "  max depth          :", config.max_depth)
+    println(io, "  min_samples_leaf   :", config.min_samples_leaf)
+    println(io, "  min_samples_split  :", config.min_samples_split)
+    println(io, "  min_purity_increase:", config.min_purity_increase)
+    println(io, "  max_features       :", config.max_features)
+    print(io,   "  rng                :", typeof(config.rng))
+end
+
+# ---------------------------------------------------------------------------- #
+#                   decision tree regressor config struct                      #
+# ---------------------------------------------------------------------------- #
+mutable struct DecisionTreeRegressor{
+    R<:Float,L<:LossFunction
+} <: AbstractConfig
+    max_depth::UInt16
+    min_samples_leaf::UInt16
+    min_samples_split::UInt16
+    min_purity_increase::Float32
+    max_features::UInt16
+    rng::AbstractRNG
+
+    function DecisionTreeRegressor(
+        ::Type{L}=Anova;
+        max_depth::Int=30,
+        min_samples_leaf::Int=1,
+        min_samples_split::Int=2,
+        min_purity_increase::Float64=0.0,
+        max_features::Int=0,
+        seed::Int=42,
+        resolution::Type=Float32
+    ) where{L<:LossFunction}
+        @assert 1 ≤ max_depth ≤ 30 "maxdepth must be between 1 and 30."
+
+        new{resolution,L}(
+            max_depth,
+            min_samples_leaf,
+            min_samples_split,
+            min_purity_increase,
+            max_features,
+            Xoshiro(seed)
+        )
+    end
+end
+
+# ---------------------------------------------------------------------------- #
+#                                 Base.show                                    #
+# ---------------------------------------------------------------------------- #
+function Base.show(io::IO, ::DecisionTreeRegressor{R,L}) where {R,L}
+    print(io, "DecisionTreeRegressor{$M,$R}(
+        resolution=:", R,
+        "loss=:", L, ")")
+end
+
+function Base.show(
+    io::IO,
+    ::MIME"text/plain",
+    config::DecisionTreeRegressor{R,L}
+) where {R,L}
+    println(io, "DecisionTreeRegressor{$R,$L}")
+    println(io, "  resolution         :", R)
+    println(io, "  loss:              :", L)
+    println(io, "  max depth          :", config.max_depth)
+    println(io, "  min_samples_leaf   :", config.min_samples_leaf)
+    println(io, "  min_samples_split  :", config.min_samples_split)
+    println(io, "  min_purity_increase:", config.min_purity_increase)
+    println(io, "  max_features       :", config.max_features)
+    print(io,   "  rng                :", typeof(config.rng))
 end
