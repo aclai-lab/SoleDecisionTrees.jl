@@ -1,15 +1,13 @@
 # ---------------------------------------------------------------------------- #
 #                       decision tree config struct                            #
 # ---------------------------------------------------------------------------- #
-mutable struct DecisionTree{
-    M<:AbstractMethod,R<:Unsigned,T<:Float,L<:LossFunction
-} <: AbstractConfig
+struct DecisionTree{M,R<:Unsigned,T<:Float,L} <: AbstractConfig
     max_depth::R
     min_samples_leaf::R
     min_samples_split::R
     min_purity_increase::T
     max_features::R
-    rng::AbstractRNG
+    seed::Int
 
     function DecisionTree(
         ::Type{M},
@@ -31,7 +29,7 @@ mutable struct DecisionTree{
             min_samples_split,
             min_purity_increase,
             max_features,
-            Xoshiro(seed)
+            seed
         )
     end
 end
@@ -57,5 +55,5 @@ function Base.show(
     println(io, "  min_samples_split  :", config.min_samples_split)
     println(io, "  min_purity_increase:", config.min_purity_increase)
     println(io, "  max_features       :", config.max_features)
-    print(io,   "  rng                :", typeof(config.rng))
+    print(io,   "  seed               :", config.seed)
 end

@@ -1,58 +1,6 @@
 # ---------------------------------------------------------------------------- #
 #                                   utils                                      #
 # ---------------------------------------------------------------------------- #
-"""
-    assign(y::AbstractVector{T}) -> (classnames, y_coded)
-
-Encode a label vector `y` into UInt8 indices.
-
-Returns a tuple:
-- `classnames`: unique class labels in sorted order
-- `y_coded`: `UInt8` vector where each element is the index of the
-  corresponding label in `classnames`
-"""
-function assign(::Type{R}, y::CategoricalArray{S}) where {R<:Unsigned,S<:CLabel}
-    classnames = sort!(unique(y))
-    dict = Dict{S,R}(v => i for (i, v) in enumerate(classnames))
-    return classnames, map(t -> dict[t], y)
-end
-
-"""
-    default_weights(y::AbstractVector{L}) where {L<:CLabel}::AbstractVector{<:Number}
-
-Return a class-rebalancing weight vector, given a label vector `y`
-(classification case).
-"""
-function balance_weights(
-    ::Matrix{T},
-    y::AbstractVector{S}
-) where {T<:Float,S<:CLabel}
-    counts = countmap(y)
-    allequal(values(counts)) && return ones(T, length(y))
-
-    n = length(y)
-    n_classes = length(counts)
-    target = S(n / n_classes)
-    weights_map = Dict{T,S}(c => target / k for (c, k) in counts)
-    w = getindex.(Ref(weights_map), y)
-
-    return w ./ sum(w)
-end
-
-function check_missing(
-    X::Matrix{T},
-    y::AbstractVector{S}
-) where {T<:Float,S<:Label}
-    isinvalid(v) =
-        ismissing(v) || isnothing(v) || (v isa AbstractFloat && isnan(v))
-
-    any(isinvalid, X) &&
-        throw(ArgumentError("X contains missing, nothing or NaN values."))
-    any(isinvalid, y) &&
-        throw(ArgumentError("y contains missing, nothing or NaN values."))
-    return nothing
-end
-
 function levels(y::CategoricalArray{T}, U::Type{<:Unsigned}) where T
     cnames = sort!(unique(y))
     dict = Dict{T,U}(v => i for (i, v) in enumerate(cnames))
@@ -64,17 +12,9 @@ end
 # ---------------------------------------------------------------------------- #
 function fit(
     config::DecisionTree{M,R,T,L},
-    X::Matrix{T},
-    y::CategoricalArray{S};
-    w::Vector{T}=balance_weights(X, y),
-    vnames::Vector{String}=["V$i" for i in 1:size(X, 2)]
-) where {M<:Classifier,R<:Unsigned,L<:LossFunction,T<:Float,S<:CLabel}
-    nobs, nfeats = size(X)
+    data::TreeData{M,R,T}
+) where {M,R,T,L}
     config.max_features == 0 && (config.max_features = nfeats)
-
-    @assert length(y) == nobs "X and y dimension mismatch."
-    @assert length(vnames) == nfeats "X and vnames dimension mismatch."
-    check_missing(X, y)
 
     # init
     classnames, y_coded = assign(R, y)
@@ -136,6 +76,9 @@ end
 
 # end
 
+# fit(config::DecisionTree, X, y; kwargs...) = fit(config, TreeData(config, X, y; kwargs...))
+# fit(config::DecisionTree{M,R,T}, data::TreeData{M,R,T}) where {M,R,T} = # the one real fit
+
 # ---------------------------------------------------------------------------- #
 #                        decision tree regression fit                          #
 # ---------------------------------------------------------------------------- #
@@ -152,56 +95,4 @@ end
 
 #     return _fit(config, X, y, ones(T, config.nobs)
 # )
-# end
-
-# ---------------------------------------------------------------------------- #
-#                                 fit helper                                   #
-# ---------------------------------------------------------------------------- #
-function fit(
-    config::DecisionTree{M,R,T,L},
-    Xdf::AbstractDataFrame,
-    y::AbstractVector{S};
-    kwargs...
-) where {M<:Classifier,R,L,T<:Float,S<:CLabel}
-    X = Matrix(Xdf)
-    vnames = names(Xdf)
-    T == eltype(X) || (X = T.(X))
-
-    y isa CategoricalArray || (y=CategoricalArray(y))
-
-    haskey(kwargs, :vnames) ?
-        fit(config, X, y; kwargs...) :
-        fit(config, X, y; vnames, kwargs...)
-end
-
-function fit(
-    config::DecisionTree{M,R,T,L},
-    X::AbstractMatrix,
-    y::AbstractVector{S};
-    kwargs...
-) where {M<:Classifier,R,L,T<:Float,S<:CLabel}
-    T == eltype(X) || (X = T.(X))
-    y isa CategoricalArray || (y=CategoricalArray(y))
-
-    fit(config, X, y; kwargs...)
-end
-
-# function fit(
-#     config::DecisionTreeClassifier,
-#     X::Matrix{T},
-#     y::AbstractVector;
-#     kwargs...
-# ) where {T<:Float}
-#     fit(config, X, CategoricalArray(y); kwargs...)
-# end
-
-# function fit(
-#     config::DecisionTreeRegressor,
-#     X::AbstractDataFrame,
-#     y::Vector{S};
-#     kwargs...
-# ) where {S<:RLabel}
-#     haskey(kwargs, :vnames) ?
-#         fit(config, Matrix(X), y; kwargs...) :
-#         fit(config, Matrix(X), y; vnames=names(X), kwargs...)
 # end
