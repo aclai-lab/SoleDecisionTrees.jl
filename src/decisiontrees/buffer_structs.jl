@@ -1,19 +1,33 @@
 # ---------------------------------------------------------------------------- #
 #                    buffer structures for decision trees                      #
 # ---------------------------------------------------------------------------- #
-struct BufferConfig
+struct BufferClassifierConfig
     nobs::UInt32
     nfeats::UInt32
     classnames::CategoricalArray{String}
     vnames::Vector{String}
 
-    function BufferConfig(
+    function BufferClassifierConfig(
         nobs::Int,
         nfeats::Int,
         classnames::CategoricalArray{String},
         vnames::Vector{String}
     )
         new(nobs, nfeats, classnames, vnames)
+    end
+end
+
+struct BufferRegressorConfig
+    nobs::UInt32
+    nfeats::UInt32
+    vnames::Vector{String}
+
+    function BufferRegressorConfig(
+        nobs::Int,
+        nfeats::Int,
+        vnames::Vector{String}
+    )
+        new(nobs, nfeats, vnames)
     end
 end
 
@@ -30,7 +44,7 @@ end
 # `Xf`: feature values for the samples in the current node region.
 # `yf`: class labels for the samples in the current node region.
 # `wf`: sample weights for the samples in the current node region.
-mutable struct BufferState{T<:Float,S<:Label}
+mutable struct BufferClassifierState{T<:Float,S<:Unsigned}
     nc::Vector{S}
     ncl::Vector{S}
     ncr::Vector{S}
@@ -38,7 +52,7 @@ mutable struct BufferState{T<:Float,S<:Label}
     yf::Vector{S}
     wf::Vector{S}
 
-    function BufferState(
+    function BufferClassifierState(
         ::Matrix{T},
         ::Vector{S},
         nclasses::Int,
@@ -52,5 +66,30 @@ mutable struct BufferState{T<:Float,S<:Label}
         wf = Vector{S}(undef, nobs)
 
         new{T,S}(nc, ncl, ncr, Xf, yf, wf)
+    end
+end
+
+mutable struct BufferRegressorState{T<:Float,S<:RLabel}
+    # nc::Vector{S}
+    # ncl::Vector{S}
+    # ncr::Vector{S}
+    Xf::Vector{T}
+    yf::Vector{S}
+    wf::Vector{S}
+
+    function BufferRegressorState(
+        ::Matrix{T},
+        ::Vector{S},
+        nobs::Int
+    ) where {T<:Float,S<:RLabel}
+        # nc = Vector{S}(undef, nclasses)
+        # ncl = Vector{S}(undef, nclasses)
+        # ncr = Vector{S}(undef, nclasses)
+        Xf = Vector{T}(undef, nobs)
+        yf = Vector{S}(undef, nobs)
+        wf = Vector{S}(undef, nobs)
+
+        # new{T,S}(nc, ncl, ncr, Xf, yf, wf)
+        new{T,S}(Xf, yf, wf)
     end
 end

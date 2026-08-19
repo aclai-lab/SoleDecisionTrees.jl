@@ -73,13 +73,13 @@ function fit(
     config.max_features == 0 && (config.max_features = nfeats)
     classnames, y_coded = assign(R, y)
 
-    buf_config = BufferConfig(nobs, nfeats, classnames, vnames)
+    buf_config = BufferClassifierConfig(nobs, nfeats, classnames, vnames)
 
     @assert length(y) == nobs "X and y dimension mismatch."
     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
     check_missing(X, y)
 
-    buf_state = BufferState(X, y_coded, length(classnames), nobs)
+    buf_state = BufferClassifierState(X, y_coded, length(classnames), nobs)
     # idxs = Vector(one(U):nobs)
     # nodes = make_tree_graph(U)
 
@@ -117,6 +117,25 @@ function fit(
     buf_config, buf_state
 end
 
+function fit(
+    config::DecisionTreeRegressor{R,L},
+    X::Matrix{T},
+    y::Vector{S};
+    vnames::Vector{String}=["V$i" for i in 1:size(X, 2)]
+) where {R<:Float,L<:LossFunction,T<:Float,S<:RLabel}
+    nobs, nfeats = size(X)
+    config.max_features == 0 && (config.max_features = nfeats)
+
+    buf_config = BufferRegressorConfig(nobs, nfeats, vnames)
+
+    @assert length(y) == nobs "X and y dimension mismatch."
+    @assert length(vnames) == nfeats "X and vnames dimension mismatch."
+    check_missing(X, y)
+
+    buf_state = BufferRegressorState(X, y, nobs)
+
+end
+
 # ---------------------------------------------------------------------------- #
 #                        decision tree regression fit                          #
 # ---------------------------------------------------------------------------- #
@@ -139,7 +158,7 @@ end
 #                                 fit helper                                   #
 # ---------------------------------------------------------------------------- #
 function fit(
-    config::AbstractConfig,
+    config::DecisionTreeClassifier,
     X::AbstractDataFrame,
     y::CategoricalArray;
     kwargs...
@@ -167,4 +186,15 @@ function fit(
     kwargs...
 ) where {T<:Float}
     fit(config, X, CategoricalArray(y); kwargs...)
+end
+
+function fit(
+    config::DecisionTreeRegressor,
+    X::AbstractDataFrame,
+    y::Vector{S};
+    kwargs...
+) where {S<:RLabel}
+    haskey(kwargs, :vnames) ?
+        fit(config, Matrix(X), y; kwargs...) :
+        fit(config, Matrix(X), y; vnames=names(X), kwargs...)
 end
