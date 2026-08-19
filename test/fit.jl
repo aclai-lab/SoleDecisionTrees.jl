@@ -12,7 +12,7 @@ boston = dataset("MASS", "Boston")
 yr = boston.MedV
 Xr = select(boston, Not(:MedV))
 
-c_config = DecisionTreeClassifier()
+c_config = DecisionTree(Classifier)
 
 @test_nowarn fit(c_config, Matrix(Xdf), y; vnames=names(Xdf))
 @test_nowarn fit(c_config, Matrix(Xdf), y)
@@ -22,7 +22,7 @@ c_config = DecisionTreeClassifier()
 @test_nowarn fit(c_config, Xdf, Vector(y); vnames=names(Xdf))
 @test_nowarn fit(c_config, Xdf, Vector(y))
 
-r_config = DecisionTreeRegressor()
+r_config = DecisionTree(Regressor)
 
 @test_nowarn fit(r_config, Matrix(Xr), yr; vnames=names(Xr))
 @test_nowarn fit(r_config, Matrix(Xr), yr)

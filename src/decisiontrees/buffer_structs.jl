@@ -1,33 +1,21 @@
 # ---------------------------------------------------------------------------- #
 #                    buffer structures for decision trees                      #
 # ---------------------------------------------------------------------------- #
-struct BufferClassifierConfig
-    nobs::UInt32
-    nfeats::UInt32
+struct BufferConfig{M,R}
+    nobs::R
+    nfeats::R
+    vnames::Vector{String}
     classnames::CategoricalArray{String}
-    vnames::Vector{String}
 
-    function BufferClassifierConfig(
+    function BufferConfig{M,R}(
         nobs::Int,
         nfeats::Int,
-        classnames::CategoricalArray{String},
-        vnames::Vector{String}
-    )
-        new(nobs, nfeats, classnames, vnames)
-    end
-end
-
-struct BufferRegressorConfig
-    nobs::UInt32
-    nfeats::UInt32
-    vnames::Vector{String}
-
-    function BufferRegressorConfig(
-        nobs::Int,
-        nfeats::Int,
-        vnames::Vector{String}
-    )
-        new(nobs, nfeats, vnames)
+        vnames::Vector{String},
+        classnames::Union{Nothing,CategoricalArray{String}}=nothing,
+    ) where {M<:AbstractMethod,R<:Unsigned}
+        M == Classifier ?
+            new{M,R}(nobs, nfeats, vnames, classnames) :
+            new{M,R}(nobs, nfeats, vnames)
     end
 end
 
@@ -44,28 +32,32 @@ end
 # `Xf`: feature values for the samples in the current node region.
 # `yf`: class labels for the samples in the current node region.
 # `wf`: sample weights for the samples in the current node region.
-mutable struct BufferClassifierState{T<:Float,S<:Unsigned}
-    nc::Vector{S}
-    ncl::Vector{S}
-    ncr::Vector{S}
+mutable struct BufferState{M,R,T}
     Xf::Vector{T}
-    yf::Vector{S}
-    wf::Vector{S}
+    yf::Vector{R}
+    wf::Vector{R}
+    idxs::Vector{R}
+    nc::Vector{R}
+    ncl::Vector{R}
+    ncr::Vector{R}
 
-    function BufferClassifierState(
-        ::Matrix{T},
-        ::Vector{S},
-        nclasses::Int,
-        nobs::Int
-    ) where {T<:Float,S<:Unsigned}
-        nc = Vector{S}(undef, nclasses)
-        ncl = Vector{S}(undef, nclasses)
-        ncr = Vector{S}(undef, nclasses)
+    function BufferState{M,R,T}(
+        nobs::Int,
+        nclasses::Int=0
+    ) where {M<:AbstractMethod,R<:Unsigned,T<:Float}
         Xf = Vector{T}(undef, nobs)
-        yf = Vector{S}(undef, nobs)
-        wf = Vector{S}(undef, nobs)
+        yf = Vector{R}(undef, nobs)
+        wf = Vector{R}(undef, nobs)
+        idxs = Vector{R}(undef, nobs)
 
-        new{T,S}(nc, ncl, ncr, Xf, yf, wf)
+        if M == Classifier
+            nc = Vector{R}(undef, nclasses)
+            ncl = Vector{R}(undef, nclasses)
+            ncr = Vector{R}(undef, nclasses)
+            new{M,R,T}(Xf, yf, wf, idxs, nc, ncl, ncr)
+        else
+            new{M,R,T}(Xf, yf, wf, idxs)
+        end
     end
 end
 

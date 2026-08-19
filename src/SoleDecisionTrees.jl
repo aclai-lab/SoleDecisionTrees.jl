@@ -12,10 +12,15 @@ using Random
 # ---------------------------------------------------------------------------- #
 #                                   types                                      #
 # ---------------------------------------------------------------------------- #
-abstract type AbstractConfig end
-abstract type LossFunction end
-
 const Float = Union{Float32,Float64}
+
+abstract type AbstractConfig end
+
+abstract type AbstractMethod end
+abstract type Classifier <: AbstractMethod end
+abstract type Regressor <: AbstractMethod end
+
+abstract type LossFunction end
 
 export ZeroOne, Gini, Entropy
 export Anova
@@ -28,7 +33,7 @@ include("utils/loss_functions.jl")
 # include("utils/sort.jl")
 # include("utils/split_structs.jl")
 
-export DecisionTreeClassifier, DecisionTreeRegressor
+export DecisionTree, Classifier, Regressor
 include("decisiontrees/config.jl")
 include("decisiontrees/buffer_structs.jl")
 
