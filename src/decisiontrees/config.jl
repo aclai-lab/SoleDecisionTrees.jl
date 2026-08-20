@@ -6,7 +6,6 @@ struct DecisionTree{M,R<:Unsigned,T<:Float,L} <: AbstractConfig
     min_samples_leaf::R
     min_samples_split::R
     min_purity_increase::T
-    max_features::R
     seed::Int
 
     function DecisionTree(
@@ -16,7 +15,6 @@ struct DecisionTree{M,R<:Unsigned,T<:Float,L} <: AbstractConfig
         min_samples_leaf::Int=1,
         min_samples_split::Int=2,
         min_purity_increase::Float64=0.0,
-        max_features::Int=0,
         seed::Int=42,
         internal_resolution::Type=UInt32,
         float_resolution::Type=Float32
@@ -28,7 +26,6 @@ struct DecisionTree{M,R<:Unsigned,T<:Float,L} <: AbstractConfig
             min_samples_leaf,
             min_samples_split,
             min_purity_increase,
-            max_features,
             seed
         )
     end
@@ -54,6 +51,5 @@ function Base.show(
     println(io, "  min_samples_leaf   :", config.min_samples_leaf)
     println(io, "  min_samples_split  :", config.min_samples_split)
     println(io, "  min_purity_increase:", config.min_purity_increase)
-    println(io, "  max_features       :", config.max_features)
     print(io,   "  seed               :", config.seed)
 end

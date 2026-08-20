@@ -14,7 +14,6 @@ function fit(
     config::DecisionTree{M,R,T,L},
     data::TreeData{M,R,T}
 ) where {M,R,T,L}
-    config.max_features == 0 && (config.max_features = data.nfeats)
 
     # init
     buf_state = BufferState{M,R,T}(data.nobs, length(data.classnames))
