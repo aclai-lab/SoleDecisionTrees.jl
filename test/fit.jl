@@ -95,8 +95,7 @@ w = ones(Float32, length(yr))
 @report_opt SDT.TreeData(r_config, Xr, yr);
 @btime SDT.TreeData(r_config, Xr, yr);
 # 4.975 μs (34 allocations: 28.81 KiB)
-# 4.905 μs (34 allocations: 28.83 KiB)
- added nobs and nfeats
+# 4.905 μs (34 allocations: 28.83 KiB) added nobs and nfeats
 
 X64 = Matrix(Xr)
 @code_warntype SDT.TreeData(r_config, X64, yr);

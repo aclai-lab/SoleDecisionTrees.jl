@@ -14,14 +14,12 @@ function fit(
     config::DecisionTree{M,R,T,L},
     data::TreeData{M,R,T}
 ) where {M,R,T,L}
-    config.max_features == 0 && (config.max_features = nfeats)
+    config.max_features == 0 && (config.max_features = data.nfeats)
 
     # init
-    classnames, y_coded = assign(R, y)
-    buf_config = BufferConfig{M,R}(nobs, nfeats, vnames, classnames)
-    buf_state = BufferState{M,R,T}(nobs, length(classnames))
+    buf_state = BufferState{M,R,T}(data.nobs, length(data.classnames))
     # idxs = Vector(one(U):nobs)
-    # nodes = make_tree_graph(U)
+    # nodes = make_tree_graph(R)
 
 #     root = BufferNode{U,S}(collect(one(U):nfeats), one(U):nobs, zero(U))
 #     stack = Tuple{BufferNode{U,S},U,Symbol}[(root, one(U), :root)]
@@ -76,7 +74,7 @@ end
 
 # end
 
-# fit(config::DecisionTree, X, y; kwargs...) = fit(config, TreeData(config, X, y; kwargs...))
+fit(config::DecisionTree, X, y; kwargs...) = fit(config, TreeData(config, X, y; kwargs...))
 # fit(config::DecisionTree{M,R,T}, data::TreeData{M,R,T}) where {M,R,T} = # the one real fit
 
 # ---------------------------------------------------------------------------- #
