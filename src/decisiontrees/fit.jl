@@ -34,7 +34,7 @@ function fit(
 ) where {M<:AbstractMethod,R,T,L}
     buffer, nodes = init(data)
 
-    root = BufferNode{R,T}(collect(one(R):data.nfeats), one(R):data.nobs, zero(R))
+    root = BufferNode{R,T}(trues(nfeats), one(R):data.nobs, zero(R))
     stack = Tuple{BufferNode{R,T},R,Symbol}[(root, one(R), :root)]
     # id = zero(R)
 

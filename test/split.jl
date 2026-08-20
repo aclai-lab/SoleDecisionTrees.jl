@@ -73,8 +73,7 @@ function split!(
     end
 
     r_start = node.region.start - 1
-    features = node.features
-    n_features = length(features)
+
     best_purity = typemin(T)
     best_feature = zero(R)
     threshold_lo = data.X[1]
@@ -85,32 +84,8 @@ function split!(
     # the number of new constants found during this split
     n_const = 0
     # true if every feature is constant
-    unsplittable = true
-    # the number of non constant features we will see if
-    # only sample n_features used features
-    # is a hypergeometric random variable
-    total_features = size(data.X, 2)
-    # this is the total number of features that we expect to not
-    # be one of the known constant features. since we know exactly
-    # what the non constant features are, we can sample at 'non_consts_used'
-    # non constant features instead of going through every feature randomly.
-    non_consts_used = hypergeometric(
-        n_features,
-        total_features - n_features,
-        config.n_subfeatures,
-        rng
-    )
 
-    @inbounds while (unsplittable ||
-            fixed_idx ≤ non_consts_used) && fixed_idx ≤ n_features
-        # for decisiontree compatibility, rng could be deprecated in near future
-        feature = config.use_feat_rnd ? let
-            rnd_idx = rand(rng, fixed_idx:n_features)
-            features[fixed_idx], features[rnd_idx] =
-                features[rnd_idx], features[fixed_idx]
-            features[fixed_idx]
-        end : features[fixed_idx]
-
+    for feature in node.features
         fill!(buffer.ncl, zero(T))
         buffer.ncr[:] = buffer.nc
         @inbounds for i in 1:nsamples
@@ -206,7 +181,7 @@ function split!(
 
         node.split_at = partition!(buffer.Xf, idxs, threshold_lo, node.region)
 
-        node.features = features[(n_const + 1):n_features]
+        node.features = features[(n_const + 1):length(node.features)]
         nodes[node.node_id] = Node{R}(
             best_feature,
             threshold,

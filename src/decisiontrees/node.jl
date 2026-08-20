@@ -38,7 +38,7 @@ end
 mutable struct BufferNode{R,T} <: AbstractNode
     depth::R
     region::UnitRange{R}
-    features::Vector{R}
+    features::BitVector
     impurity::T
     node_id::R
     split_at::R
@@ -46,7 +46,7 @@ mutable struct BufferNode{R,T} <: AbstractNode
     r::BufferNode{R,T}
 
     function BufferNode{R,T}(
-        features::Vector{R},
+        features::BitVector,
         region::UnitRange{R},
         depth::Integer,
         node_id::Integer=one(R),
