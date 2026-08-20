@@ -1,11 +1,29 @@
 # ---------------------------------------------------------------------------- #
 #                                   utils                                      #
 # ---------------------------------------------------------------------------- #
-function levels(y::CategoricalArray{T}, U::Type{<:Unsigned}) where T
-    cnames = sort!(unique(y))
-    dict = Dict{T,U}(v => i for (i, v) in enumerate(cnames))
-    return map(t -> dict[t], y), cnames
+function init(
+    data::TreeData{M,R,T}
+) where {M<:Classifier,R,T}
+    return (
+        BufferState{M,R,T}(data.nobs, length(data.classnames)),
+        make_tree_graph(R))
 end
+
+function init(
+    data::TreeData{M,R,T}
+) where {M<:Regressor,R,T}
+    return (
+        BufferState{M,R,T}(data.nobs),
+        make_tree_graph(R))
+end
+
+make_tree_graph(::Type{R}) where R = MetaGraph(
+    SimpleDiGraph{R}();
+    label_type=R,
+    vertex_data_type=AbstractNode,
+    edge_data_type=Symbol,
+    graph_data="decision tree",
+)
 
 # ---------------------------------------------------------------------------- #
 #                      decision tree classification fit                        #
@@ -13,32 +31,28 @@ end
 function fit(
     config::DecisionTree{M,R,T,L},
     data::TreeData{M,R,T}
-) where {M,R,T,L}
+) where {M<:AbstractMethod,R,T,L}
+    buffer, nodes = init(data)
 
-    # init
-    buf_state = BufferState{M,R,T}(data.nobs, length(data.classnames))
-    # idxs = Vector(one(U):nobs)
-    # nodes = make_tree_graph(R)
-
-#     root = BufferNode{U,S}(collect(one(U):nfeats), one(U):nobs, zero(U))
-#     stack = Tuple{BufferNode{U,S},U,Symbol}[(root, one(U), :root)]
-#     id = zero(U)
+    root = BufferNode{R,T}(collect(one(R):data.nfeats), one(R):data.nobs, zero(R))
+    stack = Tuple{BufferNode{R,T},R,Symbol}[(root, one(R), :root)]
+    # id = zero(R)
 
 #     @inbounds while length(stack) > 0
-#         node, parent, side = pop!(stack)
+        node, parent, side = pop!(stack)
 #         node.node_id = id += one(U)
 
-#         is_node = split!(
-#             nodes,
-#             node,
-#             config,
-#             X,
-#             y_coded,
-#             w,
-#             buffer,
-#             idxs,
-#             config.rng
-#         )
+        is_node = split!(
+            nodes,
+            node,
+            config,
+            X,
+            y_coded,
+            w,
+            buffer,
+            idxs,
+            config.rng
+        )
 
 #         nodes[parent, id] = side
 
@@ -51,8 +65,14 @@ function fit(
 
 #     return DecisionGraph{S,T}(nodes, GraphInfo(vnames, classnames))
 
-    buf_config, buf_state
 end
+
+# function fit(
+#     config::DecisionTree{M,R,T,L},
+#     data::TreeData{M,R,T}
+# ) where {M<:Regressor,R,T,L}
+#     buf_state = BufferState{M,R,T}(data.nobs)
+# end
 
 # function fit(
 #     config::DecisionTreeRegressor{R,L},
@@ -74,7 +94,6 @@ end
 # end
 
 fit(config::DecisionTree, X, y; kwargs...) = fit(config, TreeData(config, X, y; kwargs...))
-# fit(config::DecisionTree{M,R,T}, data::TreeData{M,R,T}) where {M,R,T} = # the one real fit
 
 # ---------------------------------------------------------------------------- #
 #                        decision tree regression fit                          #

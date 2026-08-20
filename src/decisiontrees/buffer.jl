@@ -18,28 +18,35 @@
 mutable struct BufferState{M,R,T}
     Xf::Vector{T}
     yf::Vector{R}
-    wf::Vector{R}
+    wf::Vector{T}
     idxs::Vector{R}
-    nc::Vector{R}
-    ncl::Vector{R}
-    ncr::Vector{R}
+    nc::Vector{T}
+    ncl::Vector{T}
+    ncr::Vector{T}
 
     function BufferState{M,R,T}(
-        nobs::Int,
-        nclasses::Int=0
-    ) where {M<:AbstractMethod,R<:Unsigned,T<:Float}
-        Xf = Vector{T}(undef, nobs)
-        yf = Vector{R}(undef, nobs)
-        wf = Vector{R}(undef, nobs)
-        idxs = Vector{R}(undef, nobs)
+        nobs::Integer,
+        nclasses::Integer
+    ) where {M<:Classifier,R,T}
+        new{M,R,T}(
+            Vector{T}(undef, nobs),
+            Vector{R}(undef, nobs),
+            Vector{T}(undef, nobs),
+            Vector{R}(undef, nobs),
+            Vector{T}(undef, nclasses),
+            Vector{T}(undef, nclasses),
+            Vector{T}(undef, nclasses)
+        )
+    end
 
-        if M == Classifier
-            nc = Vector{R}(undef, nclasses)
-            ncl = Vector{R}(undef, nclasses)
-            ncr = Vector{R}(undef, nclasses)
-            new{M,R,T}(Xf, yf, wf, idxs, nc, ncl, ncr)
-        else
-            new{M,R,T}(Xf, yf, wf, idxs)
-        end
+    function BufferState{M,R,T}(
+        nobs::Integer
+    ) where {M<:Regressor,R,T}
+        new{M,R,T}(
+            Vector{T}(undef, nobs),
+            Vector{R}(undef, nobs),
+            Vector{T}(undef, nobs),
+            Vector{R}(undef, nobs)
+        )
     end
 end

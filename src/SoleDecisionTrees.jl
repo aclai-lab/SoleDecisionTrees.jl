@@ -1,6 +1,9 @@
 module SoleDecisionTrees
 
-using SoleModels: Label, CLabel, RLabel
+using SoleModels: Label, CLabel, RLabel, Atom, ConstantModel
+
+using Graphs
+using MetaGraphsNext
 
 using StatsBase: countmap
 # using LinearAlgebra: I, dot
@@ -13,6 +16,7 @@ using Random
 #                                   types                                      #
 # ---------------------------------------------------------------------------- #
 const Float = Union{Float32,Float64}
+const TestOperator = (<)
 
 abstract type AbstractConfig end
 
@@ -22,9 +26,10 @@ abstract type Regressor <: AbstractMethod end
 
 abstract type LossFunction end
 
-export ZeroOne, Gini, Entropy
-export Anova
-include("utils/loss_functions.jl")
+export ZeroOne, Gini, Entropy, Anova
+include("utils/loss.jl")
+
+abstract type AbstractNode end
 
 # ---------------------------------------------------------------------------- #
 #                              data structures                                 #
@@ -32,7 +37,8 @@ include("utils/loss_functions.jl")
 export DecisionTree, Classifier, Regressor
 include("decisiontrees/config.jl")
 include("decisiontrees/treedata.jl")
-include("decisiontrees/buffer_struct.jl")
+include("decisiontrees/buffer.jl")
+include("decisiontrees/node.jl")
 
 # ---------------------------------------------------------------------------- #
 #                                  includes                                    #
