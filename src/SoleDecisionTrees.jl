@@ -27,15 +27,19 @@ export Anova
 include("utils/loss_functions.jl")
 
 # ---------------------------------------------------------------------------- #
+#                              data structures                                 #
+# ---------------------------------------------------------------------------- #
+export DecisionTree, Classifier, Regressor
+include("decisiontrees/config.jl")
+include("decisiontrees/treedata.jl")
+include("decisiontrees/buffer_struct.jl")
+
+# ---------------------------------------------------------------------------- #
 #                                  includes                                    #
 # ---------------------------------------------------------------------------- #
 # include("utils/hypergeometric.jl")
 # include("utils/sort.jl")
 # include("utils/split_structs.jl")
-
-export DecisionTree, Classifier, Regressor
-include("decisiontrees/config.jl")
-include("decisiontrees/buffer_structs.jl")
 
 export fit
 include("decisiontrees/fit.jl")

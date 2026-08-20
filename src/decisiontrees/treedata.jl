@@ -55,15 +55,15 @@ function check_missing(
 end
 
 # ---------------------------------------------------------------------------- #
-#                    buffer structures for decision trees                      #
+#                         tree data for decision trees                         #
 # ---------------------------------------------------------------------------- #
 struct TreeData{M,R,T}
     X::Matrix{T}
     y::Vector
-    w::Vector{T}
     nobs::R
     nfeats::R
     vnames::Vector{String}
+    w::Vector{T}
     classnames::Vector{String}
 
     function TreeData(
@@ -75,18 +75,17 @@ struct TreeData{M,R,T}
     ) where {M<:Classifier,R,T,S}
         X, nobs, nfeats = check_data(T, X, y, vnames)
         classnames, y_coded = assign(R, y)
-        new{M,R,T}(X, y_coded, w, R(nobs), R(nfeats), vnames, classnames)
+        new{M,R,T}(X, y_coded, R(nobs), R(nfeats), vnames, w, classnames)
     end
 
     function TreeData(
         ::DecisionTree{M,R,T},
         X::AbstractArray,
         y::AbstractVector;
-        w::AbstractVector=ones(T, length(y)),
         vnames::Vector{String}=["V$i" for i in axes(X,2)]
     ) where {M<:Regressor,R,T}
         X, nobs, nfeats = check_data(T, X, y, vnames)
-        new{M,R,T}(X, y, w, R(nobs), R(nfeats), vnames)
+        new{M,R,T}(X, y, R(nobs), R(nfeats), vnames)
     end
 
     function TreeData(
@@ -96,48 +95,5 @@ struct TreeData{M,R,T}
         kwargs...
     ) where {M,R,T}
         TreeData(config, Matrix{T}(Xdf), y; vnames=names(Xdf), kwargs...)
-    end
-end
-
-# temporary working buffers used while evaluating a split candidate for a node.
-
-# this struct preallocates arrays for weighted class counts, feature values,
-# labels, and sample weights so that the split search can reuse memory
-# efficiently during training.
-
-# fields
-# `Xf`: feature values for the samples in the current node region.
-# `yf`: class labels for the samples in the current node region.
-# `wf`: sample weights for the samples in the current node region.
-# `idxs`
-# `nc`: weighted class counts for the current node.
-# `ncl`: weighted class counts for the left candidate branch.
-# `ncr`: weighted class counts for the right candidate branch.
-mutable struct BufferState{M,R,T}
-    Xf::Vector{T}
-    yf::Vector{R}
-    wf::Vector{R}
-    idxs::Vector{R}
-    nc::Vector{R}
-    ncl::Vector{R}
-    ncr::Vector{R}
-
-    function BufferState{M,R,T}(
-        nobs::Int,
-        nclasses::Int=0
-    ) where {M<:AbstractMethod,R<:Unsigned,T<:Float}
-        Xf = Vector{T}(undef, nobs)
-        yf = Vector{R}(undef, nobs)
-        wf = Vector{R}(undef, nobs)
-        idxs = Vector{R}(undef, nobs)
-
-        if M == Classifier
-            nc = Vector{R}(undef, nclasses)
-            ncl = Vector{R}(undef, nclasses)
-            ncr = Vector{R}(undef, nclasses)
-            new{M,R,T}(Xf, yf, wf, idxs, nc, ncl, ncr)
-        else
-            new{M,R,T}(Xf, yf, wf, idxs)
-        end
     end
 end
