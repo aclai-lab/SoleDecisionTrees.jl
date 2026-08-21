@@ -74,6 +74,29 @@ function fit(
     return DecisionGraph{R,T}(nodes, GraphConfig(data.vnames, data.classnames))
 end
 
-
-fit(config::DecisionTree, X, y; kwargs...) =
+fit(config::DecisionTree, X::AbstractMatrix, y::CategoricalArray; kwargs...) =
     fit(config, TreeData(config, X, y; kwargs...))
+
+fit(
+    config::DecisionTree{M},
+    X::AbstractMatrix,
+    y::AbstractVector{<:Union{AbstractString,Symbol,Char,Integer}};
+    kwargs...
+) where {M<:Classifier} =
+    fit(config, X, categorical(y); kwargs...)
+
+fit(
+    config::DecisionTree{M},
+    X::AbstractMatrix,
+    y::AbstractVector{<:Real};
+    kwargs...
+) where {M<:Regressor} =
+    fit(config, TreeData(config, X, y; kwargs...))
+
+fit(
+    config::DecisionTree,
+    Xdf::AbstractDataFrame,
+    y::AbstractVector;
+    vnames=names(Xdf),
+    kwargs...
+) = fit(config, Matrix(Xdf), y; vnames=String.(vnames), kwargs...)

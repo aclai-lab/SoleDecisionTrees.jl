@@ -57,9 +57,9 @@ end
 # ---------------------------------------------------------------------------- #
 #                         tree data for decision trees                         #
 # ---------------------------------------------------------------------------- #
-struct TreeData{M,R,T}
+struct TreeData{M,R,T,Y}
     X::Matrix{T}
-    y::Vector
+    y::Vector{Y}
     nobs::R
     nfeats::R
     vnames::Vector{String}
@@ -69,13 +69,13 @@ struct TreeData{M,R,T}
     function TreeData(
         ::DecisionTree{M,R,T},
         X::AbstractArray,
-        y::AbstractVector{S};
+        y::AbstractVector;
         w::AbstractVector=balance_weights(X, y),
         vnames::Vector{String}=["V$i" for i in axes(X,2)]
-    ) where {M<:Classifier,R,T,S}
+    ) where {M<:Classifier,R,T}
         X, nobs, nfeats = check_data(T, X, y, vnames)
         classnames, y_coded = assign(R, y)
-        new{M,R,T}(X, y_coded, R(nobs), R(nfeats), vnames, w, classnames)
+        new{M,R,T,R}(X, y_coded, R(nobs), R(nfeats), vnames, w, classnames)
     end
 
     function TreeData(
@@ -85,7 +85,7 @@ struct TreeData{M,R,T}
         vnames::Vector{String}=["V$i" for i in axes(X,2)]
     ) where {M<:Regressor,R,T}
         X, nobs, nfeats = check_data(T, X, y, vnames)
-        new{M,R,T}(X, y, R(nobs), R(nfeats), vnames)
+        new{M,R,T,T}(X, y, R(nobs), R(nfeats), vnames)
     end
 
     function TreeData(

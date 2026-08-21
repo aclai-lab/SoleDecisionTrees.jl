@@ -1,7 +1,7 @@
 module SoleDecisionTrees
 
 using SoleModels: Label, CLabel, RLabel, Atom, ConstantModel,
-    VariableValue, ScalarCondition
+    VariableValue, ScalarCondition, outcome
 
 using Graphs
 using MetaGraphsNext
@@ -49,12 +49,9 @@ include("decisiontrees/node.jl")
 # ---------------------------------------------------------------------------- #
 #                                  includes                                    #
 # ---------------------------------------------------------------------------- #
-# include("utils/hypergeometric.jl")
-# include("utils/sort.jl")
-# include("utils/split_structs.jl")
-
-export fit
+export fit, apply
 include("decisiontrees/split.jl")
 include("decisiontrees/fit.jl")
+include("decisiontrees/apply.jl")
 
 end
