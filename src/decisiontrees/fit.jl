@@ -1,6 +1,17 @@
 # ---------------------------------------------------------------------------- #
 #                                   utils                                      #
 # ---------------------------------------------------------------------------- #
+@inline function fork!(node::BufferNode{R,T}) where {R,T}
+    ind = node.split_at
+    region = node.region
+    features = node.features
+
+    node.l = BufferNode{R,T}(
+        features, region[one(R):ind], node.depth + one(R))
+    node.r = BufferNode{R,T}(
+        features, region[(ind+one(R)):end], node.depth + one(R))
+end
+
 function init(
     data::TreeData{M,R,T}
 ) where {M<:Classifier,R,T}
@@ -33,82 +44,36 @@ function fit(
     data::TreeData{M,R,T}
 ) where {M<:AbstractMethod,R,T,L}
     buffer, nodes = init(data)
+    buffer.idxs = Vector(one(R):data.nobs)
 
-    root = BufferNode{R,T}(trues(nfeats), one(R):data.nobs, zero(R))
+    root = BufferNode{R,T}(trues(data.nfeats), one(R):data.nobs, zero(R))
     stack = Tuple{BufferNode{R,T},R,Symbol}[(root, one(R), :root)]
-    # id = zero(R)
+    id = zero(R)
 
-#     @inbounds while length(stack) > 0
+    @inbounds while length(stack) > 0
         node, parent, side = pop!(stack)
-#         node.node_id = id += one(U)
+        node.node_id = id += one(R)
 
         is_node = split!(
             nodes,
             node,
             config,
-            X,
-            y_coded,
-            w,
-            buffer,
-            idxs,
-            config.rng
+            data,
+            buffer
         )
 
-#         nodes[parent, id] = side
+        nodes[parent, id] = side
 
-#         if is_node
-#             fork!(node)
-#             push!(stack, (node.r, id, :right))
-#             push!(stack, (node.l, id, :left))
-#         end
-#     end
+        if is_node
+            fork!(node)
+            push!(stack, (node.r, id, :right))
+            push!(stack, (node.l, id, :left))
+        end
+    end
 
-#     return DecisionGraph{S,T}(nodes, GraphInfo(vnames, classnames))
-
+    return DecisionGraph{R,T}(nodes, GraphConfig(data.vnames, data.classnames))
 end
 
-# function fit(
-#     config::DecisionTree{M,R,T,L},
-#     data::TreeData{M,R,T}
-# ) where {M<:Regressor,R,T,L}
-#     buf_state = BufferState{M,R,T}(data.nobs)
-# end
 
-# function fit(
-#     config::DecisionTreeRegressor{R,L},
-#     X::Matrix{T},
-#     y::Vector{S};
-#     vnames::Vector{String}=["V$i" for i in 1:size(X, 2)]
-# ) where {R<:Float,L<:LossFunction,T<:Float,S<:RLabel}
-#     nobs, nfeats = size(X)
-#     config.max_features == 0 && (config.max_features = nfeats)
-
-#     buf_config = BufferRegressorConfig(nobs, nfeats, vnames)
-
-#     @assert length(y) == nobs "X and y dimension mismatch."
-#     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
-#     check_missing(X, y)
-
-#     buf_state = BufferRegressorState(X, y, nobs)
-
-# end
-
-fit(config::DecisionTree, X, y; kwargs...) = fit(config, TreeData(config, X, y; kwargs...))
-
-# ---------------------------------------------------------------------------- #
-#                        decision tree regression fit                          #
-# ---------------------------------------------------------------------------- #
-# function fit(
-#     config::DecisionTree{Regressor,U},
-#     X::Matrix{T},
-#     y::Union{Vector{S},SubArray{S,1}};
-#     kwargs...
-# ) where {T<:Float,S<:RLabel}
-#     config.nobs, config.nfeats = size(X)
-
-#     @assert length(y) == config.nobs "X and y dimension mismatch."
-#     check_missing(X, y)
-
-#     return _fit(config, X, y, ones(T, config.nobs)
-# )
-# end
+fit(config::DecisionTree, X, y; kwargs...) =
+    fit(config, TreeData(config, X, y; kwargs...))

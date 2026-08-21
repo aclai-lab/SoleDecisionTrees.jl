@@ -1,6 +1,7 @@
 module SoleDecisionTrees
 
-using SoleModels: Label, CLabel, RLabel, Atom, ConstantModel
+using SoleModels: Label, CLabel, RLabel, Atom, ConstantModel,
+    VariableValue, ScalarCondition
 
 using Graphs
 using MetaGraphsNext
@@ -31,9 +32,14 @@ include("utils/loss.jl")
 
 abstract type AbstractNode end
 
+include("utils/sort.jl")
+
 # ---------------------------------------------------------------------------- #
 #                              data structures                                 #
 # ---------------------------------------------------------------------------- #
+export DecisionGraph
+include("graph.jl")
+
 export DecisionTree, Classifier, Regressor
 include("decisiontrees/config.jl")
 include("decisiontrees/treedata.jl")
@@ -48,6 +54,7 @@ include("decisiontrees/node.jl")
 # include("utils/split_structs.jl")
 
 export fit
+include("decisiontrees/split.jl")
 include("decisiontrees/fit.jl")
 
 end
