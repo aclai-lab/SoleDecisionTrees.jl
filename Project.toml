@@ -4,17 +4,31 @@ version = "0.1.0-DEV"
 authors = ["Riccardo PASINI", "Marco PERROTTA"]
 
 [deps]
+CategoricalArrays = "324d7699-5711-5eae-9e2f-1d82baa6b597"
+DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+Graphs = "86223c79-3864-5bf0-83f7-82e725a168b6"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+MetaGraphsNext = "fa8bd995-216d-47f1-8a91-f3b68fbeb377"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 SoleModels = "4249d9c7-3290-4ddd-961c-e1d3ec2467f8"
+StatsBase = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
 
 [compat]
+CategoricalArrays = "1.1"
+DataFrames = "1.8"
+Graphs = "1.13"
+LinearAlgebra = "1.12"
+MetaGraphsNext = "0.8"
 Random = "1"
 SoleModels = "0.10"
+StatsBase = "0.34"
 julia = "1.11"
 
 [extras]
-StatsBase = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
+"DecisionTree" = "7806a523-6efd-50cb-b5f6-3fa6f1930dbb"
+JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
+RDatasets = "ce6b1742-4840-55fa-b093-852dadbb1d8b"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["StatsBase", "Test"]
+test = ["DecisionTree", "JET", "RDatasets", "Test"]
