@@ -35,7 +35,7 @@ function split!(
     nodes::MetaGraph,
     node::BufferNode{R,T},
     config::DecisionTree{M,R,T,L},
-    data::TreeData{M,R,T},
+    # data::TreeData{M,R,T},
     buffer::BufferState,
 ) where {M,R,T,L}
     nsamples = length(node.region)

@@ -12,8 +12,8 @@ end
 
 function balance_weights(
     ::Matrix{T},
-    y::AbstractVector{S}
-) where {T,S}
+    y::Vector{Unsigned}
+) where T<:Float
     counts = countmap(y)
     allequal(values(counts)) && return ones(T, length(y))
 

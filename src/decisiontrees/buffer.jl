@@ -32,7 +32,7 @@ mutable struct BufferState{M,R,T}
             Vector{T}(undef, nobs),
             Vector{R}(undef, nobs),
             Vector{T}(undef, nobs),
-            Vector{R}(undef, nobs),
+            Vector(one(R):nobs),
             Vector{T}(undef, nclasses),
             Vector{T}(undef, nclasses),
             Vector{T}(undef, nclasses)
@@ -46,7 +46,7 @@ mutable struct BufferState{M,R,T}
             Vector{T}(undef, nobs),
             Vector{R}(undef, nobs),
             Vector{T}(undef, nobs),
-            Vector{R}(undef, nobs)
+            Vector(one(R):nobs)
         )
     end
 end
