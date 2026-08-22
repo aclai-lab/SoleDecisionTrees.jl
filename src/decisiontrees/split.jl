@@ -107,7 +107,7 @@ function split!(
             if lo - 1 ≥ config.min_samples_leaf &&
                     nsamples - (lo - 1) ≥ config.min_samples_leaf
                 purity = -(nl * L()(buffer.ncl, nl) + nr * L()(buffer.ncr, nr))
-                if purity > best_purity + eps(nt)
+                if purity > best_purity + eps(T)
                     threshold_lo = last_f
                     threshold_hi = curr_f
                     best_purity = purity
