@@ -161,9 +161,14 @@ end
     kwargs...
 ) where {M<:Classifier,R<:Unsigned,T<:Float} = begin
     classnames, y_coded = assign(R, y)
-    fit(config, Matrix{T}(X), y_coded; classnames, kwargs...)
+    fit(
+        config,
+        X isa Matrix{T} ? X : Matrix{T}(X),
+        y_coded;
+        classnames,
+        kwargs...
+    )
 end
-
 
 @inline fit(
     config::DecisionTree{M,R,T},
@@ -176,14 +181,13 @@ end
     fit(config, Matrix{T}(Xdf), y_coded; vnames, classnames, kwargs...)
 end
 
-
 @inline fit(
     config::DecisionTree{M,R,T},
     X::AbstractMatrix,
     y::AbstractVector;
     kwargs...
 ) where {M<:Regressor,R,T<:Float} =
-    fit(config, Matrix{T}(X), Vector{T}(y); kwargs...)
+    fit(config, X isa Matrix{T} ? X : Matrix{T}(X), Vector{T}(y); kwargs...)
 
 @inline fit(
     config::DecisionTree{M,R,T},
@@ -193,4 +197,3 @@ end
     kwargs...
 ) where {M<:Regressor,R,T<:Float} =
     fit(config, Matrix{T}(Xdf), Vector{T}(y); vnames, kwargs...)
-

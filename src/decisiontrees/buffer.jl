@@ -15,7 +15,7 @@
 # `nc`: weighted class counts for the current node.
 # `ncl`: weighted class counts for the left candidate branch.
 # `ncr`: weighted class counts for the right candidate branch.
-mutable struct BufferState{M,R,T}
+mutable struct BufferState{M<:AbstractMethod,R<:Unsigned,T<:Float}
     Xf::Vector{T}
     yf::Vector{R}
     wf::Vector{T}

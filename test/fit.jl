@@ -57,9 +57,7 @@ nobs, nfeats = SDT.check_data(X32, yc, names(Xdf))
 
 @code_warntype fit(c_config, Xdf, y);
 @report_opt fit(c_config, Xdf, y);
-@btime fit(c_config, Xdf, y);
-# 5.292 μs (97 allocations: 11.27 KiB)
-# 5.201 μs (101 allocations: 11.43 KiB) added root & stack
+
 
 @code_warntype fit(r_config, Xr, yr);
 @report_opt fit(r_config, Xr, yr);

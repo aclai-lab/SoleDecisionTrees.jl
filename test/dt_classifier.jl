@@ -38,8 +38,7 @@ y_test = Vector(get_y(dt, :test)[1])
 d = SDT.DecisionTree(Classifier)
 w = ones(Float32, length(y_train))
 @btime SDT.fit(d, X_train, y_train; w, vnames);
-# 27.952 μs (154 allocations: 12.84 KiB) original SoleTree
-# 23.821 μs (156 allocations: 14.28 KiB)
+# 23.436 μs (154 allocations: 12.47 KiB)
 @btime DecisionTree.build_tree(y_train, X_train);
 # 28.149 μs (131 allocations: 12.48 KiB)
 
@@ -121,8 +120,7 @@ d = SDT.DecisionTree(Classifier)
 w = ones(Float32, length(y_train))
 SDT.fit(d, X_train, y_train; w, vnames);
 @btime SDT.fit(d, X_train, y_train; w, vnames);
-# 44.983 ms (4606 allocations: 539.45 KiB) original SoleTree
-# 40.034 ms (4608 allocations: 1.83 MiB)
+# 41.076 ms (4605 allocations: 523.54 KiB)
 @btime build_tree(y_train, X_train; rng=Xoshiro(11));
 # # 41.872 ms (4915 allocations: 584.26 KiB)
 
@@ -203,9 +201,9 @@ y_test = Vector(get_y(dt, :test)[1])
 d = SDT.DecisionTree(Classifier)
 w = ones(Float32, length(y_train))
 @btime SDT.fit(d, X_train, y_train; w, vnames);
-# 164.283 μs (348 allocations: 37.86 KiB)
+# 171.191 μs (345 allocations: 33.90 KiB)
 @btime build_tree(y_train, X_train; rng=Xoshiro(11));
-# 280.488 μs (333 allocations: 22.56 KiB)
+# 153.694 μs (333 allocations: 22.56 KiB)
 
 d = SDT.DecisionTree(Classifier)
 w = ones(Float32, length(y_train))
