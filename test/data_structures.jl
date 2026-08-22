@@ -4,6 +4,7 @@ const SDT = SoleDecisionTrees
 
 using RDatasets
 using JET
+using InteractiveUtils
 
 iris_df = dataset("datasets", "iris")
 y = iris_df.Species

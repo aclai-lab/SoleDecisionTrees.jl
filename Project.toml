@@ -1,6 +1,6 @@
 name = "SoleDecisionTrees"
 uuid = "9eb65cc3-76f4-4139-8277-49b43858aab4"
-version = "0.1.0-DEV"
+version = "0.1.1-DEV"
 authors = ["Riccardo PASINI", "Marco PERROTTA"]
 
 [deps]
@@ -25,10 +25,12 @@ StatsBase = "0.34"
 julia = "1.11"
 
 [extras]
-"DecisionTree" = "7806a523-6efd-50cb-b5f6-3fa6f1930dbb"
+DecisionTree = "7806a523-6efd-50cb-b5f6-3fa6f1930dbb"
+InteractiveUtils = "b77e0a4c-d291-57a0-90e8-8db25a27a240"
 JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 RDatasets = "ce6b1742-4840-55fa-b093-852dadbb1d8b"
+SoleXplorer = "5816ab97-8dbe-4a0a-b2fb-0334bd9876ed"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["DecisionTree", "JET", "RDatasets", "Test"]
+test = ["DecisionTree", "InteractiveUtils", "JET", "RDatasets", "SoleXplorer", "Test"]
