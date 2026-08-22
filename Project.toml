@@ -25,9 +25,10 @@ StatsBase = "0.34"
 julia = "1.11"
 
 [extras]
+"DecisionTree" = "7806a523-6efd-50cb-b5f6-3fa6f1930dbb"
+JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 RDatasets = "ce6b1742-4840-55fa-b093-852dadbb1d8b"
-StatsBase = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["RDatasets", "StatsBase", "Test"]
+test = ["DecisionTree", "JET", "RDatasets", "Test"]

@@ -10,6 +10,10 @@ mutable struct GraphConfig <: AbstractConfig
         classnames::Vector{String}
     ) = new(featurenames, classnames)
 
+    GraphConfig(
+        featurenames::Vector{String}
+    ) = new(featurenames, String[])
+
     GraphConfig() = new(String[], String[])
 end
 

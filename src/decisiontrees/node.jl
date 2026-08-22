@@ -8,11 +8,11 @@ struct Node{R,T,S<:Atom} <: AbstractNode
 
     function Node(
         f_idx::R,
-        threshold::Float,
+        threshold::T,
         vname::String,
         depth::R,
         impurity::T
-    ) where {R,T}
+    ) where {R<:Unsigned,T<:Float}
         feature = VariableValue(f_idx, vname)
         atom = Atom(ScalarCondition(feature, TestOperator, threshold))
         new{R,T,typeof(atom)}(atom, depth, impurity)
@@ -28,8 +28,17 @@ struct Leaf{R,T,S<:ConstantModel} <: AbstractNode
         classname::String,
         depth::R,
         impurity::T
-    ) where {R,T}
+    ) where {R<:Unsigned,T<:Float}
         condition = ConstantModel(classname)
+        new{R,T,typeof(condition)}(condition, depth, impurity)
+    end
+
+    function Leaf(
+        value::T,
+        depth::R,
+        impurity::T
+    ) where {R<:Unsigned,T<:Float}
+        condition = ConstantModel(value)
         new{R,T,typeof(condition)}(condition, depth, impurity)
     end
 end

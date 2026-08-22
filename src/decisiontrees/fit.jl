@@ -7,7 +7,7 @@ function assign(
 ) where {R,S}
     classnames = sort!(unique(y))
     dict = Dict{S,R}(v => i for (i, v) in enumerate(classnames))
-    return Vector{String}(classnames), map(t -> dict[t], y)
+    return string.(Vector(classnames)), map(t -> dict[t], y)
 end
 
 function balance_weights(
@@ -27,7 +27,21 @@ end
 
 function check_data(
     X::Matrix{T},
-    y::Vector{<:Union{R,T}},
+    y::Vector{R},
+    vnames::Vector{String}
+) where {R<:Unsigned,T<:Float}
+    nobs, nfeats = R.(size(X))
+    @assert length(y) == nobs "X and y dimension mismatch."
+    @assert length(vnames) == nfeats "X and vnames dimension mismatch."
+    check_missing(X, y)
+
+    return nobs, nfeats
+end
+
+function check_data(
+    ::Type{R},
+    X::Matrix{T},
+    y::Vector{T},
     vnames::Vector{String}
 ) where {R<:Unsigned,T<:Float}
     nobs, nfeats = R.(size(X))
@@ -83,7 +97,7 @@ function fit(
     classnames::Vector{String}
 ) where {M<:Classifier,R<:Unsigned,T<:Float,L<:LossFunction}
     nobs, nfeats = check_data(X, y, vnames)
-    buffer = BufferState{M,R,T}(nobs, R(length(classnames)))
+    buffer = BufferClass{M,R,T}(nobs, R(length(classnames)))
     nodes = make_tree_graph(R)
 
     root = BufferNode{R,T}(trues(nfeats), one(R):nobs, zero(R))
@@ -124,34 +138,38 @@ function fit(
     y::Vector{T};
     vnames::Vector{String}=["V$i" for i in axes(X,2)]
 ) where {M<:Regressor,R<:Unsigned,T<:Float,L<:LossFunction}
-    nobs, nfeats = check_data(X, y, vnames)
-    buffer = BufferState{M,R,T}(nobs)
-    nodes = make_tree_graph(T)
-    # root = BufferNode{R,T}(trues(data.nfeats), one(R):data.nobs, zero(R))
-    # stack = Tuple{BufferNode{R,T},R,Symbol}[(root, one(R), :root)]
-    # id = zero(R)
+    nobs, nfeats = check_data(R, X, y, vnames)
+    buffer = BufferReg{M,R,T}(nobs)
+    nodes = make_tree_graph(R)
 
-    # @inbounds while length(stack) > 0
-    #     node, parent, side = pop!(stack)
-    #     node.node_id = id += one(R)
+    root = BufferNode{R,T}(trues(nfeats), one(R):nobs, zero(R))
+    stack = Tuple{BufferNode{R,T},R,Symbol}[(root, one(R), :root)]
+    id = zero(R)
 
-    #     is_node = split!(
-    #         nodes,
-    #         node,
-    #         config,
-    #         buffer
-    #     )
+    @inbounds while length(stack) > 0
+        node, parent, side = pop!(stack)
+        node.node_id = id += one(R)
 
-    #     nodes[parent, id] = side
+        is_node = split!(
+            nodes,
+            node,
+            config,
+            buffer,
+            X,
+            y,
+            vnames
+        )
 
-    #     if is_node
-    #         fork!(node)
-    #         push!(stack, (node.r, id, :right))
-    #         push!(stack, (node.l, id, :left))
-    #     end
-    # end
+        nodes[parent, id] = side
 
-    # return DecisionGraph{R,T}(nodes, GraphConfig(data.vnames, data.classnames))
+        if is_node
+            fork!(node)
+            push!(stack, (node.r, id, :right))
+            push!(stack, (node.l, id, :left))
+        end
+    end
+
+    return DecisionGraph{R,T}(nodes, GraphConfig(vnames))
 end
 
 @inline fit(

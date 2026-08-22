@@ -12,7 +12,7 @@ struct DecisionTree{M,R<:Unsigned,T<:Float,L} <: AbstractConfig
         ::Type{M},
         ::Type{L}=M == Classifier ? Entropy : Anova;
         max_depth::Int=30,
-        min_samples_leaf::Int=1,
+        min_samples_leaf::Int=M == Classifier ? 1 : 5,
         min_samples_split::Int=2,
         min_purity_increase::Float64=0.0,
         seed::Int=42,

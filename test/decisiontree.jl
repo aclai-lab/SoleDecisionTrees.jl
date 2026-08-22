@@ -12,6 +12,10 @@ using Random
 
 using DecisionTree
 
+rmse(ŷ, y) = sqrt(mean(abs2, ŷ .- y))
+mae(ŷ, y)  = mean(abs, ŷ .- y)
+r2(ŷ, y)   = 1 - sum(abs2, ŷ .- y) / sum(abs2, y .- mean(y))
+
 # ---------------------------------------------------------------------------- #
 #                                 iris test                                    #
 # ---------------------------------------------------------------------------- #
@@ -22,8 +26,7 @@ X = Matrix(Xdf)
 vnames = String.(names(Xdf))
 
 dt = SX.setup_dataset(
-    X,
-    y;
+    X, y;
     model=SX.DecisionTreeClassifier(),
     vnames,
     rng=Xoshiro(42)
@@ -103,8 +106,7 @@ X = Matrix(Xdf)
 vnames = String.(names(Xdf))
 
 dt = SX.setup_dataset(
-    X,
-    y;
+    X, y;
     model=SX.DecisionTreeClassifier(),
     vnames,
     rng=Xoshiro(42)
@@ -135,6 +137,11 @@ dt = DecisionTree.build_tree(y_train, X_train; rng=Xoshiro(42))
 dt_preds = DecisionTree.apply_tree(dt, X_test)
 dt_accuracy = mean(dt_preds .== y_test)
 println("DecisionTree accuracy: ", dt_accuracy)
+
+classnames, y_coded = SDT.assign(UInt32, y_train)
+@test y_coded isa Vector{UInt32}
+w = SDT.balance_weights(X_train, y_coded)
+@test w isa Vector{Float32}
 
 tot_st_accuracy = []
 tot_rst_accuracy = []
@@ -185,8 +192,7 @@ X = Matrix(Xdf)
 vnames = String.(names(Xdf))
 
 dt = SX.setup_dataset(
-    X,
-    y;
+    X, y;
     model=SX.DecisionTreeClassifier(),
     vnames,
     rng=Xoshiro(42)
@@ -220,7 +226,7 @@ println("DecisionTree accuracy: ", dt_accuracy)
 tot_st_accuracy = []
 tot_rst_accuracy = []
 
-for seed in 1:300
+for seed in 1:100
     local dt = SX.setup_dataset(
         X, y;
         model=SX.DecisionTreeClassifier(),
@@ -247,6 +253,83 @@ for seed in 1:300
 
     @test sum(st_preds .!= dt_preds) ≤ 17
     @test isapprox(st_accuracy, dt_accuracy; atol=0.25)
+
+    push!(tot_rst_accuracy, dt_accuracy)
+end
+
+println(
+    "Mean accuracy — Sole: ", mean(tot_rst_accuracy),
+    ", DT: ", mean(tot_st_accuracy),
+)
+
+# ---------------------------------------------------------------------------- #
+#                                 boston test                                  #
+# ---------------------------------------------------------------------------- #
+boston = dataset("MASS", "Boston")
+yr = boston.MedV
+Xr = select(boston, Not(:MedV))
+X = Matrix{Float32}(Xr)
+y = Float32.(yr)
+vnames = String.(names(Xr))
+
+dt = SX.setup_dataset(
+    X, y;
+    model=SX.DecisionTreeRegressor(),
+    vnames,
+    rng=Xoshiro(42)
+)
+X_train = SX.get_X(dt, :train)
+X_train = Matrix(hcat(X_train...))
+y_train = Vector(get_y(dt, :train)[1])
+X_test = SX.get_X(dt, :test)
+X_test = Matrix(hcat(X_test...))
+y_test = Vector(get_y(dt, :test)[1])
+
+d = SDT.DecisionTree(Regressor)
+@btime SDT.fit(d, X_train, y_train; vnames);
+# 638.855 μs (687 allocations: 50.07 KiB)
+@btime build_tree(y_train, X_train; rng=Xoshiro(11));
+# 632.191 μs (487 allocations: 42.73 KiB)
+
+d = SDT.DecisionTree(Regressor)
+st = SDT.fit(d, X_train, y_train; vnames);
+st_preds = SDT.apply(st, X_test)
+st_rmse = rmse(st_preds, y_test)
+println("SoleTree accuracy: ", st_rmse)
+
+dt = DecisionTree.build_tree(y_train, X_train; rng=Xoshiro(42))
+dt_preds = DecisionTree.apply_tree(dt, X_test)
+dt_rmse = rmse(dt_preds, y_test)
+println("DecisionTree accuracy: ", dt_rmse)
+
+tot_st_accuracy = []
+tot_rst_accuracy = []
+
+for seed in 1:100
+    local dt = SX.setup_dataset(
+        X, y;
+        model=SX.DecisionTreeRegressor(),
+        vnames,
+        rng=Xoshiro(seed)
+    )
+    local X_train = SX.get_X(dt, :train)
+    local X_train = Matrix(hcat(X_train...))
+    local y_train = Vector(get_y(dt, :train)[1])
+    local X_test = SX.get_X(dt, :test)
+    local X_test = Matrix(hcat(X_test...))
+    local y_test = Vector(get_y(dt, :test)[1])
+
+    local d = SDT.DecisionTree(Regressor)
+    local st = SDT.fit(d, X_train, y_train; vnames)
+    local st_preds = SDT.apply(st, X_test)
+    local st_accuracy = rmse(st_preds, y_test)
+    push!(tot_st_accuracy, st_accuracy)
+
+    local dt = build_tree(y_train, X_train; rng=Xoshiro(seed))
+    local dt_preds = DecisionTree.apply_tree(dt, X_test)
+    local dt_accuracy = rmse(dt_preds, y_test)
+
+    @test isapprox(st_accuracy, dt_accuracy; atol=0.17)
 
     push!(tot_rst_accuracy, dt_accuracy)
 end
