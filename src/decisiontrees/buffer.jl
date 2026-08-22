@@ -11,7 +11,7 @@
 # `Xf`: feature values for the samples in the current node region.
 # `yf`: class labels for the samples in the current node region.
 # `wf`: sample weights for the samples in the current node region.
-# `idxs`
+# `idxs`: sample indices for the current node region.
 # `nc`: weighted class counts for the current node.
 # `ncl`: weighted class counts for the left candidate branch.
 # `ncr`: weighted class counts for the right candidate branch.
@@ -25,9 +25,9 @@ mutable struct BufferState{M,R,T}
     ncr::Vector{T}
 
     function BufferState{M,R,T}(
-        nobs::Integer,
-        nclasses::Integer
-    ) where {M<:Classifier,R,T}
+        nobs::R,
+        nclasses::R
+    ) where {M<:Classifier,R<:Unsigned,T<:Float}
         new{M,R,T}(
             Vector{T}(undef, nobs),
             Vector{R}(undef, nobs),
@@ -40,8 +40,8 @@ mutable struct BufferState{M,R,T}
     end
 
     function BufferState{M,R,T}(
-        nobs::Integer
-    ) where {M<:Regressor,R,T}
+        nobs::R
+    ) where {M<:Regressor,R<:Unsigned,T<:Float}
         new{M,R,T}(
             Vector{T}(undef, nobs),
             Vector{R}(undef, nobs),

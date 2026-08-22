@@ -3,34 +3,34 @@
 # ---------------------------------------------------------------------------- #
 function assign(
     ::Type{R},
-    y::CategoricalArray{S}
+    y::AbstractVector{S}
 ) where {R,S}
     classnames = sort!(unique(y))
     dict = Dict{S,R}(v => i for (i, v) in enumerate(classnames))
-    return classnames, map(t -> dict[t], y)
+    return Vector{String}(classnames), map(t -> dict[t], y)
 end
 
 function balance_weights(
     ::Matrix{T},
-    y::CategoricalArray
-) where T<:Float
+    y::Vector{R}
+) where {T<:Float,R<:Unsigned}
     counts = countmap(y)
     allequal(values(counts)) && return ones(T, length(y))
 
     n = length(y)
     n_classes = length(counts)
     target = T(n / n_classes)
-    weights_map = Dict{S,T}(c => target / k for (c, k) in counts)
+    weights_map = Dict{R,T}(c => target / k for (c, k) in counts)
     
     return T[weights_map[c] for c in y]
 end
 
 function check_data(
     X::Matrix{T},
-    y::CategoricalArray,
+    y::Vector{<:Union{R,T}},
     vnames::Vector{String}
-) where T<:Float
-    nobs, nfeats = size(X)
+) where {R<:Unsigned,T<:Float}
+    nobs, nfeats = R.(size(X))
     @assert length(y) == nobs "X and y dimension mismatch."
     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
     check_missing(X, y)
@@ -40,8 +40,8 @@ end
 
 function check_missing(
     X::Matrix{T},
-    y::CategoricalArray,
-) where T<:Float
+    y::Vector{<:Union{R,T}}
+) where {R<:Unsigned,T<:Float}
     isinvalid(v) =
         ismissing(v) || isnothing(v) || (v isa AbstractFloat && isnan(v))
 
@@ -63,25 +63,9 @@ end
         features, region[(ind+one(R)):end], node.depth + one(R))
 end
 
-# function init(
-#     data::TreeData{M,R,T}
-# ) where {M<:Classifier,R,T}
-#     return (
-#         BufferState{M,R,T}(data.nobs, length(data.classnames)),
-#         make_tree_graph(R))
-# end
-
-# function init(
-#     data::TreeData{M,R,T}
-# ) where {M<:Regressor,R,T}
-#     return (
-#         BufferState{M,R,T}(data.nobs),
-#         make_tree_graph(R))
-# end
-
-make_tree_graph(::Type{R}) where R = MetaGraph(
-    SimpleDiGraph{R}();
-    label_type=R,
+make_tree_graph(::Type{T}) where T = MetaGraph(
+    SimpleDiGraph{T}();
+    label_type=T,
     vertex_data_type=AbstractNode,
     edge_data_type=Symbol,
     graph_data="decision tree",
@@ -93,16 +77,16 @@ make_tree_graph(::Type{R}) where R = MetaGraph(
 function fit(
     config::DecisionTree{M,R,T,L},
     X::Matrix{T},
-    y::CategoricalArray;
+    y::Vector{R};
     w::Vector{T}=balance_weights(X, y),
-    vnames::Vector{String}=["V$i" for i in axes(X,2)]
-) where {M<:AbstractMethod,R,T<:Float,L}
-    X, nobs, nfeats = check_data(X, y, vnames)
-    classnames, y_coded = assign(R, y)
+    vnames::Vector{String}=["V$i" for i in axes(X,2)],
+    classnames::Vector{String}
+) where {M<:Classifier,R<:Unsigned,T<:Float,L<:LossFunction}
+    nobs, nfeats = check_data(X, y, vnames)
+    buffer = BufferState{M,R,T}(nobs, R(length(classnames)))
+    nodes = make_tree_graph(R)
 
-    buffer = BufferState{M,R,T}(nobs, length(classnames))
-
-    root = BufferNode{R,T}(trues(data.nfeats), one(R):data.nobs, zero(R))
+    root = BufferNode{R,T}(trues(nfeats), one(R):nobs, zero(R))
     stack = Tuple{BufferNode{R,T},R,Symbol}[(root, one(R), :root)]
     id = zero(R)
 
@@ -114,8 +98,12 @@ function fit(
             nodes,
             node,
             config,
-            # data,
-            buffer
+            buffer,
+            X,
+            y,
+            w,
+            vnames,
+            classnames
         )
 
         nodes[parent, id] = side
@@ -127,27 +115,55 @@ function fit(
         end
     end
 
-    return DecisionGraph{R,T}(nodes, GraphConfig(data.vnames, data.classnames))
+    return DecisionGraph{R,T}(nodes, GraphConfig(vnames, classnames))
 end
 
-# fit(config::DecisionTree, X::AbstractMatrix, y::CategoricalArray; kwargs...) =
-#     fit(config, TreeData(config, X, y; kwargs...))
+function fit(
+    config::DecisionTree{M,R,T,L},
+    X::Matrix{T},
+    y::Vector{T};
+    vnames::Vector{String}=["V$i" for i in axes(X,2)]
+) where {M<:Regressor,R<:Unsigned,T<:Float,L<:LossFunction}
+    nobs, nfeats = check_data(X, y, vnames)
+    buffer = BufferState{M,R,T}(nobs)
+    nodes = make_tree_graph(T)
+    # root = BufferNode{R,T}(trues(data.nfeats), one(R):data.nobs, zero(R))
+    # stack = Tuple{BufferNode{R,T},R,Symbol}[(root, one(R), :root)]
+    # id = zero(R)
 
-fit(
+    # @inbounds while length(stack) > 0
+    #     node, parent, side = pop!(stack)
+    #     node.node_id = id += one(R)
+
+    #     is_node = split!(
+    #         nodes,
+    #         node,
+    #         config,
+    #         buffer
+    #     )
+
+    #     nodes[parent, id] = side
+
+    #     if is_node
+    #         fork!(node)
+    #         push!(stack, (node.r, id, :right))
+    #         push!(stack, (node.l, id, :left))
+    #     end
+    # end
+
+    # return DecisionGraph{R,T}(nodes, GraphConfig(data.vnames, data.classnames))
+end
+
+@inline fit(
     config::DecisionTree{M,R,T},
     X::AbstractMatrix,
-    y::AbstractVector{<:Union{AbstractString,Symbol,Char,Integer}};
+    y::AbstractVector{<:CLabel};
     kwargs...
-) where {M<:Classifier,R,T} =
-    fit(config, Matrix{T}X, categorical(y); kwargs...)
+) where {M<:Classifier,R<:Unsigned,T<:Float} = begin
+    classnames, y_coded = assign(R, y)
+    fit(config, Matrix{T}(X), y_coded; classnames, kwargs...)
+end
 
-# fit(
-#     config::DecisionTree{M},
-#     X::AbstractMatrix,
-#     y::AbstractVector{<:Real};
-#     kwargs...
-# ) where {M<:Regressor} =
-#     fit(config, TreeData(config, X, y; kwargs...))
 
 @inline fit(
     config::DecisionTree{M,R,T},
@@ -155,10 +171,26 @@ fit(
     y::AbstractVector;
     vnames=names(Xdf),
     kwargs...
-) where {M<:Classifier,R,T} = fit(
-    config,
-    Matrix{T}(Xdf),
-    CategoricalArray(y);
-    vnames=String.(vnames),
+) where {M<:Classifier,R<:Unsigned,T<:Float} = begin
+    classnames, y_coded = assign(R, y)
+    fit(config, Matrix{T}(Xdf), y_coded; vnames, classnames, kwargs...)
+end
+
+
+@inline fit(
+    config::DecisionTree{M,R,T},
+    X::AbstractMatrix,
+    y::AbstractVector;
     kwargs...
-)
+) where {M<:Regressor,R,T<:Float} =
+    fit(config, Matrix{T}(X), Vector{T}(y); kwargs...)
+
+@inline fit(
+    config::DecisionTree{M,R,T},
+    Xdf::AbstractDataFrame,
+    y::AbstractVector;
+    vnames=names(Xdf),
+    kwargs...
+) where {M<:Regressor,R,T<:Float} =
+    fit(config, Matrix{T}(Xdf), Vector{T}(y); vnames, kwargs...)
+

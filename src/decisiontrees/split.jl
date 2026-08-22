@@ -35,14 +35,18 @@ function split!(
     nodes::MetaGraph,
     node::BufferNode{R,T},
     config::DecisionTree{M,R,T,L},
-    # data::TreeData{M,R,T},
     buffer::BufferState,
-) where {M,R,T,L}
+    X::Matrix{T},
+    y::Vector{R},
+    w::Vector{T},
+    vnames::Vector{String},
+    classnames::Vector{String}
+) where {M<:Classifier,R<:Unsigned,T<:Float,L<:LossFunction}
     nsamples = length(node.region)
 
     fill!(buffer.nc, zero(T))
     @inbounds for i in node.region
-        buffer.nc[data.y[buffer.idxs[i]]] += data.w[buffer.idxs[i]]
+        buffer.nc[y[buffer.idxs[i]]] += w[buffer.idxs[i]]
     end
 
     # total weighted sample count
@@ -60,27 +64,27 @@ function split!(
         buffer.nc[label] == nt
     )
         nodes[node.node_id] =
-            Leaf(data.classnames[label], node.depth, node.impurity)
+            Leaf(classnames[label], node.depth, node.impurity)
 
         return false
     end
 
     best_purity = typemin(T)
     best_feature = zero(R)
-    threshold_lo = threshold_hi = first(data.X)
+    threshold_lo = threshold_hi = first(X)
 
     for feature in eachindex(node.features)
         fill!(buffer.ncl, zero(T))
         buffer.ncr[:] = buffer.nc
         @inbounds for (i,r) in enumerate(node.region)
-            buffer.Xf[i] = data.X[buffer.idxs[r], feature]
+            buffer.Xf[i] = X[buffer.idxs[r], feature]
         end
 
         q_bi_sort!(buffer.Xf, buffer.idxs, 1, nsamples, node.region.start - 1)
 
         @inbounds for (i,r) in enumerate(node.region)
-            buffer.yf[i] = data.y[buffer.idxs[r]]
-            buffer.wf[i] = data.w[buffer.idxs[r]]
+            buffer.yf[i] = y[buffer.idxs[r]]
+            buffer.wf[i] = w[buffer.idxs[r]]
         end
 
         hi = zero(R)
@@ -127,7 +131,7 @@ function split!(
             end
 
             nr = zero(T)
-            @inbounds for lab in 1:length(data.classnames)
+            @inbounds for lab in 1:length(classnames)
                 nr += buffer.ncr[lab]
                 buffer.ncl[lab] = buffer.nc[lab] - buffer.ncr[lab]
             end
@@ -141,13 +145,13 @@ function split!(
         best_purity + node.impurity < config.min_purity_increase * nt
     )
         nodes[node.node_id] =
-            Leaf(data.classnames[label], node.depth, node.impurity)
+            Leaf(classnames[label], node.depth, node.impurity)
 
         return false
     else
         @inbounds for i in 1:nsamples
             buffer.Xf[i] =
-                data.X[buffer.idxs[i + node.region.start - 1], best_feature]
+                X[buffer.idxs[i + node.region.start - 1], best_feature]
         end
 
         threshold = (threshold_lo + threshold_hi) / T(2)
@@ -162,7 +166,7 @@ function split!(
         nodes[node.node_id] = Node(
             R(best_feature),
             threshold,
-            data.vnames[best_feature],
+            vnames[best_feature],
             node.depth,
             node.impurity
         )
