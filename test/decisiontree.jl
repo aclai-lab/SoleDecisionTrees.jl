@@ -68,7 +68,7 @@ dt_accuracy = mean(dt_preds .== y_test)
 println("DecisionTree accuracy: ", dt_accuracy)
 
 @btime SDT.apply(sdt, X_test)
-# 17.984 μs (2746 allocations: 102.91 KiB)
+# 13.085 μs (2167 allocations: 68.83 KiB)
 @btime DecisionTree.apply_tree(dt, X_test)
 # 578.511 ns (92 allocations: 3.94 KiB)
 
@@ -174,7 +174,7 @@ w = SDT.balance_weights(X_train, y_coded)
 @test w isa Vector{Float32}
 
 @btime SDT.apply(sdt, X_test)
-# 2.437 ms (354511 allocations: 13.60 MiB)
+# 1.245 ms (274430 allocations: 8.79 MiB)
 @btime DecisionTree.apply_tree(dt, X_test)
 # 156.311 μs (3497 allocations: 696.18 KiB)
 
@@ -274,7 +274,7 @@ dt_accuracy = mean(dt_preds .== y_test)
 println("DecisionTree accuracy: ", dt_accuracy)
 
 @btime SDT.apply(sdt, X_test)
-# 54.521 μs (6144 allocations: 233.41 KiB)
+# 36.665 μs (4784 allocations: 151.22 KiB)
 @btime DecisionTree.apply_tree(dt, X_test)
 # 1.087 μs (122 allocations: 6.19 KiB)
 
@@ -373,7 +373,7 @@ dt_rmse = rmse(dt_preds, y_test)
 println("DecisionTree accuracy: ", dt_rmse)
 
 @btime SDT.apply(sdt, X_test)
-# 172.203 μs (21110 allocations: 800.84 KiB)
+# 102.664 μs (16378 allocations: 512.22 KiB)
 @btime DecisionTree.apply_tree(dt, X_test)
 # 3.266 μs (306 allocations: 17.31 KiB)
 
