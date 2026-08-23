@@ -1,7 +1,7 @@
 # ---------------------------------------------------------------------------- #
 #                               Node constructs                                #
 # ---------------------------------------------------------------------------- #
-struct Node{R,T,S<:Atom} <: AbstractNode
+struct Node{R,T,S<:Union{Atom,ConstantModel}}
     data::S
     depth::R
     impurity::T
@@ -17,14 +17,8 @@ struct Node{R,T,S<:Atom} <: AbstractNode
         atom = Atom(ScalarCondition(feature, TestOperator, threshold))
         new{R,T,typeof(atom)}(atom, depth, impurity)
     end
-end
 
-struct Leaf{R,T,S<:ConstantModel} <: AbstractNode
-    data::S
-    depth::R
-    impurity::T
-
-    function Leaf(
+    function Node(
         classname::String,
         depth::R,
         impurity::T
@@ -33,7 +27,7 @@ struct Leaf{R,T,S<:ConstantModel} <: AbstractNode
         new{R,T,typeof(condition)}(condition, depth, impurity)
     end
 
-    function Leaf(
+    function Node(
         value::T,
         depth::R,
         impurity::T
@@ -44,7 +38,7 @@ struct Leaf{R,T,S<:ConstantModel} <: AbstractNode
 end
 
 # ---------------------------------------------------------------------------- #
-mutable struct BufferNode{R,T} <: AbstractNode
+mutable struct BufferNode{R,T}
     depth::R
     region::UnitRange{R}
     features::BitVector

@@ -50,7 +50,7 @@ end
 make_tree_graph(::Type{T}) where T<:Unsigned = MetaGraph(
     SimpleDiGraph{T}();
     label_type=T,
-    vertex_data_type=Union{Node,Leaf},
+    vertex_data_type=Node,
     edge_data_type=Symbol,
     graph_data="decision tree",
 )

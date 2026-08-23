@@ -28,9 +28,6 @@ abstract type LossFunction end
 
 export ZeroOne, Gini, Entropy, Anova
 include("utils/loss.jl")
-
-abstract type AbstractNode end
-
 include("utils/sort.jl")
 
 # ---------------------------------------------------------------------------- #

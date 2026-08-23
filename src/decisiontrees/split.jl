@@ -64,7 +64,7 @@ function split!(
         buffer.nc[label] == nt
     )
         nodes[node.node_id] =
-            Leaf(classnames[label], node.depth, node.impurity)
+            Node(classnames[label], node.depth, node.impurity)
 
         return false
     end
@@ -145,7 +145,7 @@ function split!(
         best_purity + node.impurity < config.min_purity_increase * nt
     )
         nodes[node.node_id] =
-            Leaf(classnames[label], node.depth, node.impurity)
+            Node(classnames[label], node.depth, node.impurity)
 
         return false
     else
@@ -174,148 +174,6 @@ function split!(
 
     return true
 end
-
-# ---------------------------------------------------------------------------- #
-#                          split decision regressor                            #
-# ---------------------------------------------------------------------------- #
-# function split!(
-#     nodes::MetaGraph,
-#     node::BufferNode{R,T},
-#     config::DecisionTree{M,R,T,L},
-#     buffer::BufferReg,
-#     X::Matrix{T},
-#     y::Vector{T},
-#     vnames::Vector{String}
-# ) where {M<:Regressor,R<:Unsigned,T<:Float,L<:LossFunction}
-#     nsamples = length(node.region)
-
-#     @inbounds for (i,r) in enumerate(node.region)
-#         buffer.yf[i] = y[buffer.idxs[r]]
-#     end
-
-#     # calculate node impurity
-#     node.impurity = nt * L()(buffer.yf, nt)
-
-# gino
-
-#     # leaf conditions
-#     if (
-#         config.min_samples_leaf * 2 > nsamples ||
-#         config.min_samples_split > nsamples ||
-#         config.max_depth ≤ node.depth ||
-#         buffer.nc[label] == nt
-#     )
-#         nodes[node.node_id] =
-#             Leaf(classnames[label], node.depth, node.impurity)
-
-#         return false
-#     end
-
-#     best_purity = typemin(T)
-#     best_feature = zero(R)
-#     threshold_lo = threshold_hi = first(X)
-
-#     for feature in eachindex(node.features)
-#         fill!(buffer.ncl, zero(T))
-#         buffer.ncr[:] = buffer.nc
-#         @inbounds for (i,r) in enumerate(node.region)
-#             buffer.Xf[i] = X[buffer.idxs[r], feature]
-#         end
-
-#         q_bi_sort!(buffer.Xf, buffer.idxs, 1, nsamples, node.region.start - 1)
-
-#         @inbounds for (i,r) in enumerate(node.region)
-#             buffer.yf[i] = y[buffer.idxs[r]]
-#             buffer.wf[i] = w[buffer.idxs[r]]
-#         end
-
-#         hi = zero(R)
-#         nl, nr = zero(T), nt
-#         last_f = first(buffer.Xf)
-
-#         while hi < nsamples
-#             lo = hi + 1
-#             curr_f = buffer.Xf[lo]
-#             hi = (
-#                 if lo < nsamples && curr_f == buffer.Xf[lo + 1]
-#                     searchsortedlast(
-#                         buffer.Xf,
-#                         curr_f,
-#                         lo,
-#                         nsamples,
-#                         Base.Order.Forward
-#                     )
-#                 else
-#                     lo
-#                 end
-#             )
-
-#             if lo - 1 ≥ config.min_samples_leaf &&
-#                     nsamples - (lo - 1) ≥ config.min_samples_leaf
-#                 purity = -(nl * L()(buffer.ncl, nl) + nr * L()(buffer.ncr, nr))
-#                 if purity > best_purity + eps(T)
-#                     threshold_lo = last_f
-#                     threshold_hi = curr_f
-#                     best_purity = purity
-#                     best_feature = feature
-#                 end
-#             end
-
-#             if (hi << 1) < nsamples + lo
-#                 @inbounds for i in lo:hi
-#                     buffer.ncr[buffer.yf[i]] -= buffer.wf[i]
-#                 end
-#             else
-#                 fill!(buffer.ncr, zero(T))
-#                 @inbounds for i in (hi + 1):nsamples
-#                     buffer.ncr[buffer.yf[i]] += buffer.wf[i]
-#                 end
-#             end
-
-#             nr = zero(T)
-#             @inbounds for lab in 1:length(classnames)
-#                 nr += buffer.ncr[lab]
-#                 buffer.ncl[lab] = buffer.nc[lab] - buffer.ncr[lab]
-#             end
-
-#             nl = nt - nr
-#             last_f = curr_f
-#         end
-#     end
-
-#     @inbounds if (
-#         best_purity + node.impurity < config.min_purity_increase * nt
-#     )
-#         nodes[node.node_id] =
-#             Leaf(classnames[label], node.depth, node.impurity)
-
-#         return false
-#     else
-#         @inbounds for i in 1:nsamples
-#             buffer.Xf[i] =
-#                 X[buffer.idxs[i + node.region.start - 1], best_feature]
-#         end
-
-#         threshold = (threshold_lo + threshold_hi) / T(2)
-
-#         node.split_at = partition!(
-#             buffer.Xf,
-#             buffer.idxs,
-#             threshold_lo,
-#             node.region
-#         )
-
-#         nodes[node.node_id] = Node(
-#             R(best_feature),
-#             threshold,
-#             vnames[best_feature],
-#             node.depth,
-#             node.impurity
-#         )
-#     end
-
-#     return true
-# end
 
 # ---------------------------------------------------------------------------- #
 #                          split decision regressor                            #
@@ -353,7 +211,7 @@ function split!(
         config.max_depth ≤ node.depth ||
         node.impurity < nsamples * eps(T)
     )
-        nodes[node.node_id] = Leaf(label, node.depth, node.impurity)
+        nodes[node.node_id] = Node(label, node.depth, node.impurity)
         return false
     end
 
@@ -427,7 +285,7 @@ function split!(
     @inbounds if (
         best_purity - tsum * label < config.min_purity_increase * nsamples
     )
-        nodes[node.node_id] = Leaf(label, node.depth, node.impurity)
+        nodes[node.node_id] = Node(label, node.depth, node.impurity)
         return false
     else
         @inbounds for i in 1:nsamples
