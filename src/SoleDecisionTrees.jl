@@ -7,7 +7,6 @@ using Graphs
 using MetaGraphsNext
 
 using StatsBase: countmap
-# using LinearAlgebra: I, dot
 
 using CategoricalArrays
 using DataFrames
@@ -42,7 +41,6 @@ include("graph.jl")
 
 export DecisionTree, Classifier, Regressor
 include("decisiontrees/config.jl")
-# include("decisiontrees/treedata.jl")
 include("decisiontrees/buffer.jl")
 include("decisiontrees/node.jl")
 
