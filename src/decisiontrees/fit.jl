@@ -77,14 +77,6 @@ end
         features, region[(ind+one(R)):end], node.depth + one(R))
 end
 
-make_tree_graph(::Type{T}) where T = MetaGraph(
-    SimpleDiGraph{T}();
-    label_type=T,
-    vertex_data_type=AbstractNode,
-    edge_data_type=Symbol,
-    graph_data="decision tree",
-)
-
 # ---------------------------------------------------------------------------- #
 #                      decision tree classification fit                        #
 # ---------------------------------------------------------------------------- #
