@@ -57,8 +57,8 @@ d = SDT.DecisionTree(
     min_purity_increase=0.0
 )
 w = ones(Float32, length(y_train))
-st = SDT.fit(d, X_train, y_train; w, vnames)
-sdt_preds = SDT.apply(st, X_test)
+sdt = SDT.fit(d, X_train, y_train; w, vnames)
+sdt_preds = SDT.apply(sdt, X_test)
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("SoleTree accuracy: ", sdt_accuracy)
 
@@ -67,8 +67,8 @@ dt_preds = DecisionTree.apply_tree(dt, X_test)
 dt_accuracy = mean(dt_preds .== y_test)
 println("DecisionTree accuracy: ", dt_accuracy)
 
-@btime SDT.apply(st, X_test)
-# 130.671 μs (3549 allocations: 134.70 KiB)
+@btime SDT.apply(sdt, X_test)
+# 17.984 μs (2746 allocations: 102.91 KiB)
 @btime DecisionTree.apply_tree(dt, X_test)
 # 578.511 ns (92 allocations: 3.94 KiB)
 
@@ -96,8 +96,8 @@ for seed in 1:100
         min_purity_increase=0.0
     )
     local w = ones(Float32, length(y_train))
-    local st = SDT.fit(d, X_train, y_train; w, vnames)
-    local sdt_preds = SDT.apply(st, X_test)
+    local sdt = SDT.fit(d, X_train, y_train; w, vnames)
+    local sdt_preds = SDT.apply(sdt, X_test)
     local sdt_accuracy = mean(sdt_preds .== y_test)
     push!(tot_sdt_accuracy, sdt_accuracy)
 
@@ -158,8 +158,8 @@ d = SDT.DecisionTree(
     min_purity_increase=0.0
 )
 w = ones(Float32, length(y_train))
-st = SDT.fit(d, X_train, y_train; w, vnames);
-sdt_preds = SDT.apply(st, X_test)
+sdt = SDT.fit(d, X_train, y_train; w, vnames);
+sdt_preds = SDT.apply(sdt, X_test)
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("SoleTree accuracy: ", sdt_accuracy)
 
@@ -173,8 +173,8 @@ classnames, y_coded = SDT.assign(UInt32, y_train)
 w = SDT.balance_weights(X_train, y_coded)
 @test w isa Vector{Float32}
 
-@btime SDT.apply(st, X_test)
-# 25.779 ms (526147 allocations: 19.37 MiB)
+@btime SDT.apply(sdt, X_test)
+# 2.437 ms (354511 allocations: 13.60 MiB)
 @btime DecisionTree.apply_tree(dt, X_test)
 # 156.311 μs (3497 allocations: 696.18 KiB)
 
@@ -202,8 +202,8 @@ for seed in 1:100
         min_purity_increase=0.0
     )
     local w = ones(Float32, length(y_train))
-    local st = SDT.fit(d, X_train, y_train; w, vnames)
-    local sdt_preds = SDT.apply(st, X_test)
+    local sdt = SDT.fit(d, X_train, y_train; w, vnames)
+    local sdt_preds = SDT.apply(sdt, X_test)
     local sdt_accuracy = mean(sdt_preds .== y_test)
     push!(tot_sdt_accuracy, sdt_accuracy)
 
@@ -263,8 +263,8 @@ d = SDT.DecisionTree(
     min_purity_increase=0.0
 )
 w = ones(Float32, length(y_train))
-st = SDT.fit(d, X_train, y_train; w, vnames);
-sdt_preds = SDT.apply(st, X_test)
+sdt = SDT.fit(d, X_train, y_train; w, vnames);
+sdt_preds = SDT.apply(sdt, X_test)
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("SoleTree accuracy: ", sdt_accuracy)
 
@@ -273,8 +273,8 @@ dt_preds = DecisionTree.apply_tree(dt, X_test)
 dt_accuracy = mean(dt_preds .== y_test)
 println("DecisionTree accuracy: ", dt_accuracy)
 
-@btime SDT.apply(st, X_test)
-# 328.335 μs (8697 allocations: 328.75 KiB)
+@btime SDT.apply(sdt, X_test)
+# 54.521 μs (6144 allocations: 233.41 KiB)
 @btime DecisionTree.apply_tree(dt, X_test)
 # 1.087 μs (122 allocations: 6.19 KiB)
 
@@ -302,8 +302,8 @@ for seed in 1:100
         min_purity_increase=0.0
     )
     local w = ones(Float32, length(y_train))
-    local st = SDT.fit(d, X_train, y_train; w, vnames)
-    local sdt_preds = SDT.apply(st, X_test)
+    local sdt = SDT.fit(d, X_train, y_train; w, vnames)
+    local sdt_preds = SDT.apply(sdt, X_test)
     local sdt_accuracy = mean(sdt_preds .== y_test)
     push!(tot_sdt_accuracy, sdt_accuracy)
 
@@ -362,8 +362,8 @@ d = SDT.DecisionTree(
     min_samples_split=2,
     min_purity_increase=0.0
 )
-st = SDT.fit(d, X_train, y_train; vnames);
-sdt_preds = SDT.apply(st, X_test)
+sdt = SDT.fit(d, X_train, y_train; vnames);
+sdt_preds = SDT.apply(sdt, X_test)
 st_rmse = rmse(sdt_preds, y_test)
 println("SoleTree accuracy: ", st_rmse)
 
@@ -372,8 +372,8 @@ dt_preds = DecisionTree.apply_tree(dt, X_test)
 dt_rmse = rmse(dt_preds, y_test)
 println("DecisionTree accuracy: ", dt_rmse)
 
-@btime SDT.apply(st, X_test)
-# 1.179 ms (30851 allocations: 1.13 MiB)
+@btime SDT.apply(sdt, X_test)
+# 172.203 μs (21110 allocations: 800.84 KiB)
 @btime DecisionTree.apply_tree(dt, X_test)
 # 3.266 μs (306 allocations: 17.31 KiB)
 
@@ -400,8 +400,8 @@ for seed in 1:100
         min_samples_split=2,
         min_purity_increase=0.0
     )
-    local st = SDT.fit(d, X_train, y_train; vnames)
-    local sdt_preds = SDT.apply(st, X_test)
+    local sdt = SDT.fit(d, X_train, y_train; vnames)
+    local sdt_preds = SDT.apply(sdt, X_test)
     local sdt_accuracy = rmse(sdt_preds, y_test)
     push!(tot_sdt_accuracy, sdt_accuracy)
 

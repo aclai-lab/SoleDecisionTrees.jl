@@ -121,7 +121,7 @@ function fit(
         end
     end
 
-    return DecisionGraph{R,T}(nodes, GraphConfig(vnames, classnames))
+    return DecisionGraph{M,R,T}(nodes, GraphConfig(vnames, classnames))
 end
 
 function fit(
@@ -161,7 +161,7 @@ function fit(
         end
     end
 
-    return DecisionGraph{R,T}(nodes, GraphConfig(vnames))
+    return DecisionGraph{M,R,T}(nodes, GraphConfig(vnames))
 end
 
 @inline fit(

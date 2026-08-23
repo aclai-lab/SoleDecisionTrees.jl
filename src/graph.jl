@@ -20,27 +20,27 @@ end
 # ---------------------------------------------------------------------------- #
 #                        decision tree, graph version                          #
 # ---------------------------------------------------------------------------- #
-mutable struct DecisionGraph{R,T} # <: SM.AbstractModel{S}
+mutable struct DecisionGraph{M,R,T} # <: SM.AbstractModel{S}
     graph::MetaGraph
     config::GraphConfig
 
-    function DecisionGraph{R,T}(
+    function DecisionGraph{M,R,T}(
         config::GraphConfig=GraphConfig()
-    ) where {R,T}
+    ) where {M,R,T}
         graph = MetaGraph(
             SimpleDiGraph{R}();
             label_type=R,
             vertex_data_type=Union{Atom,ConstantModel},
             edge_data_type=Symbol 
         )
-        new{R,T}(graph, config)
+        new{M,R,T}(graph, config)
     end
 
-    function DecisionGraph{R,T}(
+    function DecisionGraph{M,R,T}(
         graph::MetaGraph,
         config::GraphConfig=GraphConfig()
-    ) where {R,T}
-        new{R,T}(graph, config)
+    ) where {M,R,T}
+        new{M,R,T}(graph, config)
     end
 end
 
