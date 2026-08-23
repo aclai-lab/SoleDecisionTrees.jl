@@ -6,16 +6,19 @@ struct DecisionTree{M,R<:Unsigned,T<:Float,L} <: AbstractConfig
     min_samples_leaf::R
     min_samples_split::R
     min_purity_increase::T
-    seed::Int
 
     function DecisionTree(
         ::Type{M},
         ::Type{L}=M == Classifier ? Entropy : Anova;
         max_depth::Int=30,
-        min_samples_leaf::Int=M == Classifier ? 1 : 5,
-        min_samples_split::Int=2,
-        min_purity_increase::Float64=0.0,
-        seed::Int=42,
+        # decisiontree.jl defaults
+        # min_samples_leaf::Int=M == Classifier ? 1 : 5,
+        # min_samples_split::Int=2,
+        # min_purity_increase::Float64=0.0,
+        # rpart defaults
+        min_samples_leaf::Int=5,
+        min_samples_split::Int=20,
+        min_purity_increase::Float64=0.01,
         internal_resolution::Type=UInt32,
         float_resolution::Type=Float32
     ) where{M<:AbstractMethod,L<:LossFunction}
@@ -25,8 +28,7 @@ struct DecisionTree{M,R<:Unsigned,T<:Float,L} <: AbstractConfig
             max_depth,
             min_samples_leaf,
             min_samples_split,
-            min_purity_increase,
-            seed
+            min_purity_increase
         )
     end
 end
@@ -51,5 +53,4 @@ function Base.show(
     println(io, "  min_samples_leaf   :", config.min_samples_leaf)
     println(io, "  min_samples_split  :", config.min_samples_split)
     println(io, "  min_purity_increase:", config.min_purity_increase)
-    print(io,   "  seed               :", config.seed)
 end
