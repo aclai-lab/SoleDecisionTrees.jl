@@ -418,3 +418,68 @@ println(
     "Mean accuracy — Sole: ", mean(tot_sdt_accuracy),
     ", DecisionTree: ", mean(tot_dt_accuracy),
 )
+
+
+using SoleModels
+using Graphs
+using MetaGraphsNext
+
+function apply!(d::ConstantModel, ::Vector{T}) where T
+    return outcome(d)
+end
+
+function apply!(d::Atom, instance::SubArray{T}) where T<:SDT.Float
+    c = d.value
+    return instance[c.metacond.feature.i_variable] < c.threshold ? 1 : 2
+end
+
+function apply(graph::MetaGraph{R}, x::SubArray{T}, idx::R)::R where {R<:Unsigned,T<:SDT.Float}
+    d = graph[idx].data
+
+    if d isa ConstantModel
+        return outcome(d)
+    else
+        dir = x[d.value.metacond.feature.i_variable] < d.value.threshold ?
+            R(1) : R(2)
+        idx = idx == one(R) ?
+            graph.graph.fadjlist[idx][dir+1] :
+            graph.graph.fadjlist[idx][dir]
+        apply(graph, x, idx)
+    end 
+end
+
+function apply(::Type{M}, graph::MetaGraph{R}, X::Matrix{T}, idx::R)::Vector{R} where {M<:SDT.Classifier, R<:Unsigned,T<:SDT.Float}
+    nobs = size(X, 1)
+    predictions = Vector{R}(undef, nobs)
+    for i in 1:nobs
+        predictions[i] = apply(graph, view(X, i, :), idx)
+    end
+    return predictions
+end
+
+# function apply(::Type{M}, graph::MetaGraph{R}, X::Matrix{T}, idx::R) where {M<:SDT.Regressor, R<:Unsigned,T<:SDT.Float}
+#     nobs = size(X, 1)
+#     predictions = Array{T}(undef, nobs)
+#     for i in 1:nobs
+#         predictions[i] = apply(graph, view(X, i, :), idx)
+#     end
+#     return predictions
+# end
+
+function apply(d::SDT.DecisionGraph{M,R,T}, X::Matrix{T}) where {M<:SDT.AbstractMethod,R<:Unsigned,T<:SDT.Float}
+    apply(d.graph.graph_data, d.graph, X, one(R))
+end
+
+@btime d=sdt.graph[1].data
+@btime instance = $X_test[1,:]
+# 17.082 ns (2 allocations: 80 bytes)
+@btime @views instance = $X_test[1,:]
+# 3.540 ns (0 allocations: 0 bytes)
+@btime @view $X_test[1,:]
+#  3.540 ns (0 allocations: 0 bytes)
+@btime view($X_test, 1, :)
+@show typeof(@view X_test[1,:])
+instance = @view X_test[1,:]
+instance isa SubArray{T} where T<:SDT.Float
+
+@code_warntype SDT.make_tree_graph(SDT.Classifier,UInt32)

@@ -51,7 +51,7 @@ function split!(
 
     # total weighted sample count
     nt = T(sum(buffer.nc))
-    label = argmax(buffer.nc)
+    label = R(argmax(buffer.nc))
 
     # calculate node impurity
     node.impurity = nt * L()(buffer.nc, nt)
@@ -64,7 +64,8 @@ function split!(
         buffer.nc[label] == nt
     )
         nodes[node.node_id] =
-            Node(classnames[label], node.depth, node.impurity)
+            # Node(classnames[label], node.depth, node.impurity)
+            Node(label, node.depth, node.impurity)
 
         return false
     end
@@ -145,7 +146,8 @@ function split!(
         best_purity + node.impurity < config.min_purity_increase * nt
     )
         nodes[node.node_id] =
-            Node(classnames[label], node.depth, node.impurity)
+            # Node(classnames[label], node.depth, node.impurity)
+            Node(label, node.depth, node.impurity)
 
         return false
     else

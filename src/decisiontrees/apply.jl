@@ -34,6 +34,15 @@ eachinstance(X::Matrix{T}) where {T<:Float} =
 # ---------------------------------------------------------------------------- #
 #                                   apply                                      #
 # ---------------------------------------------------------------------------- #
+function apply!(d::ConstantModel, ::Vector{T}) where T
+    return outcome(d)
+end
+
+function apply!(d::ScalarCondition, instance::Vector{T}) where T
+    c = d.value
+    return instance[c.metacond.feature.i_variable] < c.threshold ? 1 : 2
+end
+
 function apply!(
     tree::MetaGraph{R,G},
     buffer_preds::BufferPredictions{S},

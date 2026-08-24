@@ -30,7 +30,7 @@ mutable struct DecisionGraph{M,R,T} # <: SM.AbstractModel{S}
         graph = MetaGraph(
             SimpleDiGraph{R}();
             label_type=R,
-            vertex_data_type=Union{Atom,ConstantModel},
+            vertex_data_type=Union{Atom{T},ConstantModel{String}},
             edge_data_type=Symbol 
         )
         new{M,R,T}(graph, config)
@@ -47,11 +47,14 @@ end
 # ---------------------------------------------------------------------------- #
 #                              graph initializer                               #
 # ---------------------------------------------------------------------------- #
-make_tree_graph(::Type{T}) where T<:Unsigned = MetaGraph(
+make_tree_graph(
+    ::Type{M},
+    ::Type{T}
+) where {M<:AbstractMethod,T<:Unsigned} = MetaGraph(
     SimpleDiGraph{T}();
     label_type=T,
     vertex_data_type=Node,
     edge_data_type=Symbol,
-    graph_data="decision tree",
+    graph_data=Classifier
 )
 

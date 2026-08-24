@@ -90,7 +90,7 @@ function fit(
 ) where {M<:Classifier,R<:Unsigned,T<:Float,L<:LossFunction}
     nobs, nfeats = check_data(X, y, vnames)
     buffer = BufferClass{M,R,T}(nobs, R(length(classnames)))
-    nodes = make_tree_graph(R)
+    nodes = make_tree_graph(M,R)
 
     root = BufferNode{R,T}(trues(nfeats), one(R):nobs, zero(R))
     stack = Tuple{BufferNode{R,T},R,Symbol}[(root, one(R), :root)]
@@ -132,7 +132,7 @@ function fit(
 ) where {M<:Regressor,R<:Unsigned,T<:Float,L<:LossFunction}
     nobs, nfeats = check_data(R, X, y, vnames)
     buffer = BufferReg{M,R,T}(nobs)
-    nodes = make_tree_graph(R)
+    nodes = make_tree_graph(M,R)
 
     root = BufferNode{R,T}(trues(nfeats), one(R):nobs, zero(R))
     stack = Tuple{BufferNode{R,T},R,Symbol}[(root, one(R), :root)]

@@ -18,17 +18,17 @@ struct Node{R,T,S<:Union{Atom,ConstantModel}}
         new{R,T,typeof(atom)}(atom, depth, impurity)
     end
 
-    function Node(
-        classname::String,
-        depth::R,
-        impurity::T
-    ) where {R<:Unsigned,T<:Float}
-        condition = ConstantModel(classname)
-        new{R,T,typeof(condition)}(condition, depth, impurity)
-    end
+    # function Node(
+    #     classname::String,
+    #     depth::R,
+    #     impurity::T
+    # ) where {R<:Unsigned,T<:Float}
+    #     condition = ConstantModel(classname)
+    #     new{R,T,typeof(condition)}(condition, depth, impurity)
+    # end
 
     function Node(
-        value::T,
+        value::R,
         depth::R,
         impurity::T
     ) where {R<:Unsigned,T<:Float}
