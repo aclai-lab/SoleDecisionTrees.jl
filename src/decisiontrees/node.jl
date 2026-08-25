@@ -1,45 +1,33 @@
-parameter(::Atom{U}) where U = U
 # ---------------------------------------------------------------------------- #
 #                               Node constructs                                #
 # ---------------------------------------------------------------------------- #
-struct Node{R,T,U,S<:Atom{U}}
-    data::S
+struct Node{R<:Unsigned,T<:Float}
+    feature::R
+    threshold::T
     depth::R
     impurity::T
+    outcome::T
 
     function Node(
-        f_idx::R,
+        best_feature::R,
         threshold::T,
-        vname::String,
         depth::R,
         impurity::T
     ) where {R<:Unsigned,T<:Float}
-        feature = VariableValue(f_idx, vname)
-        atom = Atom(ScalarCondition(feature, TestOperator, threshold))
-        new{R,T,parameter(atom),typeof(atom)}(atom, depth, impurity)
+        new{R,T}(best_feature, threshold, depth, impurity)
     end
 
     function Node(
-        classname::String,
+        value::Union{R,T},
         depth::R,
         impurity::T
     ) where {R<:Unsigned,T<:Float}
-        condition = Atom(ConstantModel(classname))
-        new{R,T,parameter(condition),typeof(condition)}(condition, depth, impurity)
-    end
-
-    function Node(
-        value::T,
-        depth::R,
-        impurity::T
-    ) where {R<:Unsigned,T<:Float}
-        condition = Atom(ConstantModel(value))
-        new{R,T,parameter(condition),typeof(condition)}(condition, depth, impurity)
+        new{R,T}(zero(R), zero(T), depth, impurity, T(value))
     end
 end
 
 # ---------------------------------------------------------------------------- #
-mutable struct BufferNode{R,T}
+mutable struct BufferNode{R<:Unsigned,T<:Float}
     depth::R
     region::UnitRange{R}
     features::BitVector
@@ -55,7 +43,7 @@ mutable struct BufferNode{R,T}
         depth::Integer,
         node_id::Integer=one(R),
         impurity::Float=0.0,
-    ) where {R,T}
+    ) where {R<:Unsigned,T<:Float}
         new{R,T}(
             depth,
             region,

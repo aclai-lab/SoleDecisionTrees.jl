@@ -1,7 +1,7 @@
 # ---------------------------------------------------------------------------- #
 #                                    utils                                     #
 # ---------------------------------------------------------------------------- #
-mutable struct GraphConfig <: AbstractConfig
+struct GraphConfig <: AbstractConfig
     featurenames::Vector{String}
     classnames::Vector{String}
 
@@ -35,10 +35,10 @@ end
 # ---------------------------------------------------------------------------- #
 #                              graph initializer                               #
 # ---------------------------------------------------------------------------- #
-make_tree_graph(::Type{T}) where T<:Unsigned = MetaGraph(
-    SimpleDiGraph{T}();
-    label_type=T,
-    vertex_data_type=Node,
+make_tree_graph(::Type{R},::Type{T}) where {R<:Unsigned,T<:Float} = MetaGraph(
+    Graph{R}();
+    label_type=R,
+    vertex_data_type=Node{R,T},
     edge_data_type=Symbol,
     graph_data="decision tree",
 )

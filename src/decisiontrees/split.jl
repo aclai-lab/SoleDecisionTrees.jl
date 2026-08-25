@@ -64,7 +64,7 @@ function split!(
         buffer.nc[label] == nt
     )
         nodes[node.node_id] =
-            Node(classnames[label], node.depth, node.impurity)
+            Node(R(label), node.depth, node.impurity)
 
         return false
     end
@@ -145,7 +145,7 @@ function split!(
         best_purity + node.impurity < config.min_purity_increase * nt
     )
         nodes[node.node_id] =
-            Node(classnames[label], node.depth, node.impurity)
+            Node(R(label), node.depth, node.impurity)
 
         return false
     else
@@ -166,7 +166,6 @@ function split!(
         nodes[node.node_id] = Node(
             R(best_feature),
             threshold,
-            vnames[best_feature],
             node.depth,
             node.impurity
         )
@@ -305,7 +304,6 @@ function split!(
         nodes[node.node_id] = Node(
             best_feature,
             threshold,
-            vnames[best_feature],
             node.depth,
             node.impurity
         )
