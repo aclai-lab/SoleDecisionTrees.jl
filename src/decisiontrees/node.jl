@@ -1,40 +1,51 @@
 # ---------------------------------------------------------------------------- #
 #                               Node constructs                                #
 # ---------------------------------------------------------------------------- #
-struct Node{R,T,S<:Union{Atom,ConstantModel}}
-    data::S
+struct Node{R<:Unsigned,T<:Float,O}
+    isleaf::Bool
+    feature::R
+    threshold::T
+    outcome::O
     depth::R
     impurity::T
 
-    function Node(
-        f_idx::R,
-        threshold::T,
-        vname::String,
-        depth::R,
-        impurity::T
-    ) where {R<:Unsigned,T<:Float}
-        feature = VariableValue(f_idx, vname)
-        atom = Atom(ScalarCondition(feature, TestOperator, threshold))
-        new{R,T,typeof(atom)}(atom, depth, impurity)
-    end
+    # internal node — O must be passed since it isn't inferable here
+    Node(f_idx::R, threshold::T, ::String, depth::R, impurity::T, ::Type{O}) where {R<:Unsigned,T<:Float,O} =
+        new{R,T,O}(false, f_idx, threshold, zero(O), depth, impurity)
+
+    # leaf — classifier: O===R (class index), regressor: O===T
+    Node(outcome::O, depth::R, impurity::T) where {R<:Unsigned,T<:Float,O} =
+        new{R,T,O}(true, zero(R), zero(T), outcome, depth, impurity)
 
     # function Node(
-    #     classname::String,
+    #     f_idx::R,
+    #     threshold::T,
+    #     vname::String,
     #     depth::R,
     #     impurity::T
     # ) where {R<:Unsigned,T<:Float}
-    #     condition = ConstantModel(classname)
+    #     feature = VariableValue(f_idx, vname)
+    #     atom = Atom(ScalarCondition(feature, TestOperator, threshold))
+    #     new{R,T,typeof(atom)}(atom, depth, impurity)
+    # end
+
+    # function Node(
+    #     classidx::R,
+    #     depth::R,
+    #     impurity::T
+    # ) where {R<:Unsigned,T<:Float}
+    #     condition = Atom(ConstantModel(classidx))
     #     new{R,T,typeof(condition)}(condition, depth, impurity)
     # end
 
-    function Node(
-        value::R,
-        depth::R,
-        impurity::T
-    ) where {R<:Unsigned,T<:Float}
-        condition = ConstantModel(value)
-        new{R,T,typeof(condition)}(condition, depth, impurity)
-    end
+    # function Node(
+    #     value::T,
+    #     depth::R,
+    #     impurity::T
+    # ) where {R<:Unsigned,T<:Float}
+    #     condition = Atom(ConstantModel(value))
+    #     new{R,T,typeof(condition)}(condition, depth, impurity)
+    # end
 end
 
 # ---------------------------------------------------------------------------- #
@@ -64,6 +75,11 @@ mutable struct BufferNode{R,T}
         )
     end
 end
+
+atom(n::Node, vnames::Vector{String}) =
+    n.isleaf ? Atom(ConstantModel(n.outcome)) :
+               Atom(ScalarCondition(VariableValue(n.feature, vnames[n.feature]), TestOperator, n.threshold))
+
 
 
 

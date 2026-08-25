@@ -63,9 +63,10 @@ function split!(
         config.max_depth ≤ node.depth ||
         buffer.nc[label] == nt
     )
-        nodes[node.node_id] =
-            # Node(classnames[label], node.depth, node.impurity)
-            Node(label, node.depth, node.impurity)
+        # nodes[node.node_id] =
+        #     Node(label, node.depth, node.impurity)
+        nodes[node_id] = Node(f_idx, threshold, vnames[f_idx], depth, impurity, outcometype(M, R, T))
+
 
         return false
     end
@@ -145,9 +146,10 @@ function split!(
     @inbounds if (
         best_purity + node.impurity < config.min_purity_increase * nt
     )
-        nodes[node.node_id] =
-            # Node(classnames[label], node.depth, node.impurity)
-            Node(label, node.depth, node.impurity)
+        # nodes[node.node_id] =
+        #     Node(label, node.depth, node.impurity)
+        nodes[node_id] = Node(f_idx, threshold, vnames[f_idx], depth, impurity, outcometype(M, R, T))
+
 
         return false
     else
@@ -165,13 +167,14 @@ function split!(
             node.region
         )
 
-        nodes[node.node_id] = Node(
-            R(best_feature),
-            threshold,
-            vnames[best_feature],
-            node.depth,
-            node.impurity
-        )
+        # nodes[node.node_id] = Node(
+        #     R(best_feature),
+        #     threshold,
+        #     vnames[best_feature],
+        #     node.depth,
+        #     node.impurity
+        # )
+        nodes[node_id] = Node(f_idx, threshold, vnames[f_idx], depth, impurity, outcometype(M, R, T))
     end
 
     return true
