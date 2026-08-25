@@ -21,7 +21,7 @@ end
 #                        decision tree, graph version                          #
 # ---------------------------------------------------------------------------- #
 mutable struct DecisionGraph{M,R,T} # <: SM.AbstractModel{S}
-    graph::MetaGraph{R, SimpleDiGraph{R}}
+    graph::MetaGraph
     config::GraphConfig
 
     function DecisionGraph{M,R,T}(

@@ -51,7 +51,7 @@ function split!(
 
     # total weighted sample count
     nt = T(sum(buffer.nc))
-    label = R(argmax(buffer.nc))
+    label = argmax(buffer.nc)
 
     # calculate node impurity
     node.impurity = nt * L()(buffer.nc, nt)

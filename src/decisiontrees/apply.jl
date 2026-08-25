@@ -25,6 +25,7 @@ function apply(
     for i in axes(X, 1)
         predictions[i] = R(apply(tree, one(R), @view X[i, :]))
     end
+
     return predictions
 end
 
