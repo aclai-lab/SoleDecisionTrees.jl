@@ -24,7 +24,7 @@ jobs:
       matrix:
         version:
           - '1'
-          - 'lts' # julia lts unsupported
+          # - 'lts' # julia lts unsupported
         os:
           - ubuntu-latest
           - ubuntu-24.04
