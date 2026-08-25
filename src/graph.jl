@@ -25,18 +25,6 @@ mutable struct DecisionGraph{M,R,T} # <: SM.AbstractModel{S}
     config::GraphConfig
 
     function DecisionGraph{M,R,T}(
-        config::GraphConfig=GraphConfig()
-    ) where {M,R,T}
-        graph = MetaGraph(
-            SimpleDiGraph{R}();
-            label_type=R,
-            vertex_data_type=Union{Atom,ConstantModel},
-            edge_data_type=Symbol 
-        )
-        new{M,R,T}(graph, config)
-    end
-
-    function DecisionGraph{M,R,T}(
         graph::MetaGraph,
         config::GraphConfig=GraphConfig()
     ) where {M,R,T}

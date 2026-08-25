@@ -1,7 +1,8 @@
+parameter(::Atom{U}) where U = U
 # ---------------------------------------------------------------------------- #
 #                               Node constructs                                #
 # ---------------------------------------------------------------------------- #
-struct Node{R,T,S<:Union{Atom,ConstantModel}}
+struct Node{R,T,U,S<:Atom{U}}
     data::S
     depth::R
     impurity::T
@@ -15,7 +16,7 @@ struct Node{R,T,S<:Union{Atom,ConstantModel}}
     ) where {R<:Unsigned,T<:Float}
         feature = VariableValue(f_idx, vname)
         atom = Atom(ScalarCondition(feature, TestOperator, threshold))
-        new{R,T,typeof(atom)}(atom, depth, impurity)
+        new{R,T,parameter(atom),typeof(atom)}(atom, depth, impurity)
     end
 
     function Node(
@@ -23,8 +24,8 @@ struct Node{R,T,S<:Union{Atom,ConstantModel}}
         depth::R,
         impurity::T
     ) where {R<:Unsigned,T<:Float}
-        condition = ConstantModel(classname)
-        new{R,T,typeof(condition)}(condition, depth, impurity)
+        condition = Atom(ConstantModel(classname))
+        new{R,T,parameter(condition),typeof(condition)}(condition, depth, impurity)
     end
 
     function Node(
@@ -32,8 +33,8 @@ struct Node{R,T,S<:Union{Atom,ConstantModel}}
         depth::R,
         impurity::T
     ) where {R<:Unsigned,T<:Float}
-        condition = ConstantModel(value)
-        new{R,T,typeof(condition)}(condition, depth, impurity)
+        condition = Atom(ConstantModel(value))
+        new{R,T,parameter(condition),typeof(condition)}(condition, depth, impurity)
     end
 end
 
@@ -64,6 +65,3 @@ mutable struct BufferNode{R,T}
         )
     end
 end
-
-
-
