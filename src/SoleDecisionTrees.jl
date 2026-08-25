@@ -10,7 +10,6 @@ using StatsBase: countmap
 
 using CategoricalArrays
 using DataFrames
-using Random
 
 # ---------------------------------------------------------------------------- #
 #                                   types                                      #
