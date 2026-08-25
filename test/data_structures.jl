@@ -2,6 +2,7 @@ using Test
 using SoleDecisionTrees
 const SDT = SoleDecisionTrees
 
+using BenchmarkTools
 using RDatasets
 using JET
 using InteractiveUtils
