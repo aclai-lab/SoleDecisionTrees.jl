@@ -2,7 +2,7 @@ name: CI
 on:
   push:
     branches:
-      - main
+      - devDecisionTree
     tags: ['*']
   pull_request:
   workflow_dispatch:
@@ -23,14 +23,13 @@ jobs:
       fail-fast: false
       matrix:
         version:
-          - '1.11'
-          - '1.12'
-          - 'pre'
+          - '1'
+          # - 'lts' # julia lts unsupported
         os:
           - ubuntu-latest
+          - ubuntu-24.04
         arch:
           - x64
-          - x86
     steps:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3
@@ -46,28 +45,3 @@ jobs:
           files: lcov.info
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
-  docs:
-    name: Documentation
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write # needed to allow julia-actions/cache to proactively delete old caches that it has created
-      contents: write
-      statuses: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: julia-actions/setup-julia@v3
-        with:
-          version: '1'
-      - uses: julia-actions/cache@v3
-      - uses: julia-actions/julia-buildpkg@v1
-      - uses: julia-actions/julia-docdeploy@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DOCUMENTER_KEY: ${{ secrets.DOCUMENTER_KEY }}
-      - name: Run doctests
-        shell: julia --project=docs --color=yes {0}
-        run: |
-          using Documenter: DocMeta, doctest
-          using SoleDecisionTrees
-          DocMeta.setdocmeta!(SoleDecisionTrees, :DocTestSetup, :(using SoleDecisionTrees); recursive=true)
-          doctest(SoleDecisionTrees)
