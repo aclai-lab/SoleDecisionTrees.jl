@@ -1,16 +1,18 @@
+# ---------------------------------------------------------------------------- #
+#                             apply graph walking                              #
+# ---------------------------------------------------------------------------- #
 function apply(
     tree::MetaGraph{R,G},
     v::R,
-    instance::Vector{T}
+    instance::SubArray{T, 1}
 ) where {R<:Unsigned,G<:SimpleGraph,T<:Float}
     while length(tree.graph.fadjlist[v]) > 1 
-        c = tree[v].data.value
-        dir = instance[c.metacond.feature.i_variable] < c.threshold ?
+        dir = instance[tree[v].feature] < tree[v].threshold ?
             1 : 2
         v = tree.graph.fadjlist[v][dir+1]
     end
 
-    return tree[v].data.value.outcome
+    return tree[v].outcome
 end
 
 function apply(
@@ -18,12 +20,10 @@ function apply(
     tree::MetaGraph{R,G},
     X::Matrix{T}
 ) where {M<:Classifier,R<:Unsigned,G<:SimpleGraph,T<:Float}
-    X isa Matrix{T} || (X = Matrix{T}(X))
+    predictions = Vector{R}(undef, size(X,1))
 
-    predictions = Vector{String}(undef, size(X,1))
-
-    Threads.@threads for i in axes(X, 1)
-        predictions[i] = apply(tree, one(R), X[i, :])
+    for i in axes(X, 1)
+        predictions[i] = R(apply(tree, one(R), @view X[i, :]))
     end
 
     return predictions
@@ -34,12 +34,10 @@ function apply(
     tree::MetaGraph{R,G},
     X::Matrix{T}
 ) where {M<:Regressor,R<:Unsigned,G<:SimpleGraph,T<:Float}
-    X isa Matrix{T} || (X = Matrix{T}(X))
-
     predictions = Vector{T}(undef, size(X,1))
 
-    Threads.@threads for i in axes(X, 1)
-        predictions[i] = apply(tree,  one(R), X[i,:])
+    for i in axes(X, 1)
+        predictions[i] = apply(tree,  one(R), @view X[i,:])
     end
 
     return predictions
@@ -47,4 +45,3 @@ end
 
 apply(d::DecisionGraph{M,R,T}, args...) where{M,R,T} =
     apply(M, d.graph, args...)
-
