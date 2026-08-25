@@ -1,38 +1,46 @@
-function apply(graph::MetaGraph{R}, x::SubArray{T}, dir::Vector{R}, idx::Vector{R}, i::R)::R where {R<:Unsigned,T<:Float}
-    d = graph[i].data
+# ---------------------------------------------------------------------------- #
+#                             apply graph walking                              #
+# ---------------------------------------------------------------------------- #
+function apply(
+    tree::MetaGraph{R,G},
+    v::R,
+    instance::SubArray{T, 1}
+) where {R<:Unsigned,G<:SimpleGraph,T<:Float}
+    while length(tree.graph.fadjlist[v]) > 1 
+        dir = instance[tree[v].feature] < tree[v].threshold ?
+            1 : 2
+        v = tree.graph.fadjlist[v][dir+1]
+    end
 
-    if d isa Atom{ConstantModel{R}}
-        return d.value.outcome
-    else
-        dir[i] = x[d.value.metacond.feature.i_variable] < d.value.threshold ?
-            R(1) : R(2)
-        idx[i] = idx[i] == one(R) ?
-            graph.graph.fadjlist[idx][dir+1] :
-            graph.graph.fadjlist[idx][dir]
-        apply(graph, x, dir, idx, i)
-    end 
+    return tree[v].outcome
 end
 
-function apply(::Type{M}, graph::MetaGraph{R}, X::Matrix{T}, idx::R)::Vector{R} where {M<:Classifier, R<:Unsigned,T<:Float}
-    nobs = size(X, 1)
-    predictions = Vector{R}(undef, nobs)
-    dir = Vector{R}(undef, nobs)
-    idx = Vector{R}(undef, nobs)
-    Threads.@threads for i in 1:nobs
-        predictions[i] = apply(graph, view(X, i, :), dir, idx, i)
+function apply(
+    ::Type{M},
+    tree::MetaGraph{R,G},
+    X::Matrix{T}
+) where {M<:Classifier,R<:Unsigned,G<:SimpleGraph,T<:Float}
+    predictions = Vector{R}(undef, size(X,1))
+
+    for i in axes(X, 1)
+        predictions[i] = R(apply(tree, one(R), @view X[i, :]))
     end
     return predictions
 end
 
-# function apply(::Type{M}, graph::MetaGraph{R}, X::Matrix{T}, idx::R) where {M<:Regressor, R<:Unsigned,T<:Float}
-#     nobs = size(X, 1)
-#     predictions = Array{T}(undef, nobs)
-#     for i in 1:nobs
-#         predictions[i] = apply(graph, view(X, i, :), idx)
-#     end
-#     return predictions
-# end
+function apply(
+    ::Type{M},
+    tree::MetaGraph{R,G},
+    X::Matrix{T}
+) where {M<:Regressor,R<:Unsigned,G<:SimpleGraph,T<:Float}
+    predictions = Vector{T}(undef, size(X,1))
 
-function apply(d::DecisionGraph{M,R,T}, X::Matrix{T}) where {M<:AbstractMethod,R<:Unsigned,T<:Float}
-    apply(d.graph.graph_data, d.graph, X, one(R))
+    for i in axes(X, 1)
+        predictions[i] = apply(tree,  one(R), @view X[i,:])
+    end
+
+    return predictions
 end
+
+apply(d::DecisionGraph{M,R,T}, args...) where{M,R,T} =
+    apply(M, d.graph, args...)
