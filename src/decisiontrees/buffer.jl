@@ -23,21 +23,21 @@ mutable struct BufferClass{M<:Classifier,R<:Unsigned,T<:Float}
     nc::Vector{T}
     ncl::Vector{T}
     ncr::Vector{T}
+end
 
-    function BufferClass{M,R,T}(
-        nobs::R,
-        nclasses::R
-    ) where {M<:Classifier,R<:Unsigned,T<:Float}
-        new{M,R,T}(
-            Vector{T}(undef, nobs),
-            Vector{R}(undef, nobs),
-            Vector(one(R):nobs),
-            Vector{T}(undef, nobs),
-            Vector{T}(undef, nclasses),
-            Vector{T}(undef, nclasses),
-            Vector{T}(undef, nclasses)
-        )
-    end
+function BufferClass{M,R,T}(
+    nobs::R,
+    nclasses::R
+) where {M<:Classifier,R<:Unsigned,T<:Float}
+    BufferClass{M,R,T}(
+        Vector{T}(undef, nobs),
+        Vector{R}(undef, nobs),
+        Vector(one(R):nobs),
+        Vector{T}(undef, nobs),
+        Vector{T}(undef, nclasses),
+        Vector{T}(undef, nclasses),
+        Vector{T}(undef, nclasses)
+    )
 end
 
 mutable struct BufferReg{M<:Regressor,R<:Unsigned,T<:Float}

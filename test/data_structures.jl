@@ -15,13 +15,13 @@ boston = dataset("MASS", "Boston")
 yr = boston.MedV
 Xr = select(boston, Not(:MedV))
 
-c_config = SDT.DecisionTree(Classifier)
-# @code_warntype SDT.DecisionTree(Classifier)
-# @btime SDT.DecisionTree(Classifier)
+c_config = SDT.DecisionTreeConfig(Classifier)
+# @code_warntype SDT.DecisionTreeConfig(Classifier)
+# @btime SDT.DecisionTreeConfig(Classifier)
 # 227.182 ns (9 allocations: 464 bytes)
 # 212.735 ns (8 allocations: 416 bytes) no longer mutable
 # 1.322 ns (0 allocations: 0 bytes) avoid to allocate rng
-@test_nowarn SDT.DecisionTree(Classifier)
+@test_nowarn SDT.DecisionTreeConfig(Classifier)
 
 # ---------------------------------------------------------------------------- #
 @code_warntype SDT.BufferClass{Classifier,UInt32,Float32}(0x00002710,0x000003e8);

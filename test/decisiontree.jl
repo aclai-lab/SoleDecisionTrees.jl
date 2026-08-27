@@ -40,7 +40,7 @@ X_test = SX.get_X(dt, :test)
 X_test = Matrix(hcat(X_test...))
 y_test = Vector(get_y(dt, :test)[1])
 
-d = SDT.DecisionTree(
+d = SDT.DecisionTreeConfig(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
@@ -48,11 +48,11 @@ d = SDT.DecisionTree(
 )
 w = ones(Float32, length(y_train))
 @btime SDT.fit(d, X_train, y_train; w, vnames);
-# 22.552 μs (120 allocations: 12.27 KiB)
+# 22.170 μs (118 allocations: 12.19 KiB)
 @btime DecisionTree.build_tree(y_train, X_train);
 # 28.149 μs (131 allocations: 12.48 KiB)
 
-d = SDT.DecisionTree(
+d = SDT.DecisionTreeConfig(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
@@ -65,13 +65,13 @@ sdt_accuracy = mean(sdt_preds .== y_test)
 println("SoleTree accuracy: ", sdt_accuracy)
 
 dt = DecisionTree.build_tree(y_train, X_train; rng=Xoshiro(42))
-dt_preds = DecisionTree.apply_tree(dt, X_test)
+dt_preds = DecisionTreeConfig.apply_tree(dt, X_test)
 dt_accuracy = mean(dt_preds .== y_test)
-println("DecisionTree accuracy: ", dt_accuracy)
+println("DecisionTreeConfig accuracy: ", dt_accuracy)
 
 @btime SDT.apply(sdt, X_test)
 # 1.048 μs (2 allocations: 240 bytes)
-@btime DecisionTree.apply_tree(dt, X_test)
+@btime DecisionTreeConfig.apply_tree(dt, X_test)
 # 578.511 ns (92 allocations: 3.94 KiB)
 
 tot_sdt_accuracy = []
@@ -92,7 +92,7 @@ for seed in 1:100
     local X_test = Matrix(hcat(X_test...))
     local y_test = Vector(get_y(dt, :test)[1])
 
-    local d = SDT.DecisionTree(
+    local d = SDT.DecisionTreeConfig(
         SDT.Classifier;
         min_samples_leaf=1,
         min_samples_split=2,
@@ -142,7 +142,7 @@ X_test = SX.get_X(dt, :test)
 X_test = Matrix(hcat(X_test...))
 y_test = Vector(get_y(dt, :test)[1])
 
-d = SDT.DecisionTree(
+d = SDT.DecisionTreeConfig(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
@@ -151,11 +151,11 @@ d = SDT.DecisionTree(
 w = ones(Float32, length(y_train))
 SDT.fit(d, X_train, y_train; w, vnames);
 @btime SDT.fit(d, X_train, y_train; w, vnames);
-# 43.398 ms (2970 allocations: 535.13 KiB)
+# 40.476 ms (2968 allocations: 535.05 KiB)
 @btime build_tree(y_train, X_train; rng=Xoshiro(11));
 # # 41.872 ms (4915 allocations: 584.26 KiB)
 
-d = SDT.DecisionTree(
+d = SDT.DecisionTreeConfig(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
@@ -174,7 +174,7 @@ println("DecisionTree accuracy: ", dt_accuracy)
 
 classnames, y_coded = SDT.assign(UInt32, y_train)
 @test y_coded isa Vector{UInt32}
-w = SDT.balance_weights(X_train, y_coded)
+w = SDT.balance_weights(eltype(X_train), y_coded)
 @test w isa Vector{Float32}
 
 @btime SDT.apply(sdt, X_test)
@@ -200,7 +200,7 @@ for seed in 1:100
     local X_test = Matrix(hcat(X_test...))
     local y_test = Vector(get_y(dt, :test)[1])
 
-    local d = SDT.DecisionTree(
+    local d = SDT.DecisionTreeConfig(
         SDT.Classifier;
         min_samples_leaf=1,
         min_samples_split=2,
@@ -250,7 +250,7 @@ X_test = SX.get_X(dt, :test)
 X_test = Matrix(hcat(X_test...))
 y_test = Vector(get_y(dt, :test)[1])
 
-d = SDT.DecisionTree(
+d = SDT.DecisionTreeConfig(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
@@ -262,7 +262,7 @@ w = ones(Float32, length(y_train))
 @btime build_tree(y_train, X_train; rng=Xoshiro(11));
 # 153.694 μs (333 allocations: 22.56 KiB)
 
-d = SDT.DecisionTree(
+d = SDT.DecisionTreeConfig(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
@@ -274,14 +274,14 @@ sdt_preds = classnames[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("SoleTree accuracy: ", sdt_accuracy)
 
-dt = DecisionTree.build_tree(y_train, X_train; rng=Xoshiro(42))
-dt_preds = DecisionTree.apply_tree(dt, X_test)
+dt = DecisionTreeConfig.build_tree(y_train, X_train; rng=Xoshiro(42))
+dt_preds = DecisionTreeConfig.apply_tree(dt, X_test)
 dt_accuracy = mean(dt_preds .== y_test)
-println("DecisionTree accuracy: ", dt_accuracy)
+println("DecisionTreeConfig accuracy: ", dt_accuracy)
 
 @btime SDT.apply(sdt, X_test)
 # 2.709 μs (2 allocations: 304 bytes)
-@btime DecisionTree.apply_tree(dt, X_test)
+@btime DecisionTreeConfig.apply_tree(dt, X_test)
 # 1.087 μs (122 allocations: 6.19 KiB)
 
 tot_sdt_accuracy = []
@@ -302,7 +302,7 @@ for seed in 1:100
     local X_test = Matrix(hcat(X_test...))
     local y_test = Vector(get_y(dt, :test)[1])
 
-    local d = SDT.DecisionTree(
+    local d = SDT.DecisionTreeConfig(
         SDT.Classifier;
         min_samples_leaf=1,
         min_samples_split=2,
@@ -315,7 +315,7 @@ for seed in 1:100
     push!(tot_sdt_accuracy, sdt_accuracy)
 
     local dt = build_tree(y_train, X_train; rng=Xoshiro(seed))
-    local dt_preds = DecisionTree.apply_tree(dt, X_test)
+    local dt_preds = DecisionTreeConfig.apply_tree(dt, X_test)
     local dt_accuracy = mean(dt_preds .== y_test)
 
     @test sum(sdt_preds .!= dt_preds) ≤ 17
@@ -326,7 +326,7 @@ end
 
 println(
     "Mean accuracy — Sole: ", mean(tot_sdt_accuracy),
-    ", DecisionTree: ", mean(tot_dt_accuracy),
+    ", DecisionTreeConfig: ", mean(tot_dt_accuracy),
 )
 
 # ---------------------------------------------------------------------------- #
@@ -353,7 +353,7 @@ X_test = SX.get_X(dt, :test)
 X_test = Matrix(hcat(X_test...))
 y_test = Vector(get_y(dt, :test)[1])
 
-d = SDT.DecisionTree(
+d = SDT.DecisionTreeConfig(
     SDT.Regressor;
     min_samples_leaf=5,
     min_samples_split=2,
@@ -364,7 +364,7 @@ d = SDT.DecisionTree(
 @btime build_tree(y_train, X_train; rng=Xoshiro(11));
 # 632.191 μs (487 allocations: 42.73 KiB)
 
-d = SDT.DecisionTree(
+d = SDT.DecisionTreeConfig(
     SDT.Regressor;
     min_samples_leaf=5,
     min_samples_split=2,
@@ -375,14 +375,14 @@ sdt_preds = SDT.apply(sdt, X_test)
 st_rmse = rmse(sdt_preds, y_test)
 println("SoleTree accuracy: ", st_rmse)
 
-dt = DecisionTree.build_tree(y_train, X_train; rng=Xoshiro(42))
-dt_preds = DecisionTree.apply_tree(dt, X_test)
+dt = DecisionTreeConfig.build_tree(y_train, X_train; rng=Xoshiro(42))
+dt_preds = DecisionTreeConfig.apply_tree(dt, X_test)
 dt_rmse = rmse(dt_preds, y_test)
-println("DecisionTree accuracy: ", dt_rmse)
+println("DecisionTreeConfig accuracy: ", dt_rmse)
 
 @btime SDT.apply(sdt, X_test)
 # 9.255 μs (2 allocations: 704 bytes)
-@btime DecisionTree.apply_tree(dt, X_test)
+@btime DecisionTreeConfig.apply_tree(dt, X_test)
 # 3.266 μs (306 allocations: 17.31 KiB)
 
 tot_sdt_accuracy = []
@@ -403,7 +403,7 @@ for seed in 1:100
     local X_test = Matrix(hcat(X_test...))
     local y_test = Vector(get_y(dt, :test)[1])
 
-    local d = SDT.DecisionTree(
+    local d = SDT.DecisionTreeConfig(
         SDT.Regressor;
         min_samples_leaf=5,
         min_samples_split=2,
@@ -415,7 +415,7 @@ for seed in 1:100
     push!(tot_sdt_accuracy, sdt_accuracy)
 
     local dt = build_tree(y_train, X_train; rng=Xoshiro(seed))
-    local dt_preds = DecisionTree.apply_tree(dt, X_test)
+    local dt_preds = DecisionTreeConfig.apply_tree(dt, X_test)
     local dt_accuracy = rmse(dt_preds, y_test)
 
     @test isapprox(sdt_accuracy, dt_accuracy; atol=0.17)
@@ -425,5 +425,5 @@ end
 
 println(
     "Mean accuracy — Sole: ", mean(tot_sdt_accuracy),
-    ", DecisionTree: ", mean(tot_dt_accuracy),
+    ", DecisionTreeConfig: ", mean(tot_dt_accuracy),
 )

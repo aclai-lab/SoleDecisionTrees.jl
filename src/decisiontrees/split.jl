@@ -34,7 +34,7 @@ end
 function split!(
     nodes::MetaGraph,
     node::BufferNode{R,T},
-    config::DecisionTree{M,R,T,L},
+    config::DecisionTreeConfig{M,R,T,L},
     buffer::BufferClass,
     X::Matrix{T},
     y::Vector{R},
@@ -180,7 +180,7 @@ end
 function split!(
     nodes::MetaGraph,
     node::BufferNode{R,T},
-    config::DecisionTree{M,R,T,L},
+    config::DecisionTreeConfig{M,R,T,L},
     buffer::BufferReg,
     X::Matrix{T},
     y::Vector{T},
@@ -203,7 +203,7 @@ function split!(
     label = tsum / nsamples                   # node prediction (mean)
     node.impurity = tssq - tsum * label       # SSE = Σy² - n·ȳ²
 
-    # leaf conditions (impurity tolerance matches DecisionTree.jl)
+    # leaf conditions (impurity tolerance matches DecisionTreeConfig.jl)
     if (
         config.min_samples_leaf * 2 > nsamples ||
         config.min_samples_split > nsamples ||

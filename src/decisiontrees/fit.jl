@@ -1,13 +1,11 @@
 # ---------------------------------------------------------------------------- #
-#                                   utils                                      #
+#                              input preparation                               #
 # ---------------------------------------------------------------------------- #
-function assign(
-    ::Type{R},
-    y::AbstractVector{S}
-) where {R,S}
+# map categorical labels onto integer of type `R`
+function assign(::Type{R}, y::AbstractVector{S}) where {R,S}
     classnames = sort!(unique(y))
     dict = Dict{S,R}(v => i for (i, v) in enumerate(classnames))
-    return string.(Vector(classnames)), map(t -> dict[t], y)
+    return string.(classnames), [dict[t] for t in y]
 end
 
 function balance_weights(
@@ -29,7 +27,7 @@ function check_data(
     X::Matrix{T},
     y::Vector{R},
     vnames::Vector{String}
-) where {R<:Unsigned,T<:Float}
+) where {R,T<:Float}
     nobs, nfeats = R.(size(X))
     @assert length(y) == nobs "X and y dimension mismatch."
     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
@@ -43,7 +41,7 @@ function check_data(
     X::Matrix{T},
     y::Vector{T},
     vnames::Vector{String}
-) where {R<:Unsigned,T<:Float}
+) where {R,T<:Float}
     nobs, nfeats = R.(size(X))
     @assert length(y) == nobs "X and y dimension mismatch."
     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
@@ -55,7 +53,7 @@ end
 function check_missing(
     X::Matrix{T},
     y::Vector{<:Union{R,T}}
-) where {R<:Unsigned,T<:Float}
+) where {R,T<:Float}
     isinvalid(v) =
         ismissing(v) || isnothing(v) || (v isa AbstractFloat && isnan(v))
 
@@ -77,15 +75,17 @@ end
         features, region[(ind+one(R)):end], node.depth + one(R))
 end
 
+defaultnames(n::Int) = ["V$i" for i in 1:n]
+
 # ---------------------------------------------------------------------------- #
 #                      decision tree classification fit                        #
 # ---------------------------------------------------------------------------- #
 function fit(
-    config::DecisionTree{M,R,T,L},
+    config::DecisionTreeConfig{M,R,T,L},
     X::Matrix{T},
     y::Vector{R};
-    w::Vector{T}=balance_weights(X, y),
-    vnames::Vector{String}=["V$i" for i in axes(X,2)],
+    w::Vector{T}=balance_weights(T, y),
+    vnames::Vector{String}=defaultnames(axes(X,2)),
     classnames::Vector{String}
 ) where {M<:Classifier,R<:Unsigned,T<:Float,L<:LossFunction}
     nobs, nfeats = check_data(X, y, vnames)
@@ -125,10 +125,10 @@ function fit(
 end
 
 function fit(
-    config::DecisionTree{M,R,T,L},
+    config::DecisionTreeConfig{M,R,T,L},
     X::Matrix{T},
     y::Vector{T};
-    vnames::Vector{String}=["V$i" for i in axes(X,2)]
+    vnames::Vector{String}=defaultnames(axes(X,2))
 ) where {M<:Regressor,R<:Unsigned,T<:Float,L<:LossFunction}
     nobs, nfeats = check_data(R, X, y, vnames)
     buffer = BufferReg{M,R,T}(nobs)
@@ -165,7 +165,7 @@ function fit(
 end
 
 @inline fit(
-    config::DecisionTree{M,R,T},
+    config::DecisionTreeConfig{M,R,T},
     X::AbstractMatrix,
     y::AbstractVector{<:CLabel};
     kwargs...
@@ -181,7 +181,7 @@ end
 end
 
 @inline fit(
-    config::DecisionTree{M,R,T},
+    config::DecisionTreeConfig{M,R,T},
     Xdf::AbstractDataFrame,
     y::AbstractVector;
     vnames=names(Xdf),
@@ -192,7 +192,7 @@ end
 end
 
 @inline fit(
-    config::DecisionTree{M,R,T},
+    config::DecisionTreeConfig{M,R,T},
     X::AbstractMatrix,
     y::AbstractVector;
     kwargs...
@@ -200,7 +200,7 @@ end
     fit(config, X isa Matrix{T} ? X : Matrix{T}(X), Vector{T}(y); kwargs...)
 
 @inline fit(
-    config::DecisionTree{M,R,T},
+    config::DecisionTreeConfig{M,R,T},
     Xdf::AbstractDataFrame,
     y::AbstractVector;
     vnames=names(Xdf),

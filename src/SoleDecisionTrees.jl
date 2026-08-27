@@ -35,7 +35,7 @@ include("utils/sort.jl")
 export DecisionGraph
 include("graph.jl")
 
-export DecisionTree, Classifier, Regressor
+export DecisionTreeConfig, Classifier, Regressor
 include("decisiontrees/config.jl")
 include("decisiontrees/buffer.jl")
 include("decisiontrees/node.jl")

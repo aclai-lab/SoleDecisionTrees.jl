@@ -1,13 +1,13 @@
 # ---------------------------------------------------------------------------- #
 #                       decision tree config struct                            #
 # ---------------------------------------------------------------------------- #
-struct DecisionTree{M,R<:Unsigned,T<:Float,L} <: AbstractConfig
+struct DecisionTreeConfig{M,R<:Unsigned,T<:Float,L} <: AbstractConfig
     max_depth::R
     min_samples_leaf::R
     min_samples_split::R
     min_purity_increase::T
 
-    function DecisionTree(
+    function DecisionTreeConfig(
         ::Type{M},
         ::Type{L}=M == Classifier ? Entropy : Anova;
         max_depth::Int=30,
@@ -36,17 +36,17 @@ end
 # ---------------------------------------------------------------------------- #
 #                                 Base.show                                    #
 # ---------------------------------------------------------------------------- #
-function Base.show(io::IO, ::DecisionTree{M,R,T,L}) where {M,R,T,L}
-    print(io, "DecisionTree{$M,$R,$T,$L}(
+function Base.show(io::IO, ::DecisionTreeConfig{M,R,T,L}) where {M,R,T,L}
+    print(io, "DecisionTreeConfig{$M,$R,$T,$L}(
         method=:", M, "loss=:", L, ")")    
 end
 
 function Base.show(
     io::IO,
     ::MIME"text/plain",
-    config::DecisionTree{M,R,T,L}
+    config::DecisionTreeConfig{M,R,T,L}
 ) where {M,R,T,L}
-    println(io, "DecisionTree{$M,$R,$T,$L}")
+    println(io, "DecisionTreeConfig{$M,$R,$T,$L}")
     println(io, "  method:            :", M)
     println(io, "  loss:              :", L)
     println(io, "  max depth          :", config.max_depth)
