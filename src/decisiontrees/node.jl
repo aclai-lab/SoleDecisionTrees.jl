@@ -61,10 +61,10 @@ function fork!(node::BufferNode{R,T}) where {R,T}
     ind = node.split_at
     region = node.region
     features = node.features
-    d = node.depth + one(R)
+    d = node.depth + 1
 
-    node.l = BufferNode{R,T}(features, region[one(R):ind], d)
-    node.r = BufferNode{R,T}(features, region[(ind+one(R)):end], d)
+    node.l = BufferNode{R,T}(features, region[1:ind], d)
+    node.r = BufferNode{R,T}(features, region[ind+1:end], d)
 
     return nothing
 end
