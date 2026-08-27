@@ -53,3 +53,18 @@ mutable struct BufferNode{R<:Unsigned,T<:Float}
         )
     end
 end
+
+# ---------------------------------------------------------------------------- #
+#                                   utils                                      #
+# ---------------------------------------------------------------------------- #
+function fork!(node::BufferNode{R,T}) where {R,T}
+    ind = node.split_at
+    region = node.region
+    features = node.features
+    d = node.depth + one(R)
+
+    node.l = BufferNode{R,T}(features, region[one(R):ind], d)
+    node.r = BufferNode{R,T}(features, region[(ind+one(R)):end], d)
+
+    return nothing
+end

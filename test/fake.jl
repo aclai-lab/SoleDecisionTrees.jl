@@ -58,7 +58,7 @@ d_fk = FK.DecisionTree(
     min_samples_split=2,
     min_purity_increase=0.0
 )
-fk = FK.fit(d_fk, X_train, y_train; vnames)
+fk = FK.fit(d_fk, X_train, y_train; vnames);
 fk_preds = classlabels[FK.apply(fk, X_test)]
 fk_accuracy = mean(fk_preds .== y_test)
 println("Fake accuracy: ", fk_accuracy)

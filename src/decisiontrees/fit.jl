@@ -63,18 +63,10 @@ function check_missing(
     return nothing
 end
 
-@inline function fork!(node::BufferNode{R,T}) where {R,T}
-    ind = node.split_at
-    region = node.region
-    features = node.features
-
-    node.l = BufferNode{R,T}(
-        features, region[one(R):ind], node.depth + one(R))
-    node.r = BufferNode{R,T}(
-        features, region[(ind+one(R)):end], node.depth + one(R))
-end
-
 @inline defaultnames(n::Int) = ["V$i" for i in 1:n]
+
+# @inline targettype(::ClassificationLoss, ::Type{R}, ::Type{T}) where {R,T} = R
+# @inline targettype(::RegressionLoss, ::Type{R}, ::Type{T}) where {R,T} = T
 
 # ---------------------------------------------------------------------------- #
 #                      decision tree classification fit                        #
