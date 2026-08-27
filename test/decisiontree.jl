@@ -48,7 +48,7 @@ d = SDT.DecisionTreeConfig(
 )
 w = ones(Float32, length(y_train))
 @btime SDT.fit(d, X_train, y_train; w, vnames);
-# 22.170 μs (118 allocations: 12.19 KiB)
+# 22.375 μs (116 allocations: 11.72 KiB)
 @btime DecisionTree.build_tree(y_train, X_train);
 # 28.149 μs (131 allocations: 12.48 KiB)
 
@@ -65,13 +65,13 @@ sdt_accuracy = mean(sdt_preds .== y_test)
 println("SoleTree accuracy: ", sdt_accuracy)
 
 dt = DecisionTree.build_tree(y_train, X_train; rng=Xoshiro(42))
-dt_preds = DecisionTreeConfig.apply_tree(dt, X_test)
+dt_preds = DecisionTree.apply_tree(dt, X_test)
 dt_accuracy = mean(dt_preds .== y_test)
-println("DecisionTreeConfig accuracy: ", dt_accuracy)
+println("DecisionTree accuracy: ", dt_accuracy)
 
 @btime SDT.apply(sdt, X_test)
 # 1.048 μs (2 allocations: 240 bytes)
-@btime DecisionTreeConfig.apply_tree(dt, X_test)
+@btime DecisionTree.apply_tree(dt, X_test)
 # 578.511 ns (92 allocations: 3.94 KiB)
 
 tot_sdt_accuracy = []
@@ -151,7 +151,7 @@ d = SDT.DecisionTreeConfig(
 w = ones(Float32, length(y_train))
 SDT.fit(d, X_train, y_train; w, vnames);
 @btime SDT.fit(d, X_train, y_train; w, vnames);
-# 40.476 ms (2968 allocations: 535.05 KiB)
+# 41.715 ms (2965 allocations: 519.05 KiB)
 @btime build_tree(y_train, X_train; rng=Xoshiro(11));
 # # 41.872 ms (4915 allocations: 584.26 KiB)
 
@@ -258,7 +258,7 @@ d = SDT.DecisionTreeConfig(
 )
 w = ones(Float32, length(y_train))
 @btime SDT.fit(d, X_train, y_train; w, vnames);
-# 176.832 μs (246 allocations: 34.30 KiB)
+# 173.643 μs (242 allocations: 33.59 KiB)
 @btime build_tree(y_train, X_train; rng=Xoshiro(11));
 # 153.694 μs (333 allocations: 22.56 KiB)
 
@@ -274,14 +274,14 @@ sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("SoleTree accuracy: ", sdt_accuracy)
 
-dt = DecisionTreeConfig.build_tree(y_train, X_train; rng=Xoshiro(42))
-dt_preds = DecisionTreeConfig.apply_tree(dt, X_test)
+dt = DecisionTree.build_tree(y_train, X_train; rng=Xoshiro(42))
+dt_preds = DecisionTree.apply_tree(dt, X_test)
 dt_accuracy = mean(dt_preds .== y_test)
-println("DecisionTreeConfig accuracy: ", dt_accuracy)
+println("DecisionTree accuracy: ", dt_accuracy)
 
 @btime SDT.apply(sdt, X_test)
 # 2.709 μs (2 allocations: 304 bytes)
-@btime DecisionTreeConfig.apply_tree(dt, X_test)
+@btime DecisionTree.apply_tree(dt, X_test)
 # 1.087 μs (122 allocations: 6.19 KiB)
 
 tot_sdt_accuracy = []
@@ -315,7 +315,7 @@ for seed in 1:100
     push!(tot_sdt_accuracy, sdt_accuracy)
 
     local dt = build_tree(y_train, X_train; rng=Xoshiro(seed))
-    local dt_preds = DecisionTreeConfig.apply_tree(dt, X_test)
+    local dt_preds = DecisionTree.apply_tree(dt, X_test)
     local dt_accuracy = mean(dt_preds .== y_test)
 
     @test sum(sdt_preds .!= dt_preds) ≤ 17
@@ -326,7 +326,7 @@ end
 
 println(
     "Mean accuracy — Sole: ", mean(tot_sdt_accuracy),
-    ", DecisionTreeConfig: ", mean(tot_dt_accuracy),
+    ", DecisionTree: ", mean(tot_dt_accuracy),
 )
 
 # ---------------------------------------------------------------------------- #
@@ -375,14 +375,14 @@ sdt_preds = SDT.apply(sdt, X_test)
 st_rmse = rmse(sdt_preds, y_test)
 println("SoleTree accuracy: ", st_rmse)
 
-dt = DecisionTreeConfig.build_tree(y_train, X_train; rng=Xoshiro(42))
-dt_preds = DecisionTreeConfig.apply_tree(dt, X_test)
+dt = DecisionTree.build_tree(y_train, X_train; rng=Xoshiro(42))
+dt_preds = DecisionTree.apply_tree(dt, X_test)
 dt_rmse = rmse(dt_preds, y_test)
-println("DecisionTreeConfig accuracy: ", dt_rmse)
+println("DecisionTree accuracy: ", dt_rmse)
 
 @btime SDT.apply(sdt, X_test)
 # 9.255 μs (2 allocations: 704 bytes)
-@btime DecisionTreeConfig.apply_tree(dt, X_test)
+@btime DecisionTree.apply_tree(dt, X_test)
 # 3.266 μs (306 allocations: 17.31 KiB)
 
 tot_sdt_accuracy = []
@@ -415,7 +415,7 @@ for seed in 1:100
     push!(tot_sdt_accuracy, sdt_accuracy)
 
     local dt = build_tree(y_train, X_train; rng=Xoshiro(seed))
-    local dt_preds = DecisionTreeConfig.apply_tree(dt, X_test)
+    local dt_preds = DecisionTree.apply_tree(dt, X_test)
     local dt_accuracy = rmse(dt_preds, y_test)
 
     @test isapprox(sdt_accuracy, dt_accuracy; atol=0.17)
@@ -425,5 +425,5 @@ end
 
 println(
     "Mean accuracy — Sole: ", mean(tot_sdt_accuracy),
-    ", DecisionTreeConfig: ", mean(tot_dt_accuracy),
+    ", DecisionTree: ", mean(tot_dt_accuracy),
 )

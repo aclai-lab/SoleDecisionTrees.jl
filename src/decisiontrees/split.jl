@@ -46,7 +46,8 @@ function split!(
 
     fill!(buffer.nc, zero(T))
     @inbounds for i in node.region
-        buffer.nc[y[buffer.idxs[i]]] += w[buffer.idxs[i]]
+        idx = y[buffer.idxs[i]]
+        buffer.nc[idx] += w[idx]
     end
 
     # total weighted sample count
@@ -84,7 +85,7 @@ function split!(
 
         @inbounds for (i,r) in enumerate(node.region)
             buffer.yf[i] = y[buffer.idxs[r]]
-            buffer.wf[i] = w[buffer.idxs[r]]
+            # buffer.wf[i] = w[buffer.idxs[r]]
         end
 
         hi = zero(R)
@@ -121,12 +122,14 @@ function split!(
 
             if (hi << 1) < nsamples + lo
                 @inbounds for i in lo:hi
-                    buffer.ncr[buffer.yf[i]] -= buffer.wf[i]
+                    idx = buffer.yf[i]
+                    buffer.ncr[idx] -= w[idx]
                 end
             else
                 fill!(buffer.ncr, zero(T))
                 @inbounds for i in (hi + 1):nsamples
-                    buffer.ncr[buffer.yf[i]] += buffer.wf[i]
+                    idx = buffer.yf[i]
+                    buffer.ncr[idx] += w[idx]
                 end
             end
 

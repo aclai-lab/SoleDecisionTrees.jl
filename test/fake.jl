@@ -64,7 +64,7 @@ fk_accuracy = mean(fk_preds .== y_test)
 println("Fake accuracy: ", fk_accuracy)
 
 @btime SDT.fit(d_sdt, X_train, y_train; vnames);
-# 23.222 μs (128 allocations: 13.05 KiB)
+# 23.214 μs (125 allocations: 12.66 KiB)
 @btime FK.fit(d_fk, X_train, y_train; vnames);
 # 24.430 μs (125 allocations: 12.62 KiB)
 

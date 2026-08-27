@@ -19,7 +19,6 @@ mutable struct BufferClass{M<:Classifier,R<:Unsigned,T<:Float}
     Xf::Vector{T}
     yf::Vector{R}
     idxs::Vector{R}
-    wf::Vector{T}
     nc::Vector{T}
     ncl::Vector{T}
     ncr::Vector{T}
@@ -33,7 +32,6 @@ function BufferClass{M,R,T}(
         Vector{T}(undef, nobs),
         Vector{R}(undef, nobs),
         Vector(one(R):nobs),
-        Vector{T}(undef, nobs),
         Vector{T}(undef, nclasses),
         Vector{T}(undef, nclasses),
         Vector{T}(undef, nclasses)
