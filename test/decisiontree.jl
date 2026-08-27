@@ -32,7 +32,7 @@ dt = SX.setup_dataset(
     vnames,
     rng=Xoshiro(42)
 )
-classnames = unique(y)
+classlabels = unique(y)
 X_train = SX.get_X(dt, :train)
 X_train = Matrix(hcat(X_train...))
 y_train = Vector(get_y(dt, :train)[1])
@@ -60,7 +60,7 @@ d = SDT.DecisionTreeConfig(
 )
 w = ones(Float32, length(y_train))
 sdt = SDT.fit(d, X_train, y_train; w, vnames)
-sdt_preds = classnames[SDT.apply(sdt, X_test)]
+sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("SoleTree accuracy: ", sdt_accuracy)
 
@@ -84,7 +84,7 @@ for seed in 1:100
         vnames,
         rng=Xoshiro(seed)
     )
-    local classnames = unique(y)
+    local classlabels = unique(y)
     local X_train = SX.get_X(dt, :train)
     local X_train = Matrix(hcat(X_train...))
     local y_train = Vector(get_y(dt, :train)[1])
@@ -100,7 +100,7 @@ for seed in 1:100
     )
     local w = ones(Float32, length(y_train))
     local sdt = SDT.fit(d, X_train, y_train; w, vnames)
-    local sdt_preds = classnames[SDT.apply(sdt, X_test)]
+    local sdt_preds = classlabels[SDT.apply(sdt, X_test)]
     local sdt_accuracy = mean(sdt_preds .== y_test)
     push!(tot_sdt_accuracy, sdt_accuracy)
 
@@ -134,7 +134,7 @@ dt = SX.setup_dataset(
     vnames,
     rng=Xoshiro(42)
 )
-classnames = unique(y)
+classlabels = unique(y)
 X_train = SX.get_X(dt, :train)
 X_train = Matrix(hcat(X_train...))
 y_train = Vector(get_y(dt, :train)[1])
@@ -163,7 +163,7 @@ d = SDT.DecisionTreeConfig(
 )
 w = ones(Float32, length(y_train))
 sdt = SDT.fit(d, X_train, y_train; w, vnames);
-sdt_preds = classnames[SDT.apply(sdt, X_test)]
+sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("SoleTree accuracy: ", sdt_accuracy)
 
@@ -172,7 +172,7 @@ dt_preds = DecisionTree.apply_tree(dt, X_test)
 dt_accuracy = mean(dt_preds .== y_test)
 println("DecisionTree accuracy: ", dt_accuracy)
 
-classnames, y_coded = SDT.assign(UInt32, y_train)
+classlabels, y_coded = SDT.assign(UInt32, y_train)
 @test y_coded isa Vector{UInt32}
 w = SDT.balance_weights(eltype(X_train), y_coded)
 @test w isa Vector{Float32}
@@ -192,7 +192,7 @@ for seed in 1:100
         vnames,
         rng=Xoshiro(seed)
     )
-    local classnames = unique(y)
+    local classlabels = unique(y)
     local X_train = SX.get_X(dt, :train)
     local X_train = Matrix(hcat(X_train...))
     local y_train = Vector(get_y(dt, :train)[1])
@@ -208,7 +208,7 @@ for seed in 1:100
     )
     local w = ones(Float32, length(y_train))
     local sdt = SDT.fit(d, X_train, y_train; w, vnames)
-    local sdt_preds = classnames[SDT.apply(sdt, X_test)]
+    local sdt_preds = classlabels[SDT.apply(sdt, X_test)]
     local sdt_accuracy = mean(sdt_preds .== y_test)
     push!(tot_sdt_accuracy, sdt_accuracy)
 
@@ -242,7 +242,7 @@ dt = SX.setup_dataset(
     vnames,
     rng=Xoshiro(42)
 )
-classnames = unique(y)
+classlabels = unique(y)
 X_train = SX.get_X(dt, :train)
 X_train = Matrix(hcat(X_train...))
 y_train = Vector(get_y(dt, :train)[1])
@@ -270,7 +270,7 @@ d = SDT.DecisionTreeConfig(
 )
 w = ones(Float32, length(y_train))
 sdt = SDT.fit(d, X_train, y_train; w, vnames);
-sdt_preds = classnames[SDT.apply(sdt, X_test)]
+sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("SoleTree accuracy: ", sdt_accuracy)
 
@@ -294,7 +294,7 @@ for seed in 1:100
         vnames,
         rng=Xoshiro(seed)
     )
-    local classnames = unique(y)
+    local classlabels = unique(y)
     local X_train = SX.get_X(dt, :train)
     local X_train = Matrix(hcat(X_train...))
     local y_train = Vector(get_y(dt, :train)[1])
@@ -310,7 +310,7 @@ for seed in 1:100
     )
     local w = ones(Float32, length(y_train))
     local sdt = SDT.fit(d, X_train, y_train; w, vnames)
-    local sdt_preds = classnames[SDT.apply(sdt, X_test)]
+    local sdt_preds = classlabels[SDT.apply(sdt, X_test)]
     local sdt_accuracy = mean(sdt_preds .== y_test)
     push!(tot_sdt_accuracy, sdt_accuracy)
 
@@ -345,7 +345,7 @@ dt = SX.setup_dataset(
     vnames,
     rng=Xoshiro(42)
 )
-classnames = unique(y)
+classlabels = unique(y)
 X_train = SX.get_X(dt, :train)
 X_train = Matrix(hcat(X_train...))
 y_train = Vector(get_y(dt, :train)[1])
@@ -395,7 +395,7 @@ for seed in 1:100
         vnames,
         rng=Xoshiro(seed)
     )
-    local classnames = unique(y)
+    local classlabels = unique(y)
     local X_train = SX.get_X(dt, :train)
     local X_train = Matrix(hcat(X_train...))
     local y_train = Vector(get_y(dt, :train)[1])

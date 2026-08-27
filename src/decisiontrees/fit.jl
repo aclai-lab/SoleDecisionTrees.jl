@@ -1,26 +1,25 @@
 # ---------------------------------------------------------------------------- #
 #                              input preparation                               #
 # ---------------------------------------------------------------------------- #
-# map categorical labels onto integer of type `R`
+# map categorical labels onto unsigned integer of type `R`
+# sort classlabels
 function assign(::Type{R}, y::AbstractVector{S}) where {R,S}
-    classnames = sort!(unique(y))
-    dict = Dict{S,R}(v => i for (i, v) in enumerate(classnames))
-    return string.(classnames), [dict[t] for t in y]
+    classlabels = sort!(unique(y))
+    dict = Dict{S,R}(v => i for (i, v) in enumerate(classlabels))
+    return string.(classlabels), [dict[t] for t in y]
 end
 
+# compute class-balancing weights for the encoded labels `y`.
 function balance_weights(
-    ::Matrix{T},
+    ::Type{T},
     y::Vector{R}
-) where {T<:Float,R<:Unsigned}
+) where {T<:Float,R}
     counts = countmap(y)
-    allequal(values(counts)) && return ones(T, length(y))
-
+    nclasses = length(counts)
     n = length(y)
-    n_classes = length(counts)
-    target = T(n / n_classes)
-    weights_map = Dict{R,T}(c => target / k for (c, k) in counts)
-    
-    return T[weights_map[c] for c in y]
+    target = T(n / nclasses)
+
+    return [target / k for (_, k) in counts]
 end
 
 function check_data(
@@ -86,10 +85,10 @@ function fit(
     y::Vector{R};
     w::Vector{T}=balance_weights(T, y),
     vnames::Vector{String}=defaultnames(axes(X,2)),
-    classnames::Vector{String}
+    classlabels::Vector{String}
 ) where {M<:Classifier,R<:Unsigned,T<:Float,L<:LossFunction}
     nobs, nfeats = check_data(X, y, vnames)
-    buffer = BufferClass{M,R,T}(nobs, R(length(classnames)))
+    buffer = BufferClass{M,R,T}(nobs, R(length(classlabels)))
     nodes = make_tree_graph(R,T)
 
     root = BufferNode{R,T}(trues(nfeats), one(R):nobs, zero(R))
@@ -109,7 +108,7 @@ function fit(
             y,
             w,
             vnames,
-            classnames
+            classlabels
         )
 
         nodes[parent, id] = side
@@ -121,7 +120,7 @@ function fit(
         end
     end
 
-    return DecisionGraph{M,R,T}(nodes, GraphConfig(vnames, classnames))
+    return DecisionGraph{M,R,T}(nodes, GraphConfig(vnames, classlabels))
 end
 
 function fit(
@@ -170,12 +169,12 @@ end
     y::AbstractVector{<:CLabel};
     kwargs...
 ) where {M<:Classifier,R<:Unsigned,T<:Float} = begin
-    classnames, y_coded = assign(R, y)
+    classlabels, y_coded = assign(R, y)
     fit(
         config,
         X isa Matrix{T} ? X : Matrix{T}(X),
         y_coded;
-        classnames,
+        classlabels,
         kwargs...
     )
 end
@@ -187,8 +186,8 @@ end
     vnames=names(Xdf),
     kwargs...
 ) where {M<:Classifier,R<:Unsigned,T<:Float} = begin
-    classnames, y_coded = assign(R, y)
-    fit(config, Matrix{T}(Xdf), y_coded; vnames, classnames, kwargs...)
+    classlabels, y_coded = assign(R, y)
+    fit(config, Matrix{T}(Xdf), y_coded; vnames, classlabels, kwargs...)
 end
 
 @inline fit(

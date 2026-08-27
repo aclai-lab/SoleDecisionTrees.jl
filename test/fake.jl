@@ -33,7 +33,7 @@ dt = SX.setup_dataset(
     vnames,
     rng=Xoshiro(42)
 )
-classnames = unique(y)
+classlabels = unique(y)
 X_train = SX.get_X(dt, :train)
 X_train = Matrix(hcat(X_train...))
 y_train = Vector(get_y(dt, :train)[1])
@@ -48,7 +48,7 @@ d_sdt = SDT.DecisionTreeConfig(
     min_purity_increase=0.0
 )
 sdt = SDT.fit(d_sdt, X_train, y_train; vnames)
-sdt_preds = classnames[SDT.apply(sdt, X_test)]
+sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("SoleTree accuracy: ", sdt_accuracy)
 
@@ -59,7 +59,7 @@ d_fk = FK.DecisionTree(
     min_purity_increase=0.0
 )
 fk = FK.fit(d_fk, X_train, y_train; vnames)
-fk_preds = classnames[FK.apply(fk, X_test)]
+fk_preds = classlabels[FK.apply(fk, X_test)]
 fk_accuracy = mean(fk_preds .== y_test)
 println("Fake accuracy: ", fk_accuracy)
 
@@ -83,7 +83,7 @@ println("Fake accuracy: ", fk_accuracy)
 #         vnames,
 #         rng=Xoshiro(seed)
 #     )
-#     local classnames = unique(y)
+#     local classlabels = unique(y)
 #     local X_train = SX.get_X(dt, :train)
 #     local X_train = Matrix(hcat(X_train...))
 #     local y_train = Vector(get_y(dt, :train)[1])
@@ -99,7 +99,7 @@ println("Fake accuracy: ", fk_accuracy)
 #     )
 #     local w = ones(Float32, length(y_train))
 #     local sdt = SDT.fit(d, X_train, y_train; w, vnames)
-#     local sdt_preds = classnames[SDT.apply(sdt, X_test)]
+#     local sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 #     local sdt_accuracy = mean(sdt_preds .== y_test)
 #     push!(tot_sdt_accuracy, sdt_accuracy)
 
@@ -133,7 +133,7 @@ println("Fake accuracy: ", fk_accuracy)
 #     vnames,
 #     rng=Xoshiro(42)
 # )
-# classnames = unique(y)
+# classlabels = unique(y)
 # X_train = SX.get_X(dt, :train)
 # X_train = Matrix(hcat(X_train...))
 # y_train = Vector(get_y(dt, :train)[1])
@@ -162,7 +162,7 @@ println("Fake accuracy: ", fk_accuracy)
 # )
 # w = ones(Float32, length(y_train))
 # sdt = SDT.fit(d, X_train, y_train; w, vnames);
-# sdt_preds = classnames[SDT.apply(sdt, X_test)]
+# sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 # sdt_accuracy = mean(sdt_preds .== y_test)
 # println("SoleTree accuracy: ", sdt_accuracy)
 
@@ -171,7 +171,7 @@ println("Fake accuracy: ", fk_accuracy)
 # dt_accuracy = mean(dt_preds .== y_test)
 # println("DecisionTree accuracy: ", dt_accuracy)
 
-# classnames, y_coded = SDT.assign(UInt32, y_train)
+# classlabels, y_coded = SDT.assign(UInt32, y_train)
 # @test y_coded isa Vector{UInt32}
 # w = SDT.balance_weights(eltype(X_train), y_coded)
 # @test w isa Vector{Float32}
@@ -191,7 +191,7 @@ println("Fake accuracy: ", fk_accuracy)
 #         vnames,
 #         rng=Xoshiro(seed)
 #     )
-#     local classnames = unique(y)
+#     local classlabels = unique(y)
 #     local X_train = SX.get_X(dt, :train)
 #     local X_train = Matrix(hcat(X_train...))
 #     local y_train = Vector(get_y(dt, :train)[1])
@@ -207,7 +207,7 @@ println("Fake accuracy: ", fk_accuracy)
 #     )
 #     local w = ones(Float32, length(y_train))
 #     local sdt = SDT.fit(d, X_train, y_train; w, vnames)
-#     local sdt_preds = classnames[SDT.apply(sdt, X_test)]
+#     local sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 #     local sdt_accuracy = mean(sdt_preds .== y_test)
 #     push!(tot_sdt_accuracy, sdt_accuracy)
 
@@ -241,7 +241,7 @@ println("Fake accuracy: ", fk_accuracy)
 #     vnames,
 #     rng=Xoshiro(42)
 # )
-# classnames = unique(y)
+# classlabels = unique(y)
 # X_train = SX.get_X(dt, :train)
 # X_train = Matrix(hcat(X_train...))
 # y_train = Vector(get_y(dt, :train)[1])
@@ -269,7 +269,7 @@ println("Fake accuracy: ", fk_accuracy)
 # )
 # w = ones(Float32, length(y_train))
 # sdt = SDT.fit(d, X_train, y_train; w, vnames);
-# sdt_preds = classnames[SDT.apply(sdt, X_test)]
+# sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 # sdt_accuracy = mean(sdt_preds .== y_test)
 # println("SoleTree accuracy: ", sdt_accuracy)
 
@@ -293,7 +293,7 @@ println("Fake accuracy: ", fk_accuracy)
 #         vnames,
 #         rng=Xoshiro(seed)
 #     )
-#     local classnames = unique(y)
+#     local classlabels = unique(y)
 #     local X_train = SX.get_X(dt, :train)
 #     local X_train = Matrix(hcat(X_train...))
 #     local y_train = Vector(get_y(dt, :train)[1])
@@ -309,7 +309,7 @@ println("Fake accuracy: ", fk_accuracy)
 #     )
 #     local w = ones(Float32, length(y_train))
 #     local sdt = SDT.fit(d, X_train, y_train; w, vnames)
-#     local sdt_preds = classnames[SDT.apply(sdt, X_test)]
+#     local sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 #     local sdt_accuracy = mean(sdt_preds .== y_test)
 #     push!(tot_sdt_accuracy, sdt_accuracy)
 
@@ -344,7 +344,7 @@ println("Fake accuracy: ", fk_accuracy)
 #     vnames,
 #     rng=Xoshiro(42)
 # )
-# classnames = unique(y)
+# classlabels = unique(y)
 # X_train = SX.get_X(dt, :train)
 # X_train = Matrix(hcat(X_train...))
 # y_train = Vector(get_y(dt, :train)[1])
@@ -394,7 +394,7 @@ println("Fake accuracy: ", fk_accuracy)
 #         vnames,
 #         rng=Xoshiro(seed)
 #     )
-#     local classnames = unique(y)
+#     local classlabels = unique(y)
 #     local X_train = SX.get_X(dt, :train)
 #     local X_train = Matrix(hcat(X_train...))
 #     local y_train = Vector(get_y(dt, :train)[1])

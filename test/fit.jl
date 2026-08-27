@@ -34,10 +34,10 @@ X32 = Matrix{Float32}(Xdf)
 @test_nowarn SDT.fit(c_config, X32, ys)
 @test_nowarn SDT.fit(c_config, X32, y)
 
-classnames, yc = SDT.assign(UInt32, y)
+classlabels, yc = SDT.assign(UInt32, y)
 @test_nowarn SDT.fit(c_config, Xdf, yc)
 @test_nowarn SDT.fit(c_config, X64, yc)
-# @test_nowarn SDT.fit(c_config, X32, yc, classnames)
+# @test_nowarn SDT.fit(c_config, X32, yc, classlabels)
 
 @test Xr isa DataFrame
 @test yr isa Vector{Float64}

@@ -40,7 +40,7 @@ function split!(
     y::Vector{R},
     w::Vector{T},
     vnames::Vector{String},
-    classnames::Vector{String}
+    classlabels::Vector{String}
 ) where {M<:Classifier,R<:Unsigned,T<:Float,L<:LossFunction}
     nsamples = length(node.region)
 
@@ -131,7 +131,7 @@ function split!(
             end
 
             nr = zero(T)
-            @inbounds for lab in 1:length(classnames)
+            @inbounds for lab in 1:length(classlabels)
                 nr += buffer.ncr[lab]
                 buffer.ncl[lab] = buffer.nc[lab] - buffer.ncr[lab]
             end

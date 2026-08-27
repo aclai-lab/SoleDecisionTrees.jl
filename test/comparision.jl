@@ -10,21 +10,21 @@ X = Matrix(Xdf)
 vnames = String.(names(Xdf))
 
 function assign1(::Type{R}, y::AbstractVector{S}) where {R,S}
-    classnames = sort!(unique(y))
-    dict = Dict{S,R}(v => i for (i, v) in enumerate(classnames))
-    return string.(classnames), [dict[t] for t in y]
+    classlabels = sort!(unique(y))
+    dict = Dict{S,R}(v => i for (i, v) in enumerate(classlabels))
+    return string.(classlabels), [dict[t] for t in y]
 end
 
 function assign2(
     ::Type{R},
     y::AbstractVector{S}
 ) where {R,S}
-    classnames = sort!(unique(y))
-    dict = Dict{S,R}(v => i for (i, v) in enumerate(classnames))
-    return string.(classnames), map(t -> dict[t], y)
+    classlabels = sort!(unique(y))
+    dict = Dict{S,R}(v => i for (i, v) in enumerate(classlabels))
+    return string.(classlabels), map(t -> dict[t], y)
 end
 
-classnames, y_coded = assign1(UInt32, y)
+classlabels, y_coded = assign1(UInt32, y)
 # 80.039 μs (18 allocations: 23.77 KiB)
 
 const Float = Union{Float32,Float64}
@@ -76,11 +76,13 @@ using StatsBase: countmap
 X32 = Float32.(X)
 R = UInt32
 @btime balance_weights1(Float32, $y_coded);
-# 662.008 ns (9 allocations: 1.02 KiB)
+# 25.647 μs (11 allocations: 23.21 KiB)
 @btime balance_weights2(Float32, $y_coded);
-# 224.322 ns (8 allocations: 1.66 KiB)
+# 20.436 μs (15 allocations: 46.38 KiB)
 @btime balance_weights3(Float32, $y_coded);
-# 209.805 ns (8 allocations: 1.09 KiB)
+# 10.420 μs (10 allocations: 23.30 KiB)
+
+balance_weights3(Float32, y_coded)
 
 @code_warntype balance_weights1(Float32, y_coded, R(2))
 @code_warntype balance_weights2(X32, y_coded)

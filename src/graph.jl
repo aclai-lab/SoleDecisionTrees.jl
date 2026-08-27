@@ -3,12 +3,12 @@
 # ---------------------------------------------------------------------------- #
 struct GraphConfig <: AbstractConfig
     featurenames::Vector{String}
-    classnames::Vector{String}
+    classlabels::Vector{String}
 
     GraphConfig(
         featurenames::Vector{String},
-        classnames::Vector{String}
-    ) = new(featurenames, classnames)
+        classlabels::Vector{String}
+    ) = new(featurenames, classlabels)
 
     GraphConfig(
         featurenames::Vector{String}
