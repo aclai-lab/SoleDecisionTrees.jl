@@ -74,7 +74,7 @@ end
         features, region[(ind+one(R)):end], node.depth + one(R))
 end
 
-defaultnames(n::Int) = ["V$i" for i in 1:n]
+@inline defaultnames(n::Int) = ["V$i" for i in 1:n]
 
 # ---------------------------------------------------------------------------- #
 #                      decision tree classification fit                        #

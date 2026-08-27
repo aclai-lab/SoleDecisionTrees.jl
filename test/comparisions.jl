@@ -150,6 +150,10 @@ end
 @code_warntype check_data1(X, y, vnames)
 @code_warntype check_data2(X, y_coded, vnames)
 
+@inline defaultnames1(n::Int) = ["V$i" for i in 1:n]
+@code_warntype defaultnames1(1000)
+
+
 mutable struct SplitBuffer{R<:Unsigned,T<:Float,ST,YT,WT,ET,FT,BT,HT,KT}
     Xf::Vector{T}
     idxs::Vector{R}
@@ -227,7 +231,6 @@ mutable struct BufferClass{M<:Classifier,R<:Unsigned,T<:Float}
     Xf::Vector{T}
     yf::Vector{R}
     idxs::Vector{R}
-    wf::Vector{T}
     nc::Vector{T}
     ncl::Vector{T}
     ncr::Vector{T}
@@ -240,7 +243,6 @@ mutable struct BufferClass{M<:Classifier,R<:Unsigned,T<:Float}
             Vector{T}(undef, nobs),
             Vector{R}(undef, nobs),
             Vector(one(R):nobs),
-            Vector{T}(undef, nobs),
             Vector{T}(undef, nclasses),
             Vector{T}(undef, nclasses),
             Vector{T}(undef, nclasses)

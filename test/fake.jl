@@ -47,7 +47,7 @@ d_sdt = SDT.DecisionTreeConfig(
     min_samples_split=2,
     min_purity_increase=0.0
 )
-sdt = SDT.fit(d_sdt, X_train, y_train; vnames)
+sdt = SDT.fit(d_sdt, X_train, y_train; vnames);
 sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("SoleTree accuracy: ", sdt_accuracy)
