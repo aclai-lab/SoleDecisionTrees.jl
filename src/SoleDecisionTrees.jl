@@ -22,10 +22,11 @@ abstract type AbstractMethod end
 abstract type Classifier <: AbstractMethod end
 abstract type Regressor <: AbstractMethod end
 
-abstract type LossFunction end
-
 export ZeroOne, Gini, Entropy, Anova
-include("utils/loss.jl")
+include("loss/interface.jl")
+include("loss/classification.jl")
+include("loss/regression.jl")
+
 include("utils/sort.jl")
 
 # ---------------------------------------------------------------------------- #
