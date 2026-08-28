@@ -6,7 +6,7 @@
     idxs::Vector{R},
     pivot::T,
     region::UnitRange{R}
-)::R where {R<:Unsigned,T<:Float}
+)::R where {R<:Unsigned,T<:AbstractFloat}
     i, j = zero(R), R(length(region)) + one(R)
     r = first(region) - one(R)
 
@@ -41,7 +41,7 @@ function split!(
     w::Vector{T},
     vnames::Vector{String},
     classlabels::Vector{String}
-) where {M<:Classifier,R<:Unsigned,T<:Float,L<:LossFunction}
+) where {M<:Classifier,R<:Unsigned,T<:AbstractFloat,L<:LossFunction}
     nsamples = length(node.region)
 
     fill!(buffer.nc, zero(T))
@@ -188,7 +188,7 @@ function split!(
     X::Matrix{T},
     y::Vector{T},
     vnames::Vector{String}
-) where {M<:Regressor,R<:Unsigned,T<:Float,L<:LossFunction}
+) where {M<:Regressor,R<:Unsigned,T<:AbstractFloat,L<:LossFunction}
     nsamples = length(node.region)
 
     @inbounds for (i, r) in enumerate(node.region)

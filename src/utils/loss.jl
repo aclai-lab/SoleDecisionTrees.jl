@@ -12,7 +12,7 @@ struct Entropy <: LossFunction end
 @inline function gini(
     observed::Vector{T},
     expected::T
-) where {T<:Float}
+) where {T<:AbstractFloat}
     s = zero(T)
     for k in observed
         s += k * (expected - k)
@@ -23,7 +23,7 @@ end
 @inline function entropy(
     observed::Vector{T},
     expected::T
-) where {T<:Float}
+) where {T<:AbstractFloat}
     s = zero(T)
     for k in observed
         k > zero(T) && (s += k * log(k))
@@ -41,7 +41,7 @@ struct Anova <: LossFunction end
 @inline function anova(
     observed::Vector{T},
     expected::T
-) where {T<:Float}
+) where {T<:AbstractFloat}
     s  = zero(T)
     ss = zero(T)
     for y in observed

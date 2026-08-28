@@ -13,7 +13,7 @@ end
 function balance_weights(
     ::Type{T},
     y::Vector{R}
-) where {T<:Float,R}
+) where {R,T<:AbstractFloat}
     counts = countmap(y)
     nclasses = length(counts)
     n = length(y)
@@ -26,7 +26,7 @@ function check_data(
     X::Matrix{T},
     y::Vector{R},
     vnames::Vector{String}
-) where {R,T<:Float}
+) where {R,T<:AbstractFloat}
     nobs, nfeats = R.(size(X))
     @assert length(y) == nobs "X and y dimension mismatch."
     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
@@ -40,7 +40,7 @@ function check_data(
     X::Matrix{T},
     y::Vector{T},
     vnames::Vector{String}
-) where {R,T<:Float}
+) where {R,T<:AbstractFloat}
     nobs, nfeats = R.(size(X))
     @assert length(y) == nobs "X and y dimension mismatch."
     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
@@ -52,7 +52,7 @@ end
 function check_missing(
     X::Matrix{T},
     y::Vector{<:Union{R,T}}
-) where {R,T<:Float}
+) where {R,T<:AbstractFloat}
     isinvalid(v) =
         ismissing(v) || isnothing(v) || (v isa AbstractFloat && isnan(v))
 
@@ -78,7 +78,7 @@ function fit(
     w::Vector{T}=balance_weights(T, y),
     vnames::Vector{String}=defaultnames(axes(X,2)),
     classlabels::Vector{String}
-) where {M<:Classifier,R<:Unsigned,T<:Float,L<:LossFunction}
+) where {M<:Classifier,R<:Unsigned,T<:AbstractFloat,L<:LossFunction}
     nobs, nfeats = check_data(X, y, vnames)
     buffer = BufferClass{M,R,T}(nobs, R(length(classlabels)))
     nodes = make_tree_graph(R,T)
@@ -120,7 +120,7 @@ function fit(
     X::Matrix{T},
     y::Vector{T};
     vnames::Vector{String}=defaultnames(axes(X,2))
-) where {M<:Regressor,R<:Unsigned,T<:Float,L<:LossFunction}
+) where {M<:Regressor,R<:Unsigned,T<:AbstractFloat,L<:LossFunction}
     nobs, nfeats = check_data(R, X, y, vnames)
     buffer = BufferReg{M,R,T}(nobs)
     nodes = make_tree_graph(R,T)
@@ -160,7 +160,7 @@ end
     X::AbstractMatrix,
     y::AbstractVector{<:CLabel};
     kwargs...
-) where {M<:Classifier,R<:Unsigned,T<:Float} = begin
+) where {M<:Classifier,R<:Unsigned,T<:AbstractFloat} = begin
     classlabels, y_coded = assign(R, y)
     fit(
         config,
@@ -177,7 +177,7 @@ end
     y::AbstractVector;
     vnames=names(Xdf),
     kwargs...
-) where {M<:Classifier,R<:Unsigned,T<:Float} = begin
+) where {M<:Classifier,R<:Unsigned,T<:AbstractFloat} = begin
     classlabels, y_coded = assign(R, y)
     fit(config, Matrix{T}(Xdf), y_coded; vnames, classlabels, kwargs...)
 end
@@ -187,7 +187,7 @@ end
     X::AbstractMatrix,
     y::AbstractVector;
     kwargs...
-) where {M<:Regressor,R,T<:Float} =
+) where {M<:Regressor,R,T<:AbstractFloat} =
     fit(config, X isa Matrix{T} ? X : Matrix{T}(X), Vector{T}(y); kwargs...)
 
 @inline fit(
@@ -196,5 +196,5 @@ end
     y::AbstractVector;
     vnames=names(Xdf),
     kwargs...
-) where {M<:Regressor,R,T<:Float} =
+) where {M<:Regressor,R,T<:AbstractFloat} =
     fit(config, Matrix{T}(Xdf), Vector{T}(y); vnames, kwargs...)

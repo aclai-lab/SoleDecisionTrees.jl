@@ -35,10 +35,11 @@ end
 # ---------------------------------------------------------------------------- #
 #                              graph initializer                               #
 # ---------------------------------------------------------------------------- #
-make_tree_graph(::Type{R},::Type{T}) where {R<:Unsigned,T<:Float} = MetaGraph(
-    Graph{R}();
-    label_type=R,
-    vertex_data_type=Node{R,T},
-    edge_data_type=Symbol,
-    graph_data="decision tree",
-)
+@inline make_tree_graph(::Type{R},::Type{T}) where {R<:Unsigned,T<:AbstractFloat} =
+    MetaGraph(
+        Graph{R}();
+        label_type=R,
+        vertex_data_type=Node{R,T},
+        edge_data_type=Symbol,
+        graph_data="decision tree",
+    )

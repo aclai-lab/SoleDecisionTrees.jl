@@ -1,7 +1,7 @@
 # ---------------------------------------------------------------------------- #
 #                               Node constructs                                #
 # ---------------------------------------------------------------------------- #
-struct Node{R<:Unsigned,T<:Float}
+struct Node{R<:Unsigned,T<:AbstractFloat}
     feature::R
     threshold::T
     depth::R
@@ -13,7 +13,7 @@ struct Node{R<:Unsigned,T<:Float}
         threshold::T,
         depth::R,
         impurity::T
-    ) where {R<:Unsigned,T<:Float}
+    ) where {R<:Unsigned,T<:AbstractFloat}
         new{R,T}(best_feature, threshold, depth, impurity)
     end
 
@@ -21,13 +21,13 @@ struct Node{R<:Unsigned,T<:Float}
         value::Union{R,T},
         depth::R,
         impurity::T
-    ) where {R<:Unsigned,T<:Float}
+    ) where {R<:Unsigned,T<:AbstractFloat}
         new{R,T}(zero(R), zero(T), depth, impurity, T(value))
     end
 end
 
 # ---------------------------------------------------------------------------- #
-mutable struct BufferNode{R<:Unsigned,T<:Float}
+mutable struct BufferNode{R<:Unsigned,T<:AbstractFloat}
     depth::R
     region::UnitRange{R}
     features::BitVector
@@ -42,8 +42,8 @@ mutable struct BufferNode{R<:Unsigned,T<:Float}
         region::UnitRange{R},
         depth::Integer,
         node_id::Integer=one(R),
-        impurity::Float=0.0,
-    ) where {R<:Unsigned,T<:Float}
+        impurity::AbstractFloat=0.0,
+    ) where {R<:Unsigned,T<:AbstractFloat}
         new{R,T}(
             depth,
             region,

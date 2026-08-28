@@ -1,7 +1,7 @@
 # ---------------------------------------------------------------------------- #
 #                       decision tree config struct                            #
 # ---------------------------------------------------------------------------- #
-struct DecisionTreeConfig{M,R<:Unsigned,T<:Float,L} <: AbstractConfig
+struct DecisionTreeConfig{M,R<:Unsigned,T<:AbstractFloat,L} <: AbstractConfig
     max_depth::R
     min_samples_leaf::R
     min_samples_split::R

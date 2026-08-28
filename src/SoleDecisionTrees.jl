@@ -14,7 +14,6 @@ using DataFrames
 # ---------------------------------------------------------------------------- #
 #                                   types                                      #
 # ---------------------------------------------------------------------------- #
-const Float = Union{Float32,Float64}
 const TestOperator = (<)
 
 abstract type AbstractConfig end

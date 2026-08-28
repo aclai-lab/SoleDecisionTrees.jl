@@ -27,12 +27,10 @@ end
 classlabels, y_coded = assign1(UInt32, y)
 # 80.039 μs (18 allocations: 23.77 KiB)
 
-const Float = Union{Float32,Float64}
-
 function balance_weights1(
     ::Type{T},
     y::Vector{R}
-) where {T<:Float,R}
+) where {T<:AbstractFloat,R}
     nclasses = R(length(unique(y)))
     counts = zeros(R, nclasses)
     @inbounds for c in y
@@ -48,7 +46,7 @@ end
 function balance_weights2(
     ::Type{T},
     y::Vector{R}
-) where {T<:Float,R}
+) where {T<:AbstractFloat,R}
     counts = countmap(y)
     allequal(values(counts)) && return ones(T, length(y))
 
@@ -63,7 +61,7 @@ end
 function balance_weights3(
     ::Type{T},
     y::Vector{R}
-) where {T<:Float,R}
+) where {T<:AbstractFloat,R}
     counts = countmap(y)
     nclasses = length(counts)
     n = length(y)
@@ -91,7 +89,7 @@ balance_weights3(Float32, y_coded)
 function check_missing1(
     X::Matrix{T},
     y::AbstractVector
-) where {T<:Float}
+) where {T<:AbstractFloat}
     isinvalid(v) =
         ismissing(v) || isnothing(v) || (v isa AbstractFloat && isnan(v))
 
@@ -106,7 +104,7 @@ function check_data1(
     X::Matrix{T},
     y::AbstractVector,
     vnames::Vector{String}
-) where {T<:Float}
+) where {T<:AbstractFloat}
     nobs, nfeats = size(X)
     @assert length(y) == nobs "X and y dimension mismatch."
     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
@@ -118,7 +116,7 @@ end
 function check_missing2(
     X::Matrix{T},
     y::Vector{<:Union{R,T}}
-) where {R<:Unsigned,T<:Float}
+) where {R<:Unsigned,T<:AbstractFloat}
     isinvalid(v) =
         ismissing(v) || isnothing(v) || (v isa AbstractFloat && isnan(v))
 
@@ -133,7 +131,7 @@ function check_data2(
     X::Matrix{T},
     y::Vector{R},
     vnames::Vector{String}
-) where {R,T<:Float}
+) where {R,T<:AbstractFloat}
     nobs, nfeats = R.(size(X))
     @assert length(y) == nobs "X and y dimension mismatch."
     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
@@ -154,7 +152,7 @@ end
 @code_warntype defaultnames1(1000)
 
 
-mutable struct SplitBuffer{R<:Unsigned,T<:Float,ST,YT,WT,ET,FT,BT,HT,KT}
+mutable struct SplitBuffer{R<:Unsigned,T<:AbstractFloat,ST,YT,WT,ET,FT,BT,HT,KT}
     Xf::Vector{T}
     idxs::Vector{R}
     ctx::NodeCtx{YT,WT,ET,FT}
@@ -166,13 +164,13 @@ mutable struct SplitBuffer{R<:Unsigned,T<:Float,ST,YT,WT,ET,FT,BT,HT,KT}
     ranks::KT     # RankBuffer,  or `nothing` unless the rule needs order statistics
 end
 
-struct RankBuffer{R<:Unsigned,T<:Float}
+struct RankBuffer{R<:Unsigned,T<:AbstractFloat}
     ysort::Vector{T}    # the node's targets, ascending
     pos::Vector{R}      # scratch permutation used while sorting them
     rankof::Vector{R}   # global observation index -> rank within the node
 end
 
-RankBuffer{R,T}(nobs::Integer) where {R<:Unsigned,T<:Float} = RankBuffer{R,T}(
+RankBuffer{R,T}(nobs::Integer) where {R<:Unsigned,T<:AbstractFloat} = RankBuffer{R,T}(
     Vector{T}(undef, nobs), Vector{R}(undef, nobs), Vector{R}(undef, nobs))
 
 function SplitBuffer(
@@ -185,7 +183,7 @@ function SplitBuffer(
     e,
     bins=nothing,
     hist=nothing
-) where {R<:Unsigned,T<:Float}
+) where {R<:Unsigned,T<:AbstractFloat}
     YT = targettype(rule, R, T)
     # the context holds *destinations* for the per-node gather, never the
     # caller's own arrays: gathering into the source would scatter it onto
@@ -227,25 +225,25 @@ function SplitBuffer(
     )
 end
 
-mutable struct BufferClass{M<:Classifier,R<:Unsigned,T<:Float}
+mutable struct BufferClass{M<:Classifier,R<:Unsigned,T<:AbstractFloat}
     Xf::Vector{T}
     yf::Vector{R}
     idxs::Vector{R}
     nc::Vector{T}
     ncl::Vector{T}
     ncr::Vector{T}
+end
 
-    function BufferClass{M,R,T}(
-        nobs::R,
-        nclasses::R
-    ) where {M<:Classifier,R<:Unsigned,T<:Float}
-        new{M,R,T}(
-            Vector{T}(undef, nobs),
-            Vector{R}(undef, nobs),
-            Vector(one(R):nobs),
-            Vector{T}(undef, nclasses),
-            Vector{T}(undef, nclasses),
-            Vector{T}(undef, nclasses)
-        )
-    end
+function BufferClass{M,R,T}(
+    nobs::R,
+    nclasses::R
+) where {M<:Classifier,R<:Unsigned,T<:AbstractFloat}
+    BufferClass{M,R,T}(
+        Vector{T}(undef, nobs),
+        Vector{R}(undef, nobs),
+        Vector(one(R):nobs),
+        Vector{T}(undef, nclasses),
+        Vector{T}(undef, nclasses),
+        Vector{T}(undef, nclasses)
+    )
 end

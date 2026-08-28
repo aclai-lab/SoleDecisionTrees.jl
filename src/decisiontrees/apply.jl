@@ -5,7 +5,7 @@ function apply(
     tree::MetaGraph{R,G},
     v::R,
     instance::SubArray{T, 1}
-) where {R<:Unsigned,G<:SimpleGraph,T<:Float}
+) where {R<:Unsigned,G<:SimpleGraph,T<:AbstractFloat}
     while length(tree.graph.fadjlist[v]) > 1 
         dir = instance[tree[v].feature] < tree[v].threshold ?
             1 : 2
@@ -19,7 +19,7 @@ function apply(
     ::Type{M},
     tree::MetaGraph{R,G},
     X::Matrix{T}
-) where {M<:Classifier,R<:Unsigned,G<:SimpleGraph,T<:Float}
+) where {M<:Classifier,R<:Unsigned,G<:SimpleGraph,T<:AbstractFloat}
     predictions = Vector{R}(undef, size(X,1))
 
     for i in axes(X, 1)
@@ -33,7 +33,7 @@ function apply(
     ::Type{M},
     tree::MetaGraph{R,G},
     X::Matrix{T}
-) where {M<:Regressor,R<:Unsigned,G<:SimpleGraph,T<:Float}
+) where {M<:Regressor,R<:Unsigned,G<:SimpleGraph,T<:AbstractFloat}
     predictions = Vector{T}(undef, size(X,1))
 
     for i in axes(X, 1)

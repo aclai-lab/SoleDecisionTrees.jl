@@ -151,7 +151,7 @@ d = SDT.DecisionTreeConfig(
 w = ones(Float32, length(y_train))
 SDT.fit(d, X_train, y_train; w, vnames);
 @btime SDT.fit(d, X_train, y_train; w, vnames);
-# 41.715 ms (2965 allocations: 519.05 KiB)
+# 41.666 ms (2965 allocations: 519.05 KiB)
 @btime build_tree(y_train, X_train; rng=Xoshiro(11));
 # # 41.872 ms (4915 allocations: 584.26 KiB)
 
