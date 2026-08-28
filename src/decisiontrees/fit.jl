@@ -80,7 +80,7 @@ function fit(
     classlabels::Vector{String}
 ) where {M<:Classifier,R<:Unsigned,T<:AbstractFloat,L<:LossFunction}
     nobs, nfeats = check_data(X, y, vnames)
-    buffer = BufferClass{M,R,T}(nobs, R(length(classlabels)))
+    buffer = SplitBuffer{M,R,T}(nobs, R(length(classlabels)))
     nodes = make_tree_graph(R,T)
 
     root = BufferNode{R,T}(trues(nfeats), one(R):nobs, zero(R))

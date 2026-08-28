@@ -225,7 +225,7 @@ function SplitBuffer(
     )
 end
 
-mutable struct BufferClass{M<:Classifier,R<:Unsigned,T<:AbstractFloat}
+mutable struct SplitBuffer{M<:Classifier,R<:Unsigned,T<:AbstractFloat}
     Xf::Vector{T}
     yf::Vector{R}
     idxs::Vector{R}
@@ -234,11 +234,11 @@ mutable struct BufferClass{M<:Classifier,R<:Unsigned,T<:AbstractFloat}
     ncr::Vector{T}
 end
 
-function BufferClass{M,R,T}(
+function SplitBuffer{M,R,T}(
     nobs::R,
     nclasses::R
 ) where {M<:Classifier,R<:Unsigned,T<:AbstractFloat}
-    BufferClass{M,R,T}(
+    SplitBuffer{M,R,T}(
         Vector{T}(undef, nobs),
         Vector{R}(undef, nobs),
         Vector(one(R):nobs),
