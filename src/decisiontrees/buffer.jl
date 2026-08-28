@@ -10,7 +10,6 @@
 # fields
 # `Xf`: feature values for the samples in the current node region.
 # `yf`: class labels for the samples in the current node region.
-# `wf`: sample weights for the samples in the current node region.
 # `idxs`: sample indices for the current node region.
 # `nc`: weighted class counts for the current node.
 # `ncl`: weighted class counts for the left candidate branch.
