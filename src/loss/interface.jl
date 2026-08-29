@@ -1,9 +1,9 @@
 # ---------------------------------------------------------------------------- #
 #                                   types                                      #
 # ---------------------------------------------------------------------------- #
-abstract type LossFunction end
-abstract type ClassificationLoss <: LossFunction end
-abstract type RegressionLoss <: LossFunction end
+abstract type AbstractLoss end
+abstract type ClassificationLoss <: AbstractLoss end
+abstract type RegressionLoss <: AbstractLoss end
 
 """
     Gini <: ClassificationLoss
@@ -83,30 +83,6 @@ accuracy, and like [`Hellinger`](@ref) it is less sensitive to class imbalance.
 Two-class problems only.
 """
 struct DKM <: ClassificationLoss end
-
-# ---------------------------------------------------------------------------- #
-#                                  structs                                     #
-# ---------------------------------------------------------------------------- #
-# weighted per-class counts, plus their running total
-mutable struct ClassCounts{T}
-    nc::Vector{T}
-    n::T
-end
-
-ClassCounts{T}(nclasses::R) where {R<:Unsigned, T<:AbstractFloat} =
-    ClassCounts{T}(zeros(T, nclasses), zero(T))
-
-ClassCounts(nc::Vector{T}) where {T<:AbstractFloat} =
-    ClassCounts{T}(nc, sum(nc))
-
-# @inline weight(s::ClassCounts) = s.n
-# @inline nclasses(s::ClassCounts) = length(s.nc)
-
-# @inline function reset!(s::ClassCounts{T}) where {T}
-#     fill!(s.nc, zero(T))
-#     s.n = zero(T)
-#     return s
-# end
 
 # ---------------------------------------------------------------------------- #
 #                                   utils                                      #
