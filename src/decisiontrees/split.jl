@@ -184,7 +184,7 @@ function split!(
     nodes::MetaGraph,
     node::BufferNode{R,T},
     config::DecisionTreeConfig{L,R,T},
-    buffer::BufferReg,
+    buffer::RegressionBuffer,
     X::Matrix{T},
     y::Vector{T},
     vnames::Vector{String}

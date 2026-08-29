@@ -14,7 +14,11 @@
 # `nc`: weighted class counts for the current node.
 # `ncl`: weighted class counts for the left candidate branch.
 # `ncr`: weighted class counts for the right candidate branch.
-mutable struct ClassificationBuffer{L<:ClassificationLoss,R<:UInt32,T<:Float32}
+mutable struct ClassificationBuffer{
+    L<:ClassificationLoss,
+    R<:Unsigned,
+    T<:AbstractFloat
+}
     Xf::Vector{T}
     yf::Vector{R}
     idxs::Vector{R}
@@ -26,7 +30,7 @@ end
 function ClassificationBuffer{L,R,T}(
     nobs::R,
     nclasses::R
-) where {L<:ClassificationLoss,R<:UInt32,T<:Float32}
+) where {L<:ClassificationLoss,R<:Unsigned,T<:AbstractFloat}
     ClassificationBuffer{L,R,T}(
         Vector{T}(undef, nobs),
         Vector{R}(undef, nobs),
@@ -37,16 +41,16 @@ function ClassificationBuffer{L,R,T}(
     )
 end
 
-mutable struct BufferReg{L<:RegressionLoss,R<:UInt32,T<:Float32}
+mutable struct RegressionBuffer{L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat}
     Xf::Vector{T}
     yf::Vector{T}
     idxs::Vector{R}
 end
 
-function BufferReg{L,R,T}(
+function RegressionBuffer{L,R,T}(
     nobs::R
-) where {L<:RegressionLoss,R<:UInt32,T<:Float32}
-    BufferReg{L,R,T}(
+) where {L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat}
+    RegressionBuffer{L,R,T}(
         Vector{T}(undef, nobs),
         Vector{T}(undef, nobs),
         Vector(one(R):nobs)

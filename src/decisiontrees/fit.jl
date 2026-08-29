@@ -122,7 +122,7 @@ function fit(
     vnames::Vector{String}=defaultnames(size(X, 2))
 ) where {L<:RegressionLoss,R<:UInt32,T<:Float32}
     nobs, nfeats = check_data(R, X, y, vnames)
-    buffer = BufferReg{L,R,T}(nobs)
+    buffer = RegressionBuffer{L,R,T}(nobs)
     nodes = make_tree_graph(R,T)
 
     root = BufferNode{R,T}(trues(nfeats), one(R):nobs, zero(R))

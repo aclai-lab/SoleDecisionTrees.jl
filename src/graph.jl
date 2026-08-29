@@ -35,6 +35,7 @@ end
 # ---------------------------------------------------------------------------- #
 #                              graph initializer                               #
 # ---------------------------------------------------------------------------- #
+# initialize the empty graph a tree will be grown into
 @inline make_tree_graph(
     ::Type{R},
     ::Type{T}

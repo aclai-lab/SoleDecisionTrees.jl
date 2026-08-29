@@ -29,8 +29,8 @@ c_config = SDT.DecisionTreeConfig(Classifier)
 @btime SDT.ClassificationBuffer{Classifier,UInt32,Float32}(0x00002710,0x000003e8);
 # 386.605 ns (22 allocations: 168.62 KiB)
 
-@code_warntype SDT.BufferReg{Regressor,UInt32,Float32}(0x00002710);
-@report_opt SDT.BufferReg{Regressor,UInt32,Float32}(0x00002710);
-@btime SDT.BufferReg{Regressor,UInt32,Float32}(0x00002710);
+@code_warntype SDT.RegressionBuffer{Regressor,UInt32,Float32}(0x00002710);
+@report_opt SDT.RegressionBuffer{Regressor,UInt32,Float32}(0x00002710);
+@btime SDT.RegressionBuffer{Regressor,UInt32,Float32}(0x00002710);
 # 206.858 ns (16 allocations: 156.69 KiB)
 # 197.679 ns (13 allocations: 156.59 KiB) unused args undefined
