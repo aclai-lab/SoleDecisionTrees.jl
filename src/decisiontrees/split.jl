@@ -33,7 +33,7 @@ end
 # ---------------------------------------------------------------------------- #
 function split!(
     nodes::MetaGraph,
-    node::BufferNode{R,T},
+    # node::BufferNode{R,T},
     config::DecisionTreeConfig{L,R,T},
     buffer::ClassificationBuffer{L,R,T},
     X::Matrix{T},
@@ -42,6 +42,7 @@ function split!(
     vnames::Vector{String},
     classlabels::Vector{String}
 ) where {L<:ClassificationLoss,R<:Unsigned,T<:AbstractFloat}
+    node = buffer.node
     nsamples = length(node.region)
 
     fill!(buffer.nc, zero(T))
@@ -182,13 +183,14 @@ end
 # ---------------------------------------------------------------------------- #
 function split!(
     nodes::MetaGraph,
-    node::BufferNode{R,T},
+    # node::BufferNode{R,T},
     config::DecisionTreeConfig{L,R,T},
     buffer::RegressionBuffer,
     X::Matrix{T},
     y::Vector{T},
     vnames::Vector{String}
 ) where {L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat}
+    node = buffer.node
     nsamples = length(node.region)
 
     @inbounds for (i, r) in enumerate(node.region)
