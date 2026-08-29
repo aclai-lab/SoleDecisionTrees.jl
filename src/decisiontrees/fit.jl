@@ -65,9 +65,6 @@ end
 
 @inline defaultnames(n::Int) = ["V$i" for i in 1:n]
 
-# @inline targettype(::ClassificationLoss, ::Type{R}, ::Type{T}) where {R,T} = R
-# @inline targettype(::RegressionLoss, ::Type{R}, ::Type{T}) where {R,T} = T
-
 # ---------------------------------------------------------------------------- #
 #                      decision tree classification fit                        #
 # ---------------------------------------------------------------------------- #
