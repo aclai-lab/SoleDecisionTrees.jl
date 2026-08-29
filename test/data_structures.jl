@@ -24,9 +24,9 @@ c_config = SDT.DecisionTreeConfig(Classifier)
 @test_nowarn SDT.DecisionTreeConfig(Classifier)
 
 # ---------------------------------------------------------------------------- #
-@code_warntype SDT.SplitBuffer{Classifier,UInt32,Float32}(0x00002710,0x000003e8);
-@report_opt SDT.SplitBuffer{Classifier,UInt32,Float32}(0x00002710,0x000003e8);
-@btime SDT.SplitBuffer{Classifier,UInt32,Float32}(0x00002710,0x000003e8);
+@code_warntype SDT.ClassificationBuffer{Classifier,UInt32,Float32}(0x00002710,0x000003e8);
+@report_opt SDT.ClassificationBuffer{Classifier,UInt32,Float32}(0x00002710,0x000003e8);
+@btime SDT.ClassificationBuffer{Classifier,UInt32,Float32}(0x00002710,0x000003e8);
 # 386.605 ns (22 allocations: 168.62 KiB)
 
 @code_warntype SDT.BufferReg{Regressor,UInt32,Float32}(0x00002710);

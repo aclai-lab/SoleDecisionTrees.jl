@@ -35,7 +35,7 @@ function split!(
     nodes::MetaGraph,
     node::BufferNode{R,T},
     config::DecisionTreeConfig{L,R,T},
-    buffer::SplitBuffer{L,R,T},
+    buffer::ClassificationBuffer{L,R,T},
     X::Matrix{T},
     y::Vector{R},
     w::Vector{T},

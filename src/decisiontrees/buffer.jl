@@ -14,7 +14,7 @@
 # `nc`: weighted class counts for the current node.
 # `ncl`: weighted class counts for the left candidate branch.
 # `ncr`: weighted class counts for the right candidate branch.
-mutable struct SplitBuffer{L<:ClassificationLoss,R<:UInt32,T<:Float32}
+mutable struct ClassificationBuffer{L<:ClassificationLoss,R<:UInt32,T<:Float32}
     Xf::Vector{T}
     yf::Vector{R}
     idxs::Vector{R}
@@ -23,11 +23,11 @@ mutable struct SplitBuffer{L<:ClassificationLoss,R<:UInt32,T<:Float32}
     ncr::Vector{T}
 end
 
-function SplitBuffer{L,R,T}(
+function ClassificationBuffer{L,R,T}(
     nobs::R,
     nclasses::R
 ) where {L<:ClassificationLoss,R<:UInt32,T<:Float32}
-    SplitBuffer{L,R,T}(
+    ClassificationBuffer{L,R,T}(
         Vector{T}(undef, nobs),
         Vector{R}(undef, nobs),
         Vector(one(R):nobs),
