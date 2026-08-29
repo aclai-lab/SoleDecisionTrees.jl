@@ -50,7 +50,7 @@ w = ones(Float32, length(y_train))
 @btime SDT.fit(d, X_train, y_train; w, vnames);
 # 22.375 μs (116 allocations: 11.72 KiB)
 @btime DecisionTree.build_tree(y_train, X_train);
-# 28.149 μs (131 allocations: 12.48 KiB)
+# 26.005 μs (131 allocations: 11.81 KiB)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier;

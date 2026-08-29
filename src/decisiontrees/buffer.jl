@@ -29,7 +29,8 @@ mutable struct ClassificationBuffer{
 
     function ClassificationBuffer{L,R,T}(
         nobs::R,
-        nclasses::R
+        nclasses::R,
+        nfeats::R
     ) where {L<:ClassificationLoss,R<:Unsigned,T<:AbstractFloat}
         new{L,R,T}(
             Vector{T}(undef, nobs),
@@ -37,7 +38,8 @@ mutable struct ClassificationBuffer{
             Vector(one(R):nobs),
             Vector{T}(undef, nclasses),
             Vector{T}(undef, nclasses),
-            Vector{T}(undef, nclasses)
+            Vector{T}(undef, nclasses),
+            BufferNode{R,T}(trues(nfeats), one(R):nobs, zero(R))
         )
     end
 end

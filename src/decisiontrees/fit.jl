@@ -77,20 +77,18 @@ function fit(
     classlabels::Vector{String}
 ) where {L<:ClassificationLoss,R<:UInt32,T<:Float32}
     nobs, nfeats = check_data(X, y, vnames)
-    buffer = ClassificationBuffer{L,R,T}(nobs, R(length(classlabels)))
+    buffer = ClassificationBuffer{L,R,T}(nobs, R(length(classlabels)), nfeats)
     nodes = make_tree_graph(R,T)
-
-    root = BufferNode{R,T}(trues(nfeats), one(R):nobs, zero(R))
-    stack = Tuple{BufferNode{R,T},R,Symbol}[(root, one(R), :root)]
+    stack = Tuple{BufferNode{R,T},R,Symbol}[(buffer.node, one(R), :root)]
     id = zero(R)
 
     @inbounds while length(stack) > 0
-        node, parent, side = pop!(stack)
-        node.node_id = id += one(R)
+        buffer.node, parent, side = pop!(stack)
+        buffer.node.node_id = id += one(R)
 
         is_node = split!(
             nodes,
-            node,
+            buffer.node,
             config,
             buffer,
             X,
@@ -103,9 +101,9 @@ function fit(
         nodes[parent, id] = side
 
         if is_node
-            fork!(node)
-            push!(stack, (node.r, id, :right))
-            push!(stack, (node.l, id, :left))
+            fork!(buffer.node)
+            push!(stack, (buffer.node.r, id, :right))
+            push!(stack, (buffer.node.l, id, :left))
         end
     end
 
