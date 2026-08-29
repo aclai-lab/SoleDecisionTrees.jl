@@ -28,12 +28,24 @@
     end
 end
 
+function summarize!(
+    buffer::ClassificationBuffer{L,R,T},
+    y::Vector{R},
+    w::Vector{T}
+) where {L<:ClassificationLoss,R<:Unsigned,T<:AbstractFloat}
+    fill!(buffer.nc, zero(T))
+    @inbounds for i in buffer.node.region
+        idx = y[buffer.idxs[i]]
+        buffer.nc[idx] += w[idx]
+    end
+    buffer.nsum = sum(buffer.nc)
+end
+
 # ---------------------------------------------------------------------------- #
 #                          split decision classifier                           #
 # ---------------------------------------------------------------------------- #
 function split!(
     nodes::MetaGraph,
-    # node::BufferNode{R,T},
     config::DecisionTreeConfig{L,R,T},
     buffer::ClassificationBuffer{L,R,T},
     X::Matrix{T},
@@ -45,14 +57,10 @@ function split!(
     node = buffer.node
     nsamples = length(node.region)
 
-    fill!(buffer.nc, zero(T))
-    @inbounds for i in node.region
-        idx = y[buffer.idxs[i]]
-        buffer.nc[idx] += w[idx]
-    end
+    summarize!(buffer, y, w)
 
     # total weighted sample count
-    nt = T(sum(buffer.nc))
+    nt = buffer.nsum
     label = argmax(buffer.nc)
 
     # calculate node impurity

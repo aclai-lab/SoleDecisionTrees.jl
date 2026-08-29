@@ -14,6 +14,8 @@
 # `nc`: weighted class counts for the current node.
 # `ncl`: weighted class counts for the left candidate branch.
 # `ncr`: weighted class counts for the right candidate branch.
+# `nsum`: sum of nc.
+# `node`: buffer node.
 mutable struct ClassificationBuffer{
     L<:ClassificationLoss,
     R<:Unsigned,
@@ -25,6 +27,7 @@ mutable struct ClassificationBuffer{
     nc::Vector{T}
     ncl::Vector{T}
     ncr::Vector{T}
+    nsum::T
     node::BufferNode{R,T}
 
     function ClassificationBuffer{L,R,T}(
@@ -39,6 +42,7 @@ mutable struct ClassificationBuffer{
             Vector{T}(undef, nclasses),
             Vector{T}(undef, nclasses),
             Vector{T}(undef, nclasses),
+            zero(T),
             BufferNode{R,T}(trues(nfeats), one(R):nobs, zero(R))
         )
     end
