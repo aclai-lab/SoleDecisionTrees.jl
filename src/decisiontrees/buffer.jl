@@ -14,7 +14,7 @@
 # `nc`: weighted class counts for the current node.
 # `ncl`: weighted class counts for the left candidate branch.
 # `ncr`: weighted class counts for the right candidate branch.
-mutable struct SplitBuffer{L<:ClassificationLoss,R<:Unsigned,T<:AbstractFloat}
+mutable struct SplitBuffer{L<:ClassificationLoss,R<:UInt32,T<:Float32}
     Xf::Vector{T}
     yf::Vector{R}
     idxs::Vector{R}
@@ -26,7 +26,7 @@ end
 function SplitBuffer{L,R,T}(
     nobs::R,
     nclasses::R
-) where {L<:ClassificationLoss,R<:Unsigned,T<:AbstractFloat}
+) where {L<:ClassificationLoss,R<:UInt32,T<:Float32}
     SplitBuffer{L,R,T}(
         Vector{T}(undef, nobs),
         Vector{R}(undef, nobs),
@@ -37,7 +37,7 @@ function SplitBuffer{L,R,T}(
     )
 end
 
-mutable struct BufferReg{L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat}
+mutable struct BufferReg{L<:RegressionLoss,R<:UInt32,T<:Float32}
     Xf::Vector{T}
     yf::Vector{T}
     idxs::Vector{R}
@@ -45,8 +45,8 @@ end
 
 function BufferReg{L,R,T}(
     nobs::R
-) where {L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat}
-    BufferReg{M,R,T}(
+) where {L<:RegressionLoss,R<:UInt32,T<:Float32}
+    BufferReg{L,R,T}(
         Vector{T}(undef, nobs),
         Vector{T}(undef, nobs),
         Vector(one(R):nobs)

@@ -8,7 +8,7 @@ struct Anova <: RegressionLoss end
 @inline function anova(
     observed::Vector{T},
     expected::T
-) where {T<:AbstractFloat}
+) where {T<:Float32}
     s  = zero(T)
     ss = zero(T)
     for y in observed

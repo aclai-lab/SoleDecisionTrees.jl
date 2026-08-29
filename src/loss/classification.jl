@@ -8,7 +8,7 @@
 @inline function gini(
     observed::Vector{T},
     expected::T
-) where {T<:AbstractFloat}
+) where {T<:Float32}
     s = zero(T)
     @inbounds for k in observed
         s += k * (expected - k)
@@ -19,7 +19,7 @@ end
 @inline function entropy(
     observed::Vector{T},
     expected::T
-) where {T<:AbstractFloat}
+) where {T<:Float32}
     expected ≤ zero(T) && return zero(T)
     acc = zero(T)
     @inbounds for k in observed

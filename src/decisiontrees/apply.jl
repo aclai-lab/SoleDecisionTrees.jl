@@ -5,7 +5,7 @@ function apply(
     tree::MetaGraph{R,G},
     v::R,
     instance::SubArray{T, 1}
-) where {R<:Unsigned,G<:SimpleGraph,T<:AbstractFloat}
+) where {R<:Unsigned,T<:AbstractFloat,G<:SimpleGraph}
     while length(tree.graph.fadjlist[v]) > 1 
         dir = instance[tree[v].feature] < tree[v].threshold ?
             1 : 2
@@ -16,10 +16,10 @@ function apply(
 end
 
 function apply(
-    ::Type{M},
+    ::Type{L},
     tree::MetaGraph{R,G},
     X::Matrix{T}
-) where {M<:Classifier,R<:Unsigned,G<:SimpleGraph,T<:AbstractFloat}
+) where {L<:ClassificationLoss,R<:Unsigned,T<:AbstractFloat,G<:SimpleGraph}
     predictions = Vector{R}(undef, size(X,1))
 
     for i in axes(X, 1)
@@ -30,10 +30,10 @@ function apply(
 end
 
 function apply(
-    ::Type{M},
+    ::Type{L},
     tree::MetaGraph{R,G},
     X::Matrix{T}
-) where {M<:Regressor,R<:Unsigned,G<:SimpleGraph,T<:AbstractFloat}
+) where {L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat,G<:SimpleGraph}
     predictions = Vector{T}(undef, size(X,1))
 
     for i in axes(X, 1)
@@ -43,5 +43,5 @@ function apply(
     return predictions
 end
 
-apply(d::DecisionGraph{M,R,T}, args...) where{M,R,T} =
-    apply(M, d.graph, args...)
+@inline apply(d::DecisionGraph{L,R,T}, args...) where{L,R,T} =
+    apply(L, d.graph, args...)
