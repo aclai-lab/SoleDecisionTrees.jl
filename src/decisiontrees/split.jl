@@ -58,12 +58,9 @@ function split!(
     nsamples = length(node.region)
 
     summarize!(buffer, y, w)
+    prediction = argmax(buffer.nc)
 
-    # total weighted sample count
     nt = buffer.nsum
-    label = argmax(buffer.nc)
-
-    # calculate node impurity
     node.impurity = nt * L()(buffer.nc, nt)
 
     # leaf conditions
@@ -71,10 +68,10 @@ function split!(
         config.min_samples_leaf * 2 > nsamples ||
         config.min_samples_split > nsamples ||
         config.max_depth ≤ node.depth ||
-        buffer.nc[label] == nt
+        buffer.nc[prediction] == nt
     )
         nodes[node.node_id] =
-            Node(R(label), node.depth, node.impurity)
+            Node(R(prediction), node.depth, node.impurity)
 
         return false
     end
@@ -157,7 +154,7 @@ function split!(
         best_purity + node.impurity < config.min_purity_increase * nt
     )
         nodes[node.node_id] =
-            Node(R(label), node.depth, node.impurity)
+            Node(R(prediction), node.depth, node.impurity)
 
         return false
     else
@@ -213,8 +210,8 @@ function split!(
         tssq += buffer.yf[i] * buffer.yf[i]
     end
 
-    label = tsum / nsamples                   # node prediction (mean)
-    node.impurity = tssq - tsum * label       # SSE = Σy² - n·ȳ²
+    prediction = tsum / nsamples                   # node prediction (mean)
+    node.impurity = tssq - tsum * prediction       # SSE = Σy² - n·ȳ²
 
     # leaf conditions (impurity tolerance matches DecisionTreeConfig.jl)
     if (
@@ -223,7 +220,7 @@ function split!(
         config.max_depth ≤ node.depth ||
         node.impurity < nsamples * eps(T)
     )
-        nodes[node.node_id] = Node(label, node.depth, node.impurity)
+        nodes[node.node_id] = Node(prediction, node.depth, node.impurity)
         return false
     end
 
@@ -295,9 +292,9 @@ function split!(
     end
 
     @inbounds if (
-        best_purity - tsum * label < config.min_purity_increase * nsamples
+        best_purity - tsum * prediction < config.min_purity_increase * nsamples
     )
-        nodes[node.node_id] = Node(label, node.depth, node.impurity)
+        nodes[node.node_id] = Node(prediction, node.depth, node.impurity)
         return false
     else
         @inbounds for i in 1:nsamples

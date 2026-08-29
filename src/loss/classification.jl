@@ -1,31 +1,31 @@
 # ---------------------------------------------------------------------------- #
 #                              classification                                  #
 # ---------------------------------------------------------------------------- #
-(::ZeroOne)(observed, expected) = 1.0 - maximum(observed) / expected
-(::Gini)(observed, expected) = gini(observed, expected)
-(::Entropy)(observed, expected) = entropy(observed, expected)
+(::ZeroOne)(nc, nt) = 1.0 - maximum(nc) / nt
+(::Gini)(nc, nt) = gini(nc, nt)
+(::Entropy)(nc, nt) = entropy(nc, nt)
 
 @inline function gini(
-    observed::Vector{T},
-    expected::T
-) where {T<:Float32}
+    nc::Vector{T},
+    nt::T
+) where {T<:AbstractFloat}
     s = zero(T)
-    @inbounds for k in observed
-        s += k * (expected - k)
+    @inbounds for k in nc
+        s += k * (nt - k)
     end
-    return s / (expected * expected)
+    return s / (nt * nt)
 end
 
 @inline function entropy(
-    observed::Vector{T},
-    expected::T
-) where {T<:Float32}
-    expected ≤ zero(T) && return zero(T)
+    nc::Vector{T},
+    nt::T
+) where {T<:AbstractFloat}
+    nt ≤ zero(T) && return zero(T)
     acc = zero(T)
-    @inbounds for k in observed
+    @inbounds for k in nc
         k > zero(T) && (acc += k * log(k))
     end
-    return log(expected) - acc / expected
+    return log(nt) - acc / nt
 end
 
 # Base.@propagate_inbounds @inline function impurity(::Entropy, s::ClassCounts{T}) where {T}
