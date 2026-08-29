@@ -10,29 +10,29 @@ struct DecisionTreeConfig{
     min_samples_leaf::R
     min_samples_split::R
     min_purity_increase::T
-end
 
-function DecisionTreeConfig{L}(;
-    max_depth::Int=30,
-    # decisiontree.jl defaults
-    # min_samples_leaf::Int=M == Classifier ? 1 : 5,
-    # min_samples_split::Int=2,
-    # min_purity_increase::Float64=0.0,
-    # rpart defaults
-    min_samples_leaf::Int=5,
-    min_samples_split::Int=20,
-    min_purity_increase::Float64=0.01,
-    internal_resolution::Type=UInt32,
-    float_resolution::Type=Float32
-) where{L<:AbstractLoss}
-    @assert 1 ≤ max_depth ≤ 30 "maxdepth must be between 1 and 30."
+    function DecisionTreeConfig{L}(;
+        max_depth::Int=30,
+        # decisiontree.jl defaults
+        # min_samples_leaf::Int=M == Classifier ? 1 : 5,
+        # min_samples_split::Int=2,
+        # min_purity_increase::Float64=0.0,
+        # rpart defaults
+        min_samples_leaf::Int=5,
+        min_samples_split::Int=20,
+        min_purity_increase::Float64=0.01,
+        internal_resolution::Type=UInt32,
+        float_resolution::Type=Float32
+    ) where{L<:AbstractLoss}
+        @assert 1 ≤ max_depth ≤ 30 "maxdepth must be between 1 and 30."
 
-    DecisionTreeConfig{L,internal_resolution,float_resolution}(
-        max_depth,
-        min_samples_leaf,
-        min_samples_split,
-        min_purity_increase
-    )
+        new{L,internal_resolution,float_resolution}(
+            max_depth,
+            min_samples_leaf,
+            min_samples_split,
+            min_purity_increase
+        )
+    end
 end
 
 @inline DecisionTreeConfig(

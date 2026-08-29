@@ -25,34 +25,36 @@ mutable struct ClassificationBuffer{
     nc::Vector{T}
     ncl::Vector{T}
     ncr::Vector{T}
-end
+    node::BufferNode{R,T}
 
-function ClassificationBuffer{L,R,T}(
-    nobs::R,
-    nclasses::R
-) where {L<:ClassificationLoss,R<:Unsigned,T<:AbstractFloat}
-    ClassificationBuffer{L,R,T}(
-        Vector{T}(undef, nobs),
-        Vector{R}(undef, nobs),
-        Vector(one(R):nobs),
-        Vector{T}(undef, nclasses),
-        Vector{T}(undef, nclasses),
-        Vector{T}(undef, nclasses)
-    )
+    function ClassificationBuffer{L,R,T}(
+        nobs::R,
+        nclasses::R
+    ) where {L<:ClassificationLoss,R<:Unsigned,T<:AbstractFloat}
+        new{L,R,T}(
+            Vector{T}(undef, nobs),
+            Vector{R}(undef, nobs),
+            Vector(one(R):nobs),
+            Vector{T}(undef, nclasses),
+            Vector{T}(undef, nclasses),
+            Vector{T}(undef, nclasses)
+        )
+    end
 end
 
 mutable struct RegressionBuffer{L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat}
     Xf::Vector{T}
     yf::Vector{T}
     idxs::Vector{R}
+
+    function RegressionBuffer{L,R,T}(
+        nobs::R
+    ) where {L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat}
+        new{L,R,T}(
+            Vector{T}(undef, nobs),
+            Vector{T}(undef, nobs),
+            Vector(one(R):nobs)
+        )
+    end
 end
 
-function RegressionBuffer{L,R,T}(
-    nobs::R
-) where {L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat}
-    RegressionBuffer{L,R,T}(
-        Vector{T}(undef, nobs),
-        Vector{T}(undef, nobs),
-        Vector(one(R):nobs)
-    )
-end
