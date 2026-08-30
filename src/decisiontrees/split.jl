@@ -51,7 +51,6 @@ function split!(
     X::Matrix{T},
     y::Vector{R},
     w::Vector{T},
-    vnames::Vector{String},
     classlabels::Vector{String}
 ) where {L<:ClassificationLoss,R<:Unsigned,T<:AbstractFloat}
     node = buffer.node
@@ -197,12 +196,10 @@ end
 # ---------------------------------------------------------------------------- #
 function split!(
     nodes::MetaGraph,
-    # node::BufferNode{R,T},
     config::DecisionTreeConfig{L,R,T},
     buffer::RegressionBuffer,
     X::Matrix{T},
-    y::Vector{T},
-    vnames::Vector{String}
+    y::Vector{T}
 ) where {L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat}
     node = buffer.node
     nsamples = length(node.region)

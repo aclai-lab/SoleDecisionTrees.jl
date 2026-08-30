@@ -86,17 +86,7 @@ function fit(
         buffer.node, parent, side = pop!(stack)
         buffer.node.node_id = id += one(R)
 
-        is_node = split!(
-            nodes,
-            # buffer.node,
-            config,
-            buffer,
-            X,
-            y,
-            w,
-            vnames,
-            classlabels
-        )
+        is_node = split!(nodes, config, buffer, X, y, w, classlabels)
 
         nodes[parent, id] = side
 
@@ -128,15 +118,7 @@ function fit(
         buffer.node, parent, side = pop!(stack)
         buffer.node.node_id = id += one(R)
 
-        is_node = split!(
-            nodes,
-            # buffer.node,
-            config,
-            buffer,
-            X,
-            y,
-            vnames
-        )
+        is_node = split!(nodes, config, buffer, X, y)
 
         nodes[parent, id] = side
 
