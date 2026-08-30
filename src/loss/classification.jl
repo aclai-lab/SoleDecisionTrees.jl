@@ -37,10 +37,8 @@ end
 ) where {T<:AbstractFloat}
     nt ≤ zero(T) && return zero(T)
     s = zero(T)
-    @inbounds for k in nc
-        k > zero(T) && (s += sqrt(k))
-    end
-    return max(zero(T), s * s / nt - one(T))
+    @inbounds p = clamp(nc[1] / nt, zero(T), one(T))
+    return T(2) * sqrt(p * (one(T) - p))
 end
 
 @inline function tsallis(
