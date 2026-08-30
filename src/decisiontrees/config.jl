@@ -10,6 +10,7 @@ struct DecisionTreeConfig{
     min_samples_leaf::R
     min_samples_split::R
     min_purity_increase::T
+    q::T
 
     function DecisionTreeConfig{L}(;
         max_depth::Int=30,
@@ -21,6 +22,7 @@ struct DecisionTreeConfig{
         min_samples_leaf::Int=5,
         min_samples_split::Int=20,
         min_purity_increase::Float64=0.01,
+        q::Float64=1.5, # optional for loss tsallis, renyi
         internal_resolution::Type=UInt32,
         float_resolution::Type=Float32
     ) where{L<:AbstractLoss}
@@ -30,7 +32,8 @@ struct DecisionTreeConfig{
             max_depth,
             min_samples_leaf,
             min_samples_split,
-            min_purity_increase
+            min_purity_increase,
+            q
         )
     end
 end

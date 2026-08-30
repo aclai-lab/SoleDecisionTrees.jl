@@ -1,10 +1,6 @@
 # ---------------------------------------------------------------------------- #
 #                                   types                                      #
 # ---------------------------------------------------------------------------- #
-abstract type AbstractLoss end
-abstract type ClassificationLoss <: AbstractLoss end
-abstract type RegressionLoss <: AbstractLoss end
-
 """
     Gini <: ClassificationLoss
 
@@ -26,16 +22,15 @@ candidate split — and marginally more inclined to produce balanced trees.
 struct Entropy <: ClassificationLoss end
 
 """
-    ZeroOne <: ClassificationLoss
+    DKM <: ClassificationLoss
 
-Misclassification rate, `1 - maxₖ pₖ`.
+The Dietterich–Kearns–Mansour impurity, `2√(p(1-p))`.
 
-Included for completeness. It is a poor *splitting* rule: it is piecewise linear
-in the class proportions, so it frequently sees no improvement from a split that
-nonetheless makes both children purer, and it therefore grows deep, erratic
-trees. Use it to evaluate a tree, not to grow one.
+Provably yields smaller trees than Gini or entropy for the same training
+accuracy, and like [`Hellinger`](@ref) it is less sensitive to class imbalance.
+Two-class problems only.
 """
-struct ZeroOne <: ClassificationLoss end
+struct DKM <: ClassificationLoss end
 
 """
     Twoing <: ClassificationLoss
@@ -57,37 +52,13 @@ parameter keeps a single meaning across every rule in the package.
 struct Twoing <: ClassificationLoss end
 
 """
-    Hellinger <: ClassificationLoss
+    Tsallis <: ClassificationLoss
 
-Hellinger distance between the class-conditional distributions of the two
-branches (Cieslak & Chawla, 2008).
-
-Its defining property is *skew insensitivity*: the score normalises each class
-by that class's own total, so it does not degrade as the class ratio becomes
-extreme. On strongly imbalanced problems it routinely beats Gini and entropy,
-which are pulled towards the majority class.
-
-Two-class problems only — the distance is defined between a pair of
-distributions and has no canonical multiclass form. Fitting it to more than two
-classes throws an `ArgumentError` rather than returning a meaningless tree.
+Tsallis entropy of order q: (1 - ∑ᵢ pᵢ^q) / (q - 1).
+One-parameter family interpolating the two classical criteria:
+q -> 1 recovers Shannon entropy and q = 2 recovers the gini index.
+Concave (hence a valid impurity) for every q > 0.
 """
-struct Hellinger <: ClassificationLoss end
+struct Tsallis <: ClassificationLoss end
 
-"""
-    DKM <: ClassificationLoss
-
-The Dietterich–Kearns–Mansour impurity, `2√(p(1-p))`.
-
-Provably yields smaller trees than Gini or entropy for the same training
-accuracy, and like [`Hellinger`](@ref) it is less sensitive to class imbalance.
-Two-class problems only.
-"""
-struct DKM <: ClassificationLoss end
-
-# ---------------------------------------------------------------------------- #
-#                                   utils                                      #
-# ---------------------------------------------------------------------------- #
-# targettype(::ClassificationLoss, ::Type{R}, ::Type{T}) where {R,T} = R
-# targettype(::RegressionLoss, ::Type{R}, ::Type{T}) where {R,T} = T
-
-# isbinaryonly(::Union{Hellinger,DKM}) = true
+struct Renyi <: ClassificationLoss end
