@@ -40,7 +40,7 @@ classes into two *superclasses*, scoring
 
     (w_l·w_r / w²) · (Σₖ |p_{k,l} - p_{k,r}|)² / 4
 
-Unlike Gini and entropy this looks at the two sides' distributions jointly
+Unlike Gini and Entropy this looks at the two sides' distributions jointly
 rather than summing a per-side impurity, which makes it markedly better at
 finding splits that isolate a group of classes at once. It tends to produce more
 balanced, more interpretable trees on problems with many classes.
@@ -50,6 +50,23 @@ Because the score is not an additive impurity, the improvement used for the
 parameter keeps a single meaning across every rule in the package.
 """
 struct Twoing <: ClassificationLoss end
+
+"""
+    Hellinger <: ClassificationLoss
+
+Hellinger distance between the class-conditional distributions of the two
+branches (Cieslak & Chawla, 2008).
+
+Its defining property is *skew insensitivity*: the score normalises each class
+by that class's own total, so it does not degrade as the class ratio becomes
+extreme. On strongly imbalanced problems it routinely beats Gini and entropy,
+which are pulled towards the majority class.
+
+Two-class problems only — the distance is defined between a pair of
+distributions and has no canonical multiclass form. Fitting it to more than two
+classes throws an `ArgumentError` rather than returning a meaningless tree.
+"""
+struct Hellinger <: ClassificationLoss end
 
 """
     Tsallis <: ClassificationLoss

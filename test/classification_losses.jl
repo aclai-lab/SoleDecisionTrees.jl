@@ -72,8 +72,31 @@ sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("DKM accuracy: ", sdt_accuracy)
 
-qvec =[1.2, 1.5, 1.8, 2.0, 2.5]
+d = SDT.DecisionTreeConfig(
+    SDT.Classifier,
+    Twoing;
+    min_samples_leaf=1,
+    min_samples_split=2,
+    min_purity_increase=0.0
+)
+sdt = SDT.fit(d, X_train, y_train; vnames)
+sdt_preds = classlabels[SDT.apply(sdt, X_test)]
+sdt_accuracy = mean(sdt_preds .== y_test)
+println("Twoing accuracy: ", sdt_accuracy)
 
+d = SDT.DecisionTreeConfig(
+    SDT.Classifier,
+    Hellinger;
+    min_samples_leaf=1,
+    min_samples_split=2,
+    min_purity_increase=0.0
+)
+sdt = SDT.fit(d, X_train, y_train; vnames)
+sdt_preds = classlabels[SDT.apply(sdt, X_test)]
+sdt_accuracy = mean(sdt_preds .== y_test)
+println("Hellinger accuracy: ", sdt_accuracy)
+
+qvec =[1.2, 1.5, 1.8, 2.0, 2.5]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,
@@ -89,6 +112,7 @@ for q in qvec
     println("Tsallis($q) accuracy: ", sdt_accuracy)
 end
 
+qvec =[2.0, 2.5, 3.0, 4.0, 5.0]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,
@@ -165,8 +189,31 @@ sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("DKM accuracy: ", sdt_accuracy)
 
-qvec =[1.2, 1.5, 1.8, 2.0, 2.5]
+d = SDT.DecisionTreeConfig(
+    SDT.Classifier,
+    Twoing;
+    min_samples_leaf=1,
+    min_samples_split=2,
+    min_purity_increase=0.0
+)
+sdt = SDT.fit(d, X_train, y_train; vnames)
+sdt_preds = classlabels[SDT.apply(sdt, X_test)]
+sdt_accuracy = mean(sdt_preds .== y_test)
+println("Twoing accuracy: ", sdt_accuracy)
 
+d = SDT.DecisionTreeConfig(
+    SDT.Classifier,
+    Hellinger;
+    min_samples_leaf=1,
+    min_samples_split=2,
+    min_purity_increase=0.0
+)
+sdt = SDT.fit(d, X_train, y_train; vnames)
+sdt_preds = classlabels[SDT.apply(sdt, X_test)]
+sdt_accuracy = mean(sdt_preds .== y_test)
+println("Hellinger accuracy: ", sdt_accuracy)
+
+qvec =[1.2, 1.5, 1.8, 2.0, 2.5]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,
@@ -182,6 +229,7 @@ for q in qvec
     println("Tsallis($q) accuracy: ", sdt_accuracy)
 end
 
+qvec =[2.0, 2.5, 3.0, 4.0, 5.0]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,
@@ -257,8 +305,31 @@ sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("DKM accuracy: ", sdt_accuracy)
 
-qvec =[1.2, 1.5, 1.8, 2.0, 2.5]
+d = SDT.DecisionTreeConfig(
+    SDT.Classifier,
+    Twoing;
+    min_samples_leaf=1,
+    min_samples_split=2,
+    min_purity_increase=0.0
+)
+sdt = SDT.fit(d, X_train, y_train; vnames)
+sdt_preds = classlabels[SDT.apply(sdt, X_test)]
+sdt_accuracy = mean(sdt_preds .== y_test)
+println("Twoing accuracy: ", sdt_accuracy)
 
+d = SDT.DecisionTreeConfig(
+    SDT.Classifier,
+    Hellinger;
+    min_samples_leaf=1,
+    min_samples_split=2,
+    min_purity_increase=0.0
+)
+sdt = SDT.fit(d, X_train, y_train; vnames)
+sdt_preds = classlabels[SDT.apply(sdt, X_test)]
+sdt_accuracy = mean(sdt_preds .== y_test)
+println("Hellinger accuracy: ", sdt_accuracy)
+
+qvec =[1.2, 1.5, 1.8, 2.0, 2.5]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,
@@ -274,6 +345,7 @@ for q in qvec
     println("Tsallis($q) accuracy: ", sdt_accuracy)
 end
 
+qvec =[2.0, 2.5, 3.0, 4.0, 5.0]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,

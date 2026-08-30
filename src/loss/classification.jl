@@ -1,13 +1,23 @@
 # ---------------------------------------------------------------------------- #
-#                              classification                                  #
+#                           initial loss functions                             #
 # ---------------------------------------------------------------------------- #
-(::Gini)(nc, nt, _) = gini(nc, nt)
-(::Entropy)(nc, nt, _) = entropy(nc, nt)
-(::DKM)(nc, nt, q) = dkm(nc, nt)
-(::Tsallis)(nc, nt, q) = tsallis(nc, nt, q)
-(::Renyi)(nc, nt, q) = renyi(nc, nt, q)
+@inline (::Gini)(nc::Vector{T}, nt::T, _) where {T<:AbstractFloat} =
+    gini(nc, nt)
+@inline (::Entropy)(nc::Vector{T}, nt::T, _) where {T<:AbstractFloat} =
+    entropy(nc, nt)
+@inline (::DKM)(nc::Vector{T}, nt::T, _) where {T<:AbstractFloat} =
+    dkm(nc, nt)
+@inline (::Twoing)(nc::Vector{T}, nt::T, _) where {T<:AbstractFloat} =
+    gini(nc, nt)
+@inline (::Hellinger)(nc::Vector{T}, nt::T, _) where {T<:AbstractFloat} =
+    gini(nc, nt)
+@inline (::Tsallis)(nc::Vector{T}, nt::T, q::T) where {T<:AbstractFloat} =
+    tsallis(nc, nt, q)
+@inline (::Renyi)(nc::Vector{T}, nt::T, q::T) where {T<:AbstractFloat} =
+    renyi(nc, nt, q)
 
-@inline function gini(
+# ---------------------------------------------------------------------------- #
+function gini(
     nc::Vector{T},
     nt::T
 ) where {T<:AbstractFloat}
@@ -19,7 +29,7 @@
     return s / (nt * nt)
 end
 
-@inline function entropy(
+function entropy(
     nc::Vector{T},
     nt::T
 ) where {T<:AbstractFloat}
@@ -31,17 +41,16 @@ end
     return log(nt) - acc / nt
 end
 
-@inline function dkm(
+function dkm(
     nc::Vector{T},
     nt::T
 ) where {T<:AbstractFloat}
     nt ≤ zero(T) && return zero(T)
-    s = zero(T)
     @inbounds p = clamp(nc[1] / nt, zero(T), one(T))
     return T(2) * sqrt(p * (one(T) - p))
 end
 
-@inline function tsallis(
+function tsallis(
     nc::Vector{T},
     nt::T,
     q::T
@@ -55,7 +64,7 @@ end
     return (one(T) - s) / (q - one(T))
 end
 
-@inline function renyi(
+function renyi(
     nc::Vector{T},
     nt::T,
     q::T
@@ -69,3 +78,90 @@ end
     return log(s) / (one(T) - q)
 end
 
+# ---------------------------------------------------------------------------- #
+#                            split loss functions                              #
+# ---------------------------------------------------------------------------- #
+@inline (::Gini)(
+    ncl::Vector{T},
+    ncr::Vector{T},
+    nl::T,
+    nr::T,
+    _
+) where {T<:AbstractFloat} = -(nl * gini(ncl, nl) + nr * gini(ncr, nr))
+
+@inline (::Entropy)(
+    ncl::Vector{T},
+    ncr::Vector{T},
+    nl::T,
+    nr::T,
+    _
+) where {T<:AbstractFloat} = -(nl * entropy(ncl, nl) + nr * entropy(ncr, nr))
+
+@inline (::DKM)(
+    ncl::Vector{T},
+    ncr::Vector{T},
+    nl::T,
+    nr::T,
+    _
+) where {T<:AbstractFloat} = -(nl * dkm(ncl, nl) + nr * dkm(ncr, nr))
+
+@inline (::Twoing)(
+    ncl::Vector{T},
+    ncr::Vector{T},
+    nl::T,
+    nr::T,
+    _
+) where {T<:AbstractFloat} = twoing(ncl, ncr, nl, nr)
+
+@inline (::Hellinger)(
+    ncl::Vector{T}, ncr::Vector{T},
+    _, _, _
+) where {T<:AbstractFloat} = hellinger(ncl, ncr)
+@inline (::Tsallis)(
+    ncl::Vector{T},
+    ncr::Vector{T},
+    nl::T,
+    nr::T,
+    q::T
+) where {T<:AbstractFloat} = 
+    -(nl * tsallis(ncl, nl, q) + nr * tsallis(ncr, nr, q))
+
+@inline (::Renyi)(
+    ncl::Vector{T},
+    ncr::Vector{T},
+    nl::T,
+    nr::T,
+    q::T
+) where {T<:AbstractFloat} = -(nl * renyi(ncl, nl, q) + nr * renyi(ncr, nr, q))
+
+# ---------------------------------------------------------------------------- #
+function twoing(
+    ncl::Vector{T},
+    ncr::Vector{T},
+    nl::T,
+    nr::T
+) where {T<:AbstractFloat}
+    (nl ≤ zero(T) || nr ≤ zero(T)) && return zero(T)
+    nt = nl + nr
+    s = zero(T)
+    @inbounds for k in eachindex(ncl)
+        s += abs(ncl[k] / nl - ncr[k] / nr)
+    end
+    return (nl * nr) / (nt * nt) * (s * s) / T(4)
+end
+
+function hellinger(
+    ncl::Vector{T},
+    ncr::Vector{T}
+) where {T<:AbstractFloat}
+    @inbounds begin
+        npos = ncl[1] + ncr[1]
+        nneg = ncl[2] + ncr[2]
+        (npos ≤ zero(T) || nneg ≤ zero(T)) && return typemin(T)
+        a = sqrt(max(zero(T), ncl[1] / npos)) -
+            sqrt(max(zero(T), ncl[2] / nneg))
+        b = sqrt(max(zero(T), ncr[1] / npos)) -
+            sqrt(max(zero(T), ncr[2] / nneg))
+    end
+    return a * a + b * b
+end
