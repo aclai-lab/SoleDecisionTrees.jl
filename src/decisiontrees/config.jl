@@ -22,7 +22,7 @@ struct DecisionTreeConfig{
         min_samples_leaf::Int=5,
         min_samples_split::Int=20,
         min_purity_increase::Float64=0.01,
-        q::Float64=1.5, # optional for loss tsallis, renyi
+        q::Float64=2.5, # optional for loss tsallis, renyi
         internal_resolution::Type=UInt32,
         float_resolution::Type=Float32
     ) where{L<:AbstractLoss}

@@ -77,6 +77,7 @@ function split!(
     end
 
     best_purity = typemin(T)
+    best_gain = typemin(T)
     best_feature = zero(R)
     threshold_lo = threshold_hi = first(X)
 
@@ -122,6 +123,14 @@ function split!(
                     threshold_lo = last_f
                     threshold_hi = curr_f
                     best_purity = purity
+                    best_gain = gain(
+                        L(),
+                        purity,
+                        buffer.ncl,
+                        buffer.ncr,
+                        nl,
+                        nr
+                    )
                     best_feature = feature
                 end
             end
@@ -151,7 +160,7 @@ function split!(
     end
 
     @inbounds if (
-        best_purity + node.impurity < config.min_purity_increase * nt
+        best_gain + node.impurity < config.min_purity_increase * nt
     )
         nodes[node.node_id] =
             Node(R(prediction), node.depth, node.impurity)
