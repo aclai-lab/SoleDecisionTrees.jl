@@ -1,4 +1,24 @@
 # ---------------------------------------------------------------------------- #
+#                                   utils                                      #
+# ---------------------------------------------------------------------------- #
+function summarize!(
+    buffer::RegressionBuffer{L,R,T},
+    y::Vector{T},
+    nsamples::Int
+) where {L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat}
+    @inbounds for (i, r) in enumerate(buffer.node.region)
+        buffer.yf[i] = y[buffer.idxs[r]]
+    end
+    # buffer.tsum = sum(view(buffer.yf, 1:nsamples))
+    buffer.tsum = zero(T)
+    buffer.tssq = zero(T)
+    @inbounds for i in 1:nsamples
+        buffer.tsum += buffer.yf[i]
+        buffer.tssq += buffer.yf[i] * buffer.yf[i]
+    end
+end
+
+# ---------------------------------------------------------------------------- #
 #                          split decision regressor                            #
 # ---------------------------------------------------------------------------- #
 function split!(
@@ -10,21 +30,12 @@ function split!(
 ) where {L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat}
     node = buffer.node
     nsamples = length(node.region)
+    summarize!(buffer, y, nsamples)
 
-    @inbounds for (i, r) in enumerate(node.region)
-        buffer.yf[i] = y[buffer.idxs[r]]
-    end
+    # @show nsamples, buffer.tsum
 
-    # running statistics: sum and sum of squares
-    tsum = zero(T)
-    tssq = zero(T)
-    @inbounds @simd for i in 1:nsamples
-        tsum += buffer.yf[i]
-        tssq += buffer.yf[i] * buffer.yf[i]
-    end
-
-    prediction = tsum / nsamples                   # node prediction (mean)
-    node.impurity = tssq - tsum * prediction       # SSE = Σy² - n·ȳ²
+    prediction = buffer.tsum / nsamples
+    node.impurity = buffer.tssq - buffer.tsum * prediction
 
     # leaf conditions (impurity tolerance matches DecisionTreeConfig.jl)
     if (
@@ -52,8 +63,8 @@ function split!(
             buffer.yf[i] = y[buffer.idxs[r]]
         end
 
-        rsum = tsum
-        lsum = zero(T)
+        buffer.rsum = buffer.tsum
+        buffer.lsum = zero(T)
         hi = 0
         last_f = first(buffer.Xf)
 
@@ -79,7 +90,7 @@ function split!(
 
             if nl ≥ config.min_samples_leaf && nr ≥ config.min_samples_leaf
                 # maximizing lsum²/nl + rsum²/nr ≡ minimizing left+right SSE
-                purity = lsum * lsum / nl + rsum * rsum / nr
+                purity = buffer.lsum * buffer.lsum / nl + buffer.rsum * buffer.rsum / nr
                 if purity > best_purity + eps(T)
                     threshold_lo = last_f
                     threshold_hi = curr_f
@@ -90,22 +101,22 @@ function split!(
 
             if (hi << 1) < nsamples + lo
                 @inbounds @simd for i in lo:hi
-                    rsum -= buffer.yf[i]
+                    buffer.rsum -= buffer.yf[i]
                 end
             else
-                rsum = zero(T)
+                buffer.rsum = zero(T)
                 @inbounds @simd for i in (hi + 1):nsamples
-                    rsum += buffer.yf[i]
+                    buffer.rsum += buffer.yf[i]
                 end
             end
 
-            lsum = tsum - rsum
+            buffer.lsum = buffer.tsum - buffer.rsum
             last_f = curr_f
         end
     end
 
     @inbounds if (
-        best_purity - tsum * prediction < config.min_purity_increase * nsamples
+        best_purity - buffer.tsum * prediction < config.min_purity_increase * nsamples
     )
         nodes[node.node_id] = Node(prediction, node.depth, node.impurity)
         return false

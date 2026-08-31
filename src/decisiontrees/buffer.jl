@@ -52,10 +52,10 @@ mutable struct RegressionBuffer{L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat}
     Xf::Vector{T}
     yf::Vector{T}
     idxs::Vector{R}
-    nc::T
-    ncl::T
-    ncr::T
-    nsum::T
+    tsum::T
+    tssq::T
+    lsum::T
+    rsum::T
     node::BufferNode{R,T}
 
     function RegressionBuffer{L,R,T}(

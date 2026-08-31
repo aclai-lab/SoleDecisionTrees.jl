@@ -55,10 +55,9 @@ function split!(
 ) where {L<:ClassificationLoss,R<:Unsigned,T<:AbstractFloat}
     node = buffer.node
     nsamples = length(node.region)
-
     summarize!(buffer, y, w)
+    
     prediction = argmax(buffer.nc)
-
     nt = buffer.nsum
     node.impurity = nt * L()(buffer.nc, nt)
 
