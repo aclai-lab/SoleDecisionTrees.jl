@@ -1,21 +1,15 @@
 # ---------------------------------------------------------------------------- #
-#                                 regression                                   #
+#                           initial loss functions                             #
 # ---------------------------------------------------------------------------- #
-# struct Anova <: RegressionLoss end
-
-(::Anova)(observed, expected) = anova(observed, expected)
+(::Anova)(tsum, tssq, nsamples) = anova(tsum, tssq, nsamples)
 
 @inline function anova(
-    observed::Vector{T},
-    expected::T
-) where {T<:Float32}
-    s  = zero(T)
-    ss = zero(T)
-    for y in observed
-        s  += y
-        ss += y * y
-    end
-    return ss / expected - (s / expected)^2
+    tsum::T,
+    tssq::T,
+    nsamples::Int
+) where {R,T<:AbstractFloat}
+    nsamples ≤ zero(T) && return zero(T)
+    return max(zero(T), tssq - tsum * tsum / nsamples)
 end
 
 # # ---------------------------------------------------------------------------- #

@@ -9,7 +9,7 @@ function summarize!(
     @inbounds for (i, r) in enumerate(buffer.node.region)
         buffer.yf[i] = y[buffer.idxs[r]]
     end
-    # buffer.tsum = sum(view(buffer.yf, 1:nsamples))
+
     buffer.tsum = zero(T)
     buffer.tssq = zero(T)
     @inbounds for i in 1:nsamples
@@ -31,13 +31,11 @@ function split!(
     node = buffer.node
     nsamples = length(node.region)
     summarize!(buffer, y, nsamples)
+    tsum = buffer.tsum
 
-    # @show nsamples, buffer.tsum
+    prediction = tsum / nsamples
+    node.impurity = L()(tsum, buffer.tssq, nsamples)
 
-    prediction = buffer.tsum / nsamples
-    node.impurity = buffer.tssq - buffer.tsum * prediction
-
-    # leaf conditions (impurity tolerance matches DecisionTreeConfig.jl)
     if (
         config.min_samples_leaf * 2 > nsamples ||
         config.min_samples_split > nsamples ||
@@ -63,7 +61,7 @@ function split!(
             buffer.yf[i] = y[buffer.idxs[r]]
         end
 
-        buffer.rsum = buffer.tsum
+        buffer.rsum = tsum
         buffer.lsum = zero(T)
         hi = 0
         last_f = first(buffer.Xf)
@@ -89,8 +87,8 @@ function split!(
             nr = nsamples - nl
 
             if nl ≥ config.min_samples_leaf && nr ≥ config.min_samples_leaf
-                # maximizing lsum²/nl + rsum²/nr ≡ minimizing left+right SSE
                 purity = buffer.lsum * buffer.lsum / nl + buffer.rsum * buffer.rsum / nr
+
                 if purity > best_purity + eps(T)
                     threshold_lo = last_f
                     threshold_hi = curr_f
@@ -110,13 +108,13 @@ function split!(
                 end
             end
 
-            buffer.lsum = buffer.tsum - buffer.rsum
+            buffer.lsum = tsum - buffer.rsum
             last_f = curr_f
         end
     end
 
     @inbounds if (
-        best_purity - buffer.tsum * prediction < config.min_purity_increase * nsamples
+        best_purity - tsum * prediction < config.min_purity_increase * nsamples
     )
         nodes[node.node_id] = Node(prediction, node.depth, node.impurity)
         return false
