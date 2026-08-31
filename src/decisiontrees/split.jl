@@ -60,7 +60,7 @@ function split!(
     prediction = argmax(buffer.nc)
 
     nt = buffer.nsum
-    node.impurity = nt * L()(buffer.nc, nt, config.q)
+    node.impurity = nt * L()(buffer.nc, nt)
 
     # leaf conditions
     if (
@@ -117,7 +117,7 @@ function split!(
 
             if lo - 1 ≥ config.min_samples_leaf &&
                     nsamples - (lo - 1) ≥ config.min_samples_leaf
-                purity = L()(buffer.ncl, buffer.ncr, nl, nr, config.q)
+                purity = L()(buffer.ncl, buffer.ncr, nl, nr)
                 if purity > best_purity + eps(T)
                     threshold_lo = last_f
                     threshold_hi = curr_f

@@ -13,7 +13,7 @@ end
 function balance_weights(
     ::Type{T},
     y::Vector{R}
-) where {R,T<:Float32}
+) where {R,T<:AbstractFloat}
     counts = countmap(y)
     nclasses = length(counts)
     n = length(y)
@@ -26,7 +26,7 @@ function check_data(
     X::Matrix{T},
     y::Vector{R},
     vnames::Vector{String}
-) where {R,T<:Float32}
+) where {R,T<:AbstractFloat}
     nobs, nfeats = R.(size(X))
     @assert length(y) == nobs "X and y dimension mismatch."
     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
@@ -37,13 +37,21 @@ end
 
 function check_data(
     ::Type{R},
+    ::Type{L},
     X::Matrix{T},
     y::Vector{T},
     vnames::Vector{String}
-) where {R,T<:Float32}
+) where {R,T<:AbstractFloat,L<:RegressionLoss}
     nobs, nfeats = R.(size(X))
     @assert length(y) == nobs "X and y dimension mismatch."
     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
+
+    L === Gamma && @assert y > 0 "Gamma requires strictly positive targets."
+    L === Poisson && @assert y ≥ 0 "Poisson requires non-negative targets."
+    L <: Tweedie && begin
+        @assert y ≥ 0 "Tweedie requires non-negative targets."
+    end
+
     check_missing(X, y)
 
     return nobs, nfeats
@@ -52,9 +60,9 @@ end
 function check_missing(
     X::Matrix{T},
     y::Vector{<:Union{R,T}}
-) where {R,T<:Float32}
+) where {R,T<:AbstractFloat}
     isinvalid(v) =
-        ismissing(v) || isnothing(v) || (v isa Float32 && isnan(v))
+        ismissing(v) || isnothing(v) || (v isa AbstractFloat && isnan(v))
 
     any(isinvalid, X) &&
         throw(ArgumentError("X contains missing, nothing or NaN values."))
@@ -64,6 +72,14 @@ function check_missing(
 end
 
 @inline defaultnames(n::Int) = ["V$i" for i in 1:n]
+
+function init(
+    root::BufferNode{R,T}
+) where {R,T}
+    return make_tree_graph(R,T),
+        Tuple{BufferNode{R,T},R,Symbol}[(root, one(R), :root)],
+        zero(R)
+end
 
 # ---------------------------------------------------------------------------- #
 #                      decision tree classification fit                        #
@@ -75,12 +91,13 @@ function fit(
     w::Vector{T}=balance_weights(T, y),
     vnames::Vector{String}=defaultnames(size(X, 2)),
     classlabels::Vector{String}
-) where {L<:ClassificationLoss,R<:UInt32,T<:Float32}
+) where {L<:ClassificationLoss,R<:UInt32,T<:AbstractFloat}
     nobs, nfeats = check_data(X, y, vnames)
     buffer = ClassificationBuffer{L,R,T}(nobs, R(length(classlabels)), nfeats)
-    nodes = make_tree_graph(R,T)
-    stack = Tuple{BufferNode{R,T},R,Symbol}[(buffer.node, one(R), :root)]
-    id = zero(R)
+    # nodes = make_tree_graph(R,T)
+    # stack = Tuple{BufferNode{R,T},R,Symbol}[(buffer.node, one(R), :root)]
+    # id = zero(R)
+    nodes, stack, id = init(buffer.node)
 
     @inbounds while length(stack) > 0
         buffer.node, parent, side = pop!(stack)
@@ -105,14 +122,13 @@ function fit(
     X::Matrix{T},
     y::Vector{T};
     vnames::Vector{String}=defaultnames(size(X, 2))
-) where {L<:RegressionLoss,R<:UInt32,T<:Float32}
-    nobs, nfeats = check_data(R, X, y, vnames)
+) where {L<:RegressionLoss,R<:UInt32,T<:AbstractFloat}
+    nobs, nfeats = check_data(R, L, X, y, vnames)
     buffer = RegressionBuffer{L,R,T}(nobs, nfeats)
-    nodes = make_tree_graph(R,T)
-
-    root = BufferNode{R,T}(trues(nfeats), one(R):nobs, zero(R))
-    stack = Tuple{BufferNode{R,T},R,Symbol}[(root, one(R), :root)]
-    id = zero(R)
+    # nodes = make_tree_graph(R,T)
+    # stack = Tuple{BufferNode{R,T},R,Symbol}[(buffer.node, one(R), :root)]
+    # id = zero(R)
+    nodes, stack, id = init(buffer.node)
 
     @inbounds while length(stack) > 0
         buffer.node, parent, side = pop!(stack)
@@ -137,7 +153,7 @@ end
     X::AbstractMatrix,
     y::AbstractVector{<:CLabel};
     kwargs...
-) where {L<:ClassificationLoss,R<:UInt32,T<:Float32} = begin
+) where {L<:ClassificationLoss,R<:UInt32,T<:AbstractFloat} = begin
     classlabels, y_coded = assign(R, y)
     fit(
         config,
@@ -154,7 +170,7 @@ end
     y::AbstractVector;
     vnames=names(Xdf),
     kwargs...
-) where {L<:ClassificationLoss,R<:UInt32,T<:Float32} = begin
+) where {L<:ClassificationLoss,R<:UInt32,T<:AbstractFloat} = begin
     classlabels, y_coded = assign(R, y)
     fit(config, Matrix{T}(Xdf), y_coded; vnames, classlabels, kwargs...)
 end
@@ -164,7 +180,7 @@ end
     X::AbstractMatrix,
     y::AbstractVector;
     kwargs...
-) where {L<:RegressionLoss,R,T<:Float32} =
+) where {L<:RegressionLoss,R,T<:AbstractFloat} =
     fit(config, X isa Matrix{T} ? X : Matrix{T}(X), Vector{T}(y); kwargs...)
 
 @inline fit(
@@ -173,5 +189,5 @@ end
     y::AbstractVector;
     vnames=names(Xdf),
     kwargs...
-) where {L<:RegressionLoss,R,T<:Float32} =
+) where {L<:RegressionLoss,R,T<:AbstractFloat} =
     fit(config, Matrix{T}(Xdf), Vector{T}(y); vnames, kwargs...)

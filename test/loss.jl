@@ -11,6 +11,40 @@ using RDatasets
 using DataFrames
 using Random
 
+@info "loss functions parameters"
+d = SDT.DecisionTreeConfig(SDT.Classifier;)
+@test d isa SDT.DecisionTreeConfig{SDT.Entropy}
+
+d = SDT.DecisionTreeConfig(SDT.Classifier, SDT.Entropy)
+@test d isa SDT.DecisionTreeConfig{SDT.Entropy}
+
+d = SDT.DecisionTreeConfig(SDT.Classifier, SDT.Gini)
+@test d isa SDT.DecisionTreeConfig{SDT.Gini}
+
+d = SDT.DecisionTreeConfig(SDT.Classifier, SDT.DKM)
+@test d isa SDT.DecisionTreeConfig{SDT.DKM}
+
+d = SDT.DecisionTreeConfig(SDT.Classifier, SDT.Twoing)
+@test d isa SDT.DecisionTreeConfig{SDT.Twoing}
+
+d = SDT.DecisionTreeConfig(SDT.Classifier, SDT.Hellinger)
+@test d isa SDT.DecisionTreeConfig{SDT.Hellinger}
+
+d = SDT.DecisionTreeConfig(SDT.Classifier, SDT.Tsallis)
+@test d isa SDT.DecisionTreeConfig{SDT.Tsallis{2.5f0}}
+d = SDT.DecisionTreeConfig(SDT.Classifier, SDT.Tsallis(1.0))
+@test d isa SDT.DecisionTreeConfig{SDT.Tsallis{1.0f0}}
+
+d = SDT.DecisionTreeConfig(SDT.Classifier, SDT.Renyi)
+@test d isa SDT.DecisionTreeConfig{SDT.Renyi{2.5f0}}
+d = SDT.DecisionTreeConfig(SDT.Classifier, SDT.Renyi(1.0))
+@test d isa SDT.DecisionTreeConfig{SDT.Renyi{1.0f0}}
+
+d = SDT.DecisionTreeConfig(SDT.Classifier, SDT.Tweedie)
+@test d isa SDT.DecisionTreeConfig{SDT.Tweedie{1.5f0}}
+d = SDT.DecisionTreeConfig(SDT.Classifier, SDT.Tweedie(1.0))
+@test d isa SDT.DecisionTreeConfig{SDT.Tweedie{1.0f0}}
+
 @info "DecisionTree settings"
 # ---------------------------------------------------------------------------- #
 #                                 iris test                                    #
@@ -39,7 +73,7 @@ y_test = Vector(get_y(dt, :test)[1])
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Entropy;
+    SDT.Entropy;
     min_samples_leaf=1,
     min_samples_split=2,
     min_purity_increase=0.0
@@ -51,7 +85,7 @@ println("Entropy accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Gini;
+    SDT.Gini;
     min_samples_leaf=1,
     min_samples_split=2,
     min_purity_increase=0.0
@@ -63,7 +97,7 @@ println("Gini accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    DKM;
+    SDT.DKM;
     min_samples_leaf=1,
     min_samples_split=2,
     min_purity_increase=0.0
@@ -75,7 +109,7 @@ println("DKM accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Twoing;
+    SDT.Twoing;
     min_samples_leaf=1,
     min_samples_split=2,
     min_purity_increase=0.0
@@ -87,7 +121,7 @@ println("Twoing accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Hellinger;
+    SDT.Hellinger;
     min_samples_leaf=1,
     min_samples_split=2,
     min_purity_increase=0.0
@@ -101,7 +135,7 @@ qvec =[1.2, 1.5, 1.8, 2.0, 2.5]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,
-        Tsallis;
+        SDT.Tsallis(q);
         min_samples_leaf=1,
         min_samples_split=2,
         min_purity_increase=0.0,
@@ -117,7 +151,7 @@ qvec =[2.0, 2.5, 3.0, 4.0, 5.0]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,
-        Renyi;
+        SDT.Renyi(q);
         min_samples_leaf=1,
         min_samples_split=2,
         min_purity_increase=0.0,
@@ -156,7 +190,7 @@ y_test = Vector(get_y(dt, :test)[1])
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Entropy;
+    SDT.Entropy;
     min_samples_leaf=1,
     min_samples_split=2,
     min_purity_increase=0.0
@@ -168,7 +202,7 @@ println("Entropy accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Gini;
+    SDT.Gini;
     min_samples_leaf=1,
     min_samples_split=2,
     min_purity_increase=0.0
@@ -180,7 +214,7 @@ println("Gini accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    DKM;
+    SDT.DKM;
     min_samples_leaf=1,
     min_samples_split=2,
     min_purity_increase=0.0
@@ -192,7 +226,7 @@ println("DKM accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Twoing;
+    SDT.Twoing;
     min_samples_leaf=1,
     min_samples_split=2,
     min_purity_increase=0.0
@@ -204,7 +238,7 @@ println("Twoing accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Hellinger;
+    SDT.Hellinger;
     min_samples_leaf=1,
     min_samples_split=2,
     min_purity_increase=0.0
@@ -218,7 +252,7 @@ qvec =[1.2, 1.5, 1.8, 2.0, 2.5]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,
-        Tsallis;
+        SDT.Tsallis(q);
         min_samples_leaf=1,
         min_samples_split=2,
         min_purity_increase=0.0,
@@ -234,7 +268,7 @@ qvec =[2.0, 2.5, 3.0, 4.0, 5.0]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,
-        Renyi;
+        SDT.Renyi(q);
         min_samples_leaf=1,
         min_samples_split=2,
         min_purity_increase=0.0,
@@ -273,7 +307,7 @@ y_test = Vector(get_y(dt, :test)[1])
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Entropy;
+    SDT.Entropy;
     min_samples_leaf=1,
     min_samples_split=2,
     min_purity_increase=0.0
@@ -285,7 +319,7 @@ println("Entropy accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Gini;
+    SDT.Gini;
     min_samples_leaf=1,
     min_samples_split=2,
     min_purity_increase=0.0
@@ -297,7 +331,7 @@ println("Gini accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    DKM;
+    SDT.DKM;
     min_samples_leaf=1,
     min_samples_split=2,
     min_purity_increase=0.0
@@ -309,7 +343,7 @@ println("DKM accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Twoing;
+    SDT.Twoing;
     min_samples_leaf=1,
     min_samples_split=2,
     min_purity_increase=0.0
@@ -321,7 +355,7 @@ println("Twoing accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Hellinger;
+    SDT.Hellinger;
     min_samples_leaf=1,
     min_samples_split=2,
     min_purity_increase=0.0
@@ -335,7 +369,7 @@ qvec =[1.2, 1.5, 1.8, 2.0, 2.5]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,
-        Tsallis;
+        SDT.Tsallis(q);
         min_samples_leaf=1,
         min_samples_split=2,
         min_purity_increase=0.0,
@@ -351,7 +385,7 @@ qvec =[2.0, 2.5, 3.0, 4.0, 5.0]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,
-        Renyi;
+        SDT.Renyi(q);
         min_samples_leaf=1,
         min_samples_split=2,
         min_purity_increase=0.0,
@@ -391,7 +425,7 @@ y_test = Vector(get_y(dt, :test)[1])
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Entropy;
+    SDT.Entropy;
     min_samples_leaf=5,
     min_samples_split=20,
     min_purity_increase=0.01
@@ -403,7 +437,7 @@ println("Entropy accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Gini;
+    SDT.Gini;
     min_samples_leaf=5,
     min_samples_split=20,
     min_purity_increase=0.01
@@ -415,7 +449,7 @@ println("Gini accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    DKM;
+    SDT.DKM;
     min_samples_leaf=5,
     min_samples_split=20,
     min_purity_increase=0.01
@@ -427,7 +461,7 @@ println("DKM accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Twoing;
+    SDT.Twoing;
     min_samples_leaf=5,
     min_samples_split=20,
     min_purity_increase=0.01
@@ -439,7 +473,7 @@ println("Twoing accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Hellinger;
+    SDT.Hellinger;
     min_samples_leaf=5,
     min_samples_split=20,
     min_purity_increase=0.01
@@ -453,7 +487,7 @@ qvec =[1.2, 1.5, 1.8, 2.0, 2.5]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,
-        Tsallis;
+        SDT.Tsallis(q);
         min_samples_leaf=1,
         min_samples_split=2,
         min_purity_increase=0.0,
@@ -469,7 +503,7 @@ qvec =[2.0, 2.5, 3.0, 4.0, 5.0]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,
-        Renyi;
+        SDT.Renyi(q);
         min_samples_leaf=1,
         min_samples_split=2,
         min_purity_increase=0.0,
@@ -508,7 +542,7 @@ y_test = Vector(get_y(dt, :test)[1])
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Entropy;
+    SDT.Entropy;
     min_samples_leaf=5,
     min_samples_split=20,
     min_purity_increase=0.01
@@ -520,7 +554,7 @@ println("Entropy accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Gini;
+    SDT.Gini;
     min_samples_leaf=5,
     min_samples_split=20,
     min_purity_increase=0.01
@@ -532,7 +566,7 @@ println("Gini accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    DKM;
+    SDT.DKM;
     min_samples_leaf=5,
     min_samples_split=20,
     min_purity_increase=0.01
@@ -544,7 +578,7 @@ println("DKM accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Twoing;
+    SDT.Twoing;
     min_samples_leaf=5,
     min_samples_split=20,
     min_purity_increase=0.01
@@ -556,7 +590,7 @@ println("Twoing accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Hellinger;
+    SDT.Hellinger;
     min_samples_leaf=5,
     min_samples_split=20,
     min_purity_increase=0.01
@@ -570,7 +604,7 @@ qvec =[1.2, 1.5, 1.8, 2.0, 2.5]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,
-        Tsallis;
+        SDT.Tsallis(q);
         min_samples_leaf=1,
         min_samples_split=2,
         min_purity_increase=0.0,
@@ -586,7 +620,7 @@ qvec =[2.0, 2.5, 3.0, 4.0, 5.0]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,
-        Renyi;
+        SDT.Renyi(q);
         min_samples_leaf=1,
         min_samples_split=2,
         min_purity_increase=0.0,
@@ -625,7 +659,7 @@ y_test = Vector(get_y(dt, :test)[1])
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Entropy;
+    SDT.Entropy;
     min_samples_leaf=5,
     min_samples_split=20,
     min_purity_increase=0.01
@@ -637,7 +671,7 @@ println("Entropy accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Gini;
+    SDT.Gini;
     min_samples_leaf=5,
     min_samples_split=20,
     min_purity_increase=0.01
@@ -649,7 +683,7 @@ println("Gini accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    DKM;
+    SDT.DKM;
     min_samples_leaf=5,
     min_samples_split=20,
     min_purity_increase=0.01
@@ -661,7 +695,7 @@ println("DKM accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Twoing;
+    SDT.Twoing;
     min_samples_leaf=5,
     min_samples_split=20,
     min_purity_increase=0.01
@@ -673,7 +707,7 @@ println("Twoing accuracy: ", sdt_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
-    Hellinger;
+    SDT.Hellinger;
     min_samples_leaf=5,
     min_samples_split=20,
     min_purity_increase=0.01
@@ -687,7 +721,7 @@ qvec =[1.2, 1.5, 1.8, 2.0, 2.5]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,
-        Tsallis;
+        SDT.Tsallis(q);
         min_samples_leaf=1,
         min_samples_split=2,
         min_purity_increase=0.0,
@@ -703,7 +737,7 @@ qvec =[2.0, 2.5, 3.0, 4.0, 5.0]
 for q in qvec
     local d = SDT.DecisionTreeConfig(
         SDT.Classifier,
-        Renyi;
+        SDT.Renyi(q);
         min_samples_leaf=1,
         min_samples_split=2,
         min_purity_increase=0.0,

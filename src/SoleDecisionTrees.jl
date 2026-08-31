@@ -26,7 +26,8 @@ abstract type AbstractLoss end
 abstract type ClassificationLoss <: AbstractLoss end
 abstract type RegressionLoss <: AbstractLoss end
 
-export Gini, Entropy, DKM, Twoing, Hellinger, Tsallis, Renyi, Anova
+export Gini, Entropy, DKM, Twoing, Hellinger, Tsallis, Renyi,
+    Anova, FriedmanMSE, Poisson, Gamma, Tweedie
 include("loss/interface.jl")
 include("loss/classification.jl")
 include("loss/regression.jl")

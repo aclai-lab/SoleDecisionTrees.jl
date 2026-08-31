@@ -1,20 +1,20 @@
 # ---------------------------------------------------------------------------- #
 #                           initial loss functions                             #
 # ---------------------------------------------------------------------------- #
-@inline (::Gini)(nc::Vector{T}, nt::T, _) where {T<:AbstractFloat} =
+@inline (::Gini)(nc::Vector{T}, nt::T) where {T<:AbstractFloat} =
     gini(nc, nt)
-@inline (::Entropy)(nc::Vector{T}, nt::T, _) where {T<:AbstractFloat} =
+@inline (::Entropy)(nc::Vector{T}, nt::T) where {T<:AbstractFloat} =
     entropy(nc, nt)
-@inline (::DKM)(nc::Vector{T}, nt::T, _) where {T<:AbstractFloat} =
+@inline (::DKM)(nc::Vector{T}, nt::T) where {T<:AbstractFloat} =
     dkm(nc, nt)
-@inline (::Twoing)(nc::Vector{T}, nt::T, _) where {T<:AbstractFloat} =
+@inline (::Twoing)(nc::Vector{T}, nt::T) where {T<:AbstractFloat} =
     gini(nc, nt)
-@inline (::Hellinger)(nc::Vector{T}, nt::T, _) where {T<:AbstractFloat} =
+@inline (::Hellinger)(nc::Vector{T}, nt::T) where {T<:AbstractFloat} =
     gini(nc, nt)
-@inline (::Tsallis)(nc::Vector{T}, nt::T, q::T) where {T<:AbstractFloat} =
-    tsallis(nc, nt, q)
-@inline (::Renyi)(nc::Vector{T}, nt::T, q::T) where {T<:AbstractFloat} =
-    renyi(nc, nt, q)
+@inline (::Tsallis{Q})(nc::Vector{T}, nt::T) where {Q,T<:AbstractFloat} =
+    tsallis(nc, nt, Q)
+@inline (::Renyi{Q})(nc::Vector{T}, nt::T) where {Q,T<:AbstractFloat} =
+    renyi(nc, nt, Q)
 
 # ---------------------------------------------------------------------------- #
 function gini(
@@ -85,37 +85,34 @@ end
     ncl::Vector{T},
     ncr::Vector{T},
     nl::T,
-    nr::T,
-    _
+    nr::T
 ) where {T<:AbstractFloat} = -(nl * gini(ncl, nl) + nr * gini(ncr, nr))
 
 @inline (::Entropy)(
     ncl::Vector{T},
     ncr::Vector{T},
     nl::T,
-    nr::T,
-    _
+    nr::T
 ) where {T<:AbstractFloat} = -(nl * entropy(ncl, nl) + nr * entropy(ncr, nr))
 
 @inline (::DKM)(
     ncl::Vector{T},
     ncr::Vector{T},
     nl::T,
-    nr::T,
-    _
+    nr::T
 ) where {T<:AbstractFloat} = -(nl * dkm(ncl, nl) + nr * dkm(ncr, nr))
 
 @inline (::Twoing)(
     ncl::Vector{T},
     ncr::Vector{T},
     nl::T,
-    nr::T,
-    _
+    nr::T
 ) where {T<:AbstractFloat} = twoing(ncl, ncr, nl, nr)
 
 @inline (::Hellinger)(
-    ncl::Vector{T}, ncr::Vector{T},
-    _, _, _
+    ncl::Vector{T},
+    ncr::Vector{T},
+    _, _
 ) where {T<:AbstractFloat} = hellinger(ncl, ncr)
 @inline (::Tsallis)(
     ncl::Vector{T},
