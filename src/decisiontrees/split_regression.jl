@@ -14,7 +14,7 @@ function summarize!(
     buffer.tssq = zero(T)
     @inbounds for i in 1:nsamples
         buffer.tsum += buffer.yf[i]
-        buffer.tssq += buffer.yf[i] * buffer.yf[i]
+        buffer.tssq += riskterm(L, buffer, i)
     end
 end
 
@@ -87,7 +87,7 @@ function split!(
             nr = nsamples - nl
 
             if nl ≥ config.min_samples_leaf && nr ≥ config.min_samples_leaf
-                purity = buffer.lsum * buffer.lsum / nl + buffer.rsum * buffer.rsum / nr
+                purity = L()(buffer.lsum, buffer.rsum, nl, nr)
 
                 if purity > best_purity + eps(T)
                     threshold_lo = last_f
@@ -114,7 +114,8 @@ function split!(
     end
 
     @inbounds if (
-        best_purity - tsum * prediction < config.min_purity_increase * nsamples
+        # best_purity - tsum * prediction < config.min_purity_increase * nsamples
+        best_purity < config.min_purity_increase * nsamples
     )
         nodes[node.node_id] = Node(prediction, node.depth, node.impurity)
         return false

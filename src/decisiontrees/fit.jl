@@ -46,10 +46,12 @@ function check_data(
     @assert length(y) == nobs "X and y dimension mismatch."
     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
 
-    L === Gamma && @assert y > 0 "Gamma requires strictly positive targets."
-    L === Poisson && @assert y ≥ 0 "Poisson requires non-negative targets."
+    L === Gamma && @assert all(y .> 0)
+        "Gamma requires strictly positive targets."
+    L === Poisson && @assert all(y .≥ 0)
+        "Poisson requires non-negative targets."
     L <: Tweedie && begin
-        @assert y ≥ 0 "Tweedie requires non-negative targets."
+        @assert all(y .≥ 0) "Tweedie requires non-negative targets."
     end
 
     check_missing(X, y)
