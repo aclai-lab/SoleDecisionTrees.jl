@@ -49,7 +49,8 @@ include("decisiontrees/buffer.jl")
 #                                  includes                                    #
 # ---------------------------------------------------------------------------- #
 export fit, apply
-include("decisiontrees/split.jl")
+include("decisiontrees/split_classification.jl")
+include("decisiontrees/split_regression.jl")
 include("decisiontrees/fit.jl")
 include("decisiontrees/apply.jl")
 

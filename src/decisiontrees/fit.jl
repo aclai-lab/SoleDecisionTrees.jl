@@ -94,9 +94,6 @@ function fit(
 ) where {L<:ClassificationLoss,R<:UInt32,T<:AbstractFloat}
     nobs, nfeats = check_data(X, y, vnames)
     buffer = ClassificationBuffer{L,R,T}(nobs, R(length(classlabels)), nfeats)
-    # nodes = make_tree_graph(R,T)
-    # stack = Tuple{BufferNode{R,T},R,Symbol}[(buffer.node, one(R), :root)]
-    # id = zero(R)
     nodes, stack, id = init(buffer.node)
 
     @inbounds while length(stack) > 0
@@ -125,9 +122,6 @@ function fit(
 ) where {L<:RegressionLoss,R<:UInt32,T<:AbstractFloat}
     nobs, nfeats = check_data(R, L, X, y, vnames)
     buffer = RegressionBuffer{L,R,T}(nobs, nfeats)
-    # nodes = make_tree_graph(R,T)
-    # stack = Tuple{BufferNode{R,T},R,Symbol}[(buffer.node, one(R), :root)]
-    # id = zero(R)
     nodes, stack, id = init(buffer.node)
 
     @inbounds while length(stack) > 0
