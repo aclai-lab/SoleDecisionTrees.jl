@@ -22,6 +22,10 @@ function balance_weights(
     return [target / k for (_, k) in counts]
 end
 
+# choose the right data structure depending on loss function abstract supertype
+buffertype(::Type{<:ClassificationLoss}) = ClassificationBuffer
+buffertype(::Type{<:RegressionLoss}) = RegressionBuffer
+
 function check_data(
     X::Matrix{T},
     y::Vector{R},
@@ -95,7 +99,7 @@ function fit(
     classlabels::Vector{String}
 ) where {L<:ClassificationLoss,R<:UInt32,T<:AbstractFloat}
     nobs, nfeats = check_data(X, y, vnames)
-    buffer = ClassificationBuffer{L,R,T}(nobs, R(length(classlabels)), nfeats)
+    buffer = buffertype(L){L,R,T}(nobs, R(length(classlabels)), nfeats)
     nodes, stack, id = init(buffer.node)
 
     @inbounds while length(stack) > 0

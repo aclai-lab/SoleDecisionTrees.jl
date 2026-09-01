@@ -59,7 +59,7 @@ function split!(
     
     prediction = argmax(buffer.nc)
     nt = buffer.nsum
-    node.impurity = nt * L()(buffer.nc, nt)
+    node.impurity = nt * noderisk(L, buffer.nc, nt)
 
     # leaf conditions
     if (

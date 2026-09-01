@@ -11,6 +11,12 @@ using RDatasets
 using DataFrames
 using Random
 
+using FakeDecisions
+const FK = FakeDecisions
+
+# ---------------------------------------------------------------------------- #
+#                                config test                                   #
+# ---------------------------------------------------------------------------- #
 @info "loss functions parameters"
 d = SDT.DecisionTreeConfig(SDT.Classifier;)
 @test d isa SDT.DecisionTreeConfig{SDT.Entropy}
@@ -82,6 +88,17 @@ sdt = SDT.fit(d, X_train, y_train; vnames)
 sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("Entropy accuracy: ", sdt_accuracy)
+d_fk = FK.DecisionTree(
+    FK.Classifier,
+    FK.Entropy;
+    min_samples_leaf=1,
+    min_samples_split=2,
+    min_purity_increase=0.0
+)
+fk = FK.fit(d_fk, X_train, y_train; vnames)
+fk_preds = classlabels[FK.apply(fk, X_test)]
+fk_accuracy = mean(fk_preds .== y_test)
+println("FK Entropy accuracy: ", fk_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
@@ -94,6 +111,17 @@ sdt = SDT.fit(d, X_train, y_train; vnames)
 sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("Gini accuracy: ", sdt_accuracy)
+d_fk = FK.DecisionTree(
+    FK.Classifier,
+    FK.Gini;
+    min_samples_leaf=1,
+    min_samples_split=2,
+    min_purity_increase=0.0
+)
+fk = FK.fit(d_fk, X_train, y_train; vnames)
+fk_preds = classlabels[FK.apply(fk, X_test)]
+fk_accuracy = mean(fk_preds .== y_test)
+println("FK Gini accuracy: ", fk_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
@@ -106,6 +134,17 @@ sdt = SDT.fit(d, X_train, y_train; vnames)
 sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("DKM accuracy: ", sdt_accuracy)
+# d_fk = FK.DecisionTree(
+#     FK.Classifier,
+#     FK.DKM;
+#     min_samples_leaf=1,
+#     min_samples_split=2,
+#     min_purity_increase=0.0
+# )
+# fk = FK.fit(d_fk, X_train, y_train; vnames)
+# fk_preds = classlabels[FK.apply(fk, X_test)]
+# fk_accuracy = mean(fk_preds .== y_test)
+# println("FK DKM accuracy: ", fk_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
@@ -118,18 +157,40 @@ sdt = SDT.fit(d, X_train, y_train; vnames)
 sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("Twoing accuracy: ", sdt_accuracy)
-
-d = SDT.DecisionTreeConfig(
-    SDT.Classifier,
-    SDT.Hellinger;
+d_fk = FK.DecisionTree(
+    FK.Classifier,
+    FK.Twoing;
     min_samples_leaf=1,
     min_samples_split=2,
     min_purity_increase=0.0
 )
-sdt = SDT.fit(d, X_train, y_train; vnames)
-sdt_preds = classlabels[SDT.apply(sdt, X_test)]
-sdt_accuracy = mean(sdt_preds .== y_test)
-println("Hellinger accuracy: ", sdt_accuracy)
+fk = FK.fit(d_fk, X_train, y_train; vnames)
+fk_preds = classlabels[FK.apply(fk, X_test)]
+fk_accuracy = mean(fk_preds .== y_test)
+println("FK Twoing accuracy: ", fk_accuracy)
+
+# d = SDT.DecisionTreeConfig(
+#     SDT.Classifier,
+#     SDT.Hellinger;
+#     min_samples_leaf=1,
+#     min_samples_split=2,
+#     min_purity_increase=0.0
+# )
+# sdt = SDT.fit(d, X_train, y_train; vnames)
+# sdt_preds = classlabels[SDT.apply(sdt, X_test)]
+# sdt_accuracy = mean(sdt_preds .== y_test)
+# println("Hellinger accuracy: ", sdt_accuracy)
+# d_fk = FK.DecisionTree(
+#     FK.Classifier,
+#     FK.Hellinger;
+#     min_samples_leaf=1,
+#     min_samples_split=2,
+#     min_purity_increase=0.0
+# )
+# fk = FK.fit(d_fk, X_train, y_train; vnames)
+# fk_preds = classlabels[FK.apply(fk, X_test)]
+# fk_accuracy = mean(fk_preds .== y_test)
+# println("FK Hellinger accuracy: ", fk_accuracy)
 
 qvec =[1.2, 1.5, 1.8, 2.0, 2.5]
 for q in qvec
@@ -138,8 +199,7 @@ for q in qvec
         SDT.Tsallis(q);
         min_samples_leaf=1,
         min_samples_split=2,
-        min_purity_increase=0.0,
-        q
+        min_purity_increase=0.0
     )
     local sdt = SDT.fit(d, X_train, y_train; vnames)
     local sdt_preds = classlabels[SDT.apply(sdt, X_test)]
@@ -154,8 +214,7 @@ for q in qvec
         SDT.Renyi(q);
         min_samples_leaf=1,
         min_samples_split=2,
-        min_purity_increase=0.0,
-        q
+        min_purity_increase=0.0
     )
     local sdt = SDT.fit(d, X_train, y_train; vnames)
     local sdt_preds = classlabels[SDT.apply(sdt, X_test)]
@@ -199,6 +258,17 @@ sdt = SDT.fit(d, X_train, y_train; vnames)
 sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("Entropy accuracy: ", sdt_accuracy)
+d_fk = FK.DecisionTree(
+    FK.Classifier,
+    FK.Entropy;
+    min_samples_leaf=1,
+    min_samples_split=2,
+    min_purity_increase=0.0
+)
+fk = FK.fit(d_fk, X_train, y_train; vnames)
+fk_preds = classlabels[FK.apply(fk, X_test)]
+fk_accuracy = mean(fk_preds .== y_test)
+println("FK Entropy accuracy: ", fk_accuracy)
 
 d = SDT.DecisionTreeConfig(
     SDT.Classifier,
@@ -255,8 +325,7 @@ for q in qvec
         SDT.Tsallis(q);
         min_samples_leaf=1,
         min_samples_split=2,
-        min_purity_increase=0.0,
-        q
+        min_purity_increase=0.0
     )
     local sdt = SDT.fit(d, X_train, y_train; vnames)
     local sdt_preds = classlabels[SDT.apply(sdt, X_test)]
@@ -271,8 +340,7 @@ for q in qvec
         SDT.Renyi(q);
         min_samples_leaf=1,
         min_samples_split=2,
-        min_purity_increase=0.0,
-        q
+        min_purity_increase=0.0
     )
     local sdt = SDT.fit(d, X_train, y_train; vnames)
     local sdt_preds = classlabels[SDT.apply(sdt, X_test)]
@@ -372,8 +440,7 @@ for q in qvec
         SDT.Tsallis(q);
         min_samples_leaf=1,
         min_samples_split=2,
-        min_purity_increase=0.0,
-        q
+        min_purity_increase=0.0
     )
     local sdt = SDT.fit(d, X_train, y_train; vnames)
     local sdt_preds = classlabels[SDT.apply(sdt, X_test)]
@@ -388,8 +455,7 @@ for q in qvec
         SDT.Renyi(q);
         min_samples_leaf=1,
         min_samples_split=2,
-        min_purity_increase=0.0,
-        q
+        min_purity_increase=0.0
     )
     local sdt = SDT.fit(d, X_train, y_train; vnames)
     local sdt_preds = classlabels[SDT.apply(sdt, X_test)]

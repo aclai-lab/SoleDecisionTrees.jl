@@ -1,23 +1,8 @@
 # ---------------------------------------------------------------------------- #
-#                           initial loss functions                             #
+#                               node impurity                                  #
 # ---------------------------------------------------------------------------- #
-@inline (::Gini)(nc::Vector{T}, nt::T) where {T<:AbstractFloat} =
-    gini(nc, nt)
-@inline (::Entropy)(nc::Vector{T}, nt::T) where {T<:AbstractFloat} =
-    entropy(nc, nt)
-@inline (::DKM)(nc::Vector{T}, nt::T) where {T<:AbstractFloat} =
-    dkm(nc, nt)
-@inline (::Twoing)(nc::Vector{T}, nt::T) where {T<:AbstractFloat} =
-    gini(nc, nt)
-@inline (::Hellinger)(nc::Vector{T}, nt::T) where {T<:AbstractFloat} =
-    gini(nc, nt)
-@inline (::Tsallis{Q})(nc::Vector{T}, nt::T) where {Q,T<:AbstractFloat} =
-    tsallis(nc, nt, Q)
-@inline (::Renyi{Q})(nc::Vector{T}, nt::T) where {Q,T<:AbstractFloat} =
-    renyi(nc, nt, Q)
-
-# ---------------------------------------------------------------------------- #
-function gini(
+function noderisk(
+    ::Union{Type{Gini},Type{Twoing},Type{Hellinger}},
     nc::Vector{T},
     nt::T
 ) where {T<:AbstractFloat}
@@ -29,7 +14,8 @@ function gini(
     return s / (nt * nt)
 end
 
-function entropy(
+function noderisk(
+    ::Type{Entropy},
     nc::Vector{T},
     nt::T
 ) where {T<:AbstractFloat}
@@ -41,7 +27,8 @@ function entropy(
     return log(nt) - acc / nt
 end
 
-function dkm(
+function noderisk(
+    ::Type{DKM},
     nc::Vector{T},
     nt::T
 ) where {T<:AbstractFloat}
@@ -50,32 +37,32 @@ function dkm(
     return T(2) * sqrt(p * (one(T) - p))
 end
 
-function tsallis(
+function noderisk(
+    ::Type{Tsallis{Q}},
     nc::Vector{T},
-    nt::T,
-    q::T
-) where {T<:AbstractFloat}
+    nt::T
+) where {Q,T<:AbstractFloat}
     nt ≤ zero(T) && return zero(T)
-    q == one(T) && return entropy(nc, nt)
+    Q == one(T) && return entropy(nc, nt)
     s = zero(T)
     @inbounds for k in nc
-        k > zero(T) && (s += (k / nt)^q)
+        k > zero(T) && (s += (k / nt)^Q)
     end
-    return (one(T) - s) / (q - one(T))
+    return (one(T) - s) / (Q - one(T))
 end
 
-function renyi(
+function noderisk(
+    ::Type{Renyi{Q}},
     nc::Vector{T},
-    nt::T,
-    q::T
-) where {T<:AbstractFloat}
+    nt::T
+) where {Q,T<:AbstractFloat}
     nt ≤ zero(T) && return zero(T)
-    q == one(T) && return entropy(nc, nt)
+    Q == one(T) && return entropy(nc, nt)
     s = zero(T)
     @inbounds for k in nc
-        k > zero(T) && (s += (k / nt)^q)
+        k > zero(T) && (s += (k / nt)^Q)
     end
-    return log(s) / (one(T) - q)
+    return log(s) / (one(T) - Q)
 end
 
 # ---------------------------------------------------------------------------- #
@@ -86,21 +73,24 @@ end
     ncr::Vector{T},
     nl::T,
     nr::T
-) where {T<:AbstractFloat} = -(nl * gini(ncl, nl) + nr * gini(ncr, nr))
+) where {T<:AbstractFloat} =
+    -(nl * noderisk(Gini, ncl, nl) + nr * noderisk(Gini, ncr, nr))
 
 @inline (::Entropy)(
     ncl::Vector{T},
     ncr::Vector{T},
     nl::T,
     nr::T
-) where {T<:AbstractFloat} = -(nl * entropy(ncl, nl) + nr * entropy(ncr, nr))
+) where {T<:AbstractFloat} =
+    -(nl * noderisk(Entropy, ncl, nl) + nr * noderisk(Entropy, ncr, nr))
 
 @inline (::DKM)(
     ncl::Vector{T},
     ncr::Vector{T},
     nl::T,
     nr::T
-) where {T<:AbstractFloat} = -(nl * dkm(ncl, nl) + nr * dkm(ncr, nr))
+) where {T<:AbstractFloat} =
+    -(nl * noderisk(DKM, ncl, nl) + nr * noderisk(DKM, ncr, nr))
 
 @inline (::Twoing)(
     ncl::Vector{T},
@@ -114,22 +104,22 @@ end
     ncr::Vector{T},
     _, _
 ) where {T<:AbstractFloat} = hellinger(ncl, ncr)
-@inline (::Tsallis)(
-    ncl::Vector{T},
-    ncr::Vector{T},
-    nl::T,
-    nr::T,
-    q::T
-) where {T<:AbstractFloat} = 
-    -(nl * tsallis(ncl, nl, q) + nr * tsallis(ncr, nr, q))
 
-@inline (::Renyi)(
+@inline (::Tsallis{Q})(
     ncl::Vector{T},
     ncr::Vector{T},
     nl::T,
-    nr::T,
-    q::T
-) where {T<:AbstractFloat} = -(nl * renyi(ncl, nl, q) + nr * renyi(ncr, nr, q))
+    nr::T
+) where {Q,T<:AbstractFloat} = 
+    -(nl * noderisk(Tsallis{Q}, ncl, nl) + nr * noderisk(Tsallis{Q}, ncr, nr))
+
+@inline (::Renyi{Q})(
+    ncl::Vector{T},
+    ncr::Vector{T},
+    nl::T,
+    nr::T
+) where {Q,T<:AbstractFloat} =
+    -(nl * noderisk(Renyi{Q}, ncl, nl) + nr * noderisk(Renyi{Q}, ncr, nr))
 
 # ---------------------------------------------------------------------------- #
 function twoing(
@@ -193,4 +183,4 @@ end
     ncr::Vector{T},
     nl::T,
     nr::T
-) where {T<:AbstractFloat} = -(nl * gini(ncl, nl) + nr * gini(ncr, nr))
+) where {T<:AbstractFloat} = -(nl * noderisk(Gini, ncl, nl) + nr * noderisk(Gini, ncr, nr))

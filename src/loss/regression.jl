@@ -40,7 +40,8 @@ end
 (::Gamma)(tsum, tssq, nsamples) = gamma(tsum, tssq, nsamples)
 (::Tweedie{P})(tsum, tssq, nsamples) where P = tweedie(tsum, tssq, nsamples, P)
 
-function anova(
+function noderisk(
+    ::Union{Type{Anova},Type{FriedmanMSE}},
     tsum::T,
     tssq::T,
     nsamples::Int
@@ -49,7 +50,8 @@ function anova(
     return max(zero(T), tssq - tsum * tsum / nsamples)
 end
 
-function gamma(
+function noderisk(
+    ::Type{Gamma},
     tsum::T,
     tssq::T,
     nsamples::Int
