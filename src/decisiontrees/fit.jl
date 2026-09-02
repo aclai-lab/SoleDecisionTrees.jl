@@ -23,19 +23,30 @@ function balance_weights(
 end
 
 # choose the right data structure depending on loss function abstract supertype
-buffertype(::Type{<:ClassificationLoss}) = ClassificationBuffer
-buffertype(::Type{<:RegressionLoss}) = RegressionBuffer
+# TODO add output eltype(X) for catching Modal
+# TODO add methods for evotrees and Perrotta's solvers 
+# buffertype(::Type{<:ClassificationLoss}) = ClassificationBuffer
+# buffertype(::Type{<:RegressionLoss}) = RegressionBuffer
+# TODO could be interesting, but since input parameters are different,
+# and we expect do be hard as we put other models,
+# we stick with specialized fits, that call its own buffer method for now.
 
 function check_data(
+    ::Type{L},
     X::Matrix{T},
     y::Vector{R},
-    vnames::Vector{String}
-) where {R,T<:AbstractFloat}
+    vnames::Vector{String},
+    classlabels::Vector{String}
+) where {L<:ClassificationLoss,R,T<:AbstractFloat}
     nobs, nfeats = R.(size(X))
+    nclasses = length(classlabels)
+
     @assert length(y) == nobs "X and y dimension mismatch."
     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
     check_missing(X, y)
 
+    (L === DKM || L === Hellinger) &&
+        @assert nclasses == 2 "$L is defined for two-class problems only."
     return nobs, nfeats
 end
 
@@ -45,7 +56,7 @@ function check_data(
     X::Matrix{T},
     y::Vector{T},
     vnames::Vector{String}
-) where {R,T<:AbstractFloat,L<:RegressionLoss}
+) where {L<:RegressionLoss,R,T<:AbstractFloat}
     nobs, nfeats = R.(size(X))
     @assert length(y) == nobs "X and y dimension mismatch."
     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
@@ -98,8 +109,8 @@ function fit(
     vnames::Vector{String}=defaultnames(size(X, 2)),
     classlabels::Vector{String}
 ) where {L<:ClassificationLoss,R<:UInt32,T<:AbstractFloat}
-    nobs, nfeats = check_data(X, y, vnames)
-    buffer = buffertype(L){L,R,T}(nobs, R(length(classlabels)), nfeats)
+    nobs, nfeats = check_data(L, X, y, vnames, classlabels)
+    buffer = ClassificationBuffer{L,R,T}(nobs, R(length(classlabels)), nfeats)
     nodes, stack, id = init(buffer.node)
 
     @inbounds while length(stack) > 0
