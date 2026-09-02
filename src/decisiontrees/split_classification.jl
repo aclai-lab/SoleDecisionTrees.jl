@@ -64,7 +64,6 @@ function summarize!(
         idx = y[buffer.idxs[i]]
         buffer.nc[idx] += w[idx]
     end
-    @show buffer.nc
     buffer.nsum = sum(buffer.nc)
 end
 
@@ -112,7 +111,6 @@ function split!(
 
         @inbounds for (i,r) in enumerate(node.region)
             buffer.yf[i] = y[buffer.idxs[r]]
-            # buffer.wf[i] = w[buffer.idxs[r]]
         end
 
         hi = zero(R)

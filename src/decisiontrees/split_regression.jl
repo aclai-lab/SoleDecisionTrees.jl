@@ -48,7 +48,8 @@ function split!(
 
     best_purity = typemin(T)
     best_feature = zero(R)
-    threshold_lo = threshold_hi = first(X)
+    best_gain = zero(T)
+    threshold_lo = threshold_hi = first(X) # zero(T)
 
     for feature in eachindex(node.features)
         gatherfeature!(buffer, X, node.region, feature)
@@ -84,7 +85,8 @@ function split!(
             nr = nsamples - nl
 
             if nl ≥ config.min_samples_leaf && nr ≥ config.min_samples_leaf
-                purity = L()(buffer.lsum, buffer.rsum, nl, nr)
+                purity = splitscore(
+                    L, buffer.lsum, buffer.rsum, nl, nr, tsum, nsamples)
 
                 if purity > best_purity + eps(T)
                     threshold_lo = last_f
