@@ -51,10 +51,7 @@ function split!(
     threshold_lo = threshold_hi = first(X)
 
     for feature in eachindex(node.features)
-        @inbounds for (i, r) in enumerate(node.region)
-            buffer.Xf[i] = X[buffer.idxs[r], feature]
-        end
-
+        gatherfeature!(buffer, X, node.region, feature)
         q_bi_sort!(buffer.Xf, buffer.idxs, 1, nsamples, node.region.start - 1)
 
         @inbounds for (i, r) in enumerate(node.region)

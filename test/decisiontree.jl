@@ -58,7 +58,7 @@ d = SDT.DecisionTreeConfig(
     min_samples_split=2,
     min_purity_increase=0.0
 )
-w = ones(Float32, length(y_train))
+w = rand(Xoshiro(42), Float32, length(y_train))
 sdt = SDT.fit(d, X_train, y_train; w, vnames)
 sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)

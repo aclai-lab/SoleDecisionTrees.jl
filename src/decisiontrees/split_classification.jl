@@ -1,6 +1,32 @@
 # ---------------------------------------------------------------------------- #
 #                                   utils                                      #
 # ---------------------------------------------------------------------------- #
+@inline function gatherfeature!(
+    buffer::ClassificationBuffer{L,R,T},
+    X::Matrix{T},
+    region::UnitRange{R},
+    feature::Integer
+) where {L,R<:Unsigned,T<:AbstractFloat}
+    fill!(buffer.ncl, zero(T))
+    buffer.ncr[:] = buffer.nc
+    @inbounds for (i,r) in enumerate(region)
+        buffer.Xf[i] = X[buffer.idxs[r], feature]
+    end
+    return nothing
+end
+
+@inline function gatherfeature!(
+    buffer::RegressionBuffer{L,R,T},
+    X::Matrix{T},
+    region::UnitRange{R},
+    feature::Integer
+) where {L,R<:Unsigned,T<:AbstractFloat}
+    @inbounds for (i,r) in enumerate(region)
+        buffer.Xf[i] = X[buffer.idxs[r], feature]
+    end
+    return nothing
+end
+
 @inline function partition!(
     Xf::Vector{T},
     idxs::Vector{R},
@@ -32,12 +58,13 @@ function summarize!(
     buffer::ClassificationBuffer{L,R,T},
     y::Vector{R},
     w::Vector{T}
-) where {L<:ClassificationLoss,R<:Unsigned,T<:AbstractFloat}
+) where {L,R<:Unsigned,T<:AbstractFloat}
     fill!(buffer.nc, zero(T))
     @inbounds for i in buffer.node.region
         idx = y[buffer.idxs[i]]
         buffer.nc[idx] += w[idx]
     end
+    @show buffer.nc
     buffer.nsum = sum(buffer.nc)
 end
 
@@ -80,12 +107,7 @@ function split!(
     threshold_lo = threshold_hi = first(X)
 
     for feature in eachindex(node.features)
-        fill!(buffer.ncl, zero(T))
-        buffer.ncr[:] = buffer.nc
-        @inbounds for (i,r) in enumerate(node.region)
-            buffer.Xf[i] = X[buffer.idxs[r], feature]
-        end
-
+        gatherfeature!(buffer, X, node.region, feature)
         q_bi_sort!(buffer.Xf, buffer.idxs, 1, nsamples, node.region.start - 1)
 
         @inbounds for (i,r) in enumerate(node.region)
