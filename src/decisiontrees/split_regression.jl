@@ -34,7 +34,7 @@ function split!(
     tsum = buffer.tsum
 
     prediction = tsum / nsamples
-    node.impurity = L()(tsum, buffer.tssq, nsamples)
+    node.impurity = noderisk(L, tsum, buffer.tssq, nsamples)
 
     if (
         config.min_samples_leaf * 2 > nsamples ||

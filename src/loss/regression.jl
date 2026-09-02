@@ -1,4 +1,51 @@
 # ---------------------------------------------------------------------------- #
+#                               node impurity                                  #
+# ---------------------------------------------------------------------------- #
+function noderisk(
+    ::Union{Type{Anova},Type{FriedmanMSE}},
+    tsum::T,
+    tssq::T,
+    nsamples::Int
+) where {T<:AbstractFloat}
+    nsamples ≤ 0 && return zero(T)
+    return max(zero(T), tssq - tsum * tsum / nsamples)
+end
+
+function noderisk(
+    ::Type{Gamma},
+    tsum::T,
+    tssq::T,
+    nsamples::Int
+) where {T<:AbstractFloat}
+    (nsamples ≤ 0 || tsum ≤ zero(T)) && return zero(T)
+    return max(zero(T), T(2) * (nsamples * log(tsum / nsamples) - tssq))
+end
+
+@inline tweedie_c(p::T) where {T} = one(T) / (T(2) - p) - one(T) / (one(T) - p)
+function noderisk(
+    ::Type{Tweedie{P}},
+    tsum::T,
+    tssq::T,
+    nsamples::Int,
+) where {P,T<:AbstractFloat}
+    (nsamples ≤ 0 || tsum ≤ zero(T)) && return zero(T)
+    e = T(2) - P
+    μ = tsum / nsamples
+    dev = T(2) * (tssq / ((one(T) - P) * e) + tweedie_c(P) * nsamples * μ^e)
+    return max(zero(T), dev)
+end
+
+# function poisson(
+#     tsum::T,
+#     tssq::T,
+#     nsamples::Int,
+# s::Exposure{T}
+# ) where {T<:AbstractFloat}
+# #     (s.wt ≤ zero(T) || s.wd ≤ zero(T)) && return zero(T)
+# #     return max(zero(T), T(2) * (racc - s.wd * log(s.wd / s.wt)))
+# end
+
+# ---------------------------------------------------------------------------- #
 #                                 risk terms                                   #
 # ---------------------------------------------------------------------------- #
 function riskterm(
@@ -30,58 +77,6 @@ end
 #     y ≤ zero(y) && return zero(y)
 #     t = gete(ctx.ef, i)
 #     return y * log(y / t)
-# end
-
-# ---------------------------------------------------------------------------- #
-#                           initial loss functions                             #
-# ---------------------------------------------------------------------------- #
-(::Anova)(tsum, tssq, nsamples) = anova(tsum, tssq, nsamples)
-(::FriedmanMSE)(tsum, tssq, nsamples) = anova(tsum, tssq, nsamples)
-(::Gamma)(tsum, tssq, nsamples) = gamma(tsum, tssq, nsamples)
-(::Tweedie{P})(tsum, tssq, nsamples) where P = tweedie(tsum, tssq, nsamples, P)
-
-function noderisk(
-    ::Union{Type{Anova},Type{FriedmanMSE}},
-    tsum::T,
-    tssq::T,
-    nsamples::Int
-) where {T<:AbstractFloat}
-    nsamples ≤ 0 && return zero(T)
-    return max(zero(T), tssq - tsum * tsum / nsamples)
-end
-
-function noderisk(
-    ::Type{Gamma},
-    tsum::T,
-    tssq::T,
-    nsamples::Int
-) where {T<:AbstractFloat}
-    (nsamples ≤ 0 || tsum ≤ zero(T)) && return zero(T)
-    return max(zero(T), T(2) * (nsamples * log(tsum / nsamples) - tssq))
-end
-
-@inline tweedie_c(p::T) where {T} = one(T) / (T(2) - p) - one(T) / (one(T) - p)
-function tweedie(
-    tsum::T,
-    tssq::T,
-    nsamples::Int,
-    p::T
-) where {T<:AbstractFloat}
-    (nsamples ≤ 0 || tsum ≤ zero(T)) && return zero(T)
-    e = T(2) - p
-    μ = tsum / nsamples
-    dev = T(2) * (tssq / ((one(T) - p) * e) + tweedie_c(p) * nsamples * μ^e)
-    return max(zero(T), dev)
-end
-
-# function poisson(
-#     tsum::T,
-#     tssq::T,
-#     nsamples::Int,
-# s::Exposure{T}
-# ) where {T<:AbstractFloat}
-# #     (s.wt ≤ zero(T) || s.wd ≤ zero(T)) && return zero(T)
-# #     return max(zero(T), T(2) * (racc - s.wd * log(s.wd / s.wt)))
 # end
 
 # ---------------------------------------------------------------------------- #
