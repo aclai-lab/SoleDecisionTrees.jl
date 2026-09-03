@@ -53,10 +53,10 @@ nobs, nfeats = SDT.check_data(Entropy, X32, yc, names(Xdf), string.(unique(yc)))
 @test nobs == 150
 @test nfeats == 4
 
-@code_warntype SDT.fit(c_config, Xdf, y);
+InteractiveUtils.@code_warntype SDT.fit(c_config, Xdf, y);
 @report_opt SDT.fit(c_config, Xdf, y);
 
-@code_warntype SDT.fit(r_config, Xr, yr);
+InteractiveUtils.@code_warntype SDT.fit(r_config, Xr, yr);
 @report_opt SDT.fit(r_config, Xr, yr);
 @btime SDT.fit(r_config, Xr, yr);
 
