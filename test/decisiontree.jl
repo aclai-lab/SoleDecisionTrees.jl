@@ -32,7 +32,7 @@ dt = SX.setup_dataset(
     vnames,
     rng=Xoshiro(42)
 )
-classnames = unique(y)
+classlabels = unique(y)
 X_train = SX.get_X(dt, :train)
 X_train = Matrix(hcat(X_train...))
 y_train = Vector(get_y(dt, :train)[1])
@@ -40,7 +40,7 @@ X_test = SX.get_X(dt, :test)
 X_test = Matrix(hcat(X_test...))
 y_test = Vector(get_y(dt, :test)[1])
 
-d = SDT.DecisionTree(
+d = SDT.DecisionTreeConfig(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
@@ -48,19 +48,19 @@ d = SDT.DecisionTree(
 )
 w = ones(Float32, length(y_train))
 @btime SDT.fit(d, X_train, y_train; w, vnames);
-# 22.552 μs (120 allocations: 12.27 KiB)
+# 22.375 μs (116 allocations: 11.72 KiB)
 @btime DecisionTree.build_tree(y_train, X_train);
-# 28.149 μs (131 allocations: 12.48 KiB)
+# 26.005 μs (131 allocations: 11.81 KiB)
 
-d = SDT.DecisionTree(
+d = SDT.DecisionTreeConfig(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
     min_purity_increase=0.0
 )
-w = ones(Float32, length(y_train))
+w = rand(Xoshiro(42), Float32, length(y_train))
 sdt = SDT.fit(d, X_train, y_train; w, vnames)
-sdt_preds = classnames[SDT.apply(sdt, X_test)]
+sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("SoleTree accuracy: ", sdt_accuracy)
 
@@ -84,7 +84,7 @@ for seed in 1:100
         vnames,
         rng=Xoshiro(seed)
     )
-    local classnames = unique(y)
+    local classlabels = unique(y)
     local X_train = SX.get_X(dt, :train)
     local X_train = Matrix(hcat(X_train...))
     local y_train = Vector(get_y(dt, :train)[1])
@@ -92,7 +92,7 @@ for seed in 1:100
     local X_test = Matrix(hcat(X_test...))
     local y_test = Vector(get_y(dt, :test)[1])
 
-    local d = SDT.DecisionTree(
+    local d = SDT.DecisionTreeConfig(
         SDT.Classifier;
         min_samples_leaf=1,
         min_samples_split=2,
@@ -100,7 +100,7 @@ for seed in 1:100
     )
     local w = ones(Float32, length(y_train))
     local sdt = SDT.fit(d, X_train, y_train; w, vnames)
-    local sdt_preds = classnames[SDT.apply(sdt, X_test)]
+    local sdt_preds = classlabels[SDT.apply(sdt, X_test)]
     local sdt_accuracy = mean(sdt_preds .== y_test)
     push!(tot_sdt_accuracy, sdt_accuracy)
 
@@ -134,7 +134,7 @@ dt = SX.setup_dataset(
     vnames,
     rng=Xoshiro(42)
 )
-classnames = unique(y)
+classlabels = unique(y)
 X_train = SX.get_X(dt, :train)
 X_train = Matrix(hcat(X_train...))
 y_train = Vector(get_y(dt, :train)[1])
@@ -142,7 +142,7 @@ X_test = SX.get_X(dt, :test)
 X_test = Matrix(hcat(X_test...))
 y_test = Vector(get_y(dt, :test)[1])
 
-d = SDT.DecisionTree(
+d = SDT.DecisionTreeConfig(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
@@ -151,11 +151,11 @@ d = SDT.DecisionTree(
 w = ones(Float32, length(y_train))
 SDT.fit(d, X_train, y_train; w, vnames);
 @btime SDT.fit(d, X_train, y_train; w, vnames);
-# 43.398 ms (2970 allocations: 535.13 KiB)
+# 41.666 ms (2965 allocations: 519.05 KiB)
 @btime build_tree(y_train, X_train; rng=Xoshiro(11));
 # # 41.872 ms (4915 allocations: 584.26 KiB)
 
-d = SDT.DecisionTree(
+d = SDT.DecisionTreeConfig(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
@@ -163,7 +163,7 @@ d = SDT.DecisionTree(
 )
 w = ones(Float32, length(y_train))
 sdt = SDT.fit(d, X_train, y_train; w, vnames);
-sdt_preds = classnames[SDT.apply(sdt, X_test)]
+sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("SoleTree accuracy: ", sdt_accuracy)
 
@@ -172,9 +172,9 @@ dt_preds = DecisionTree.apply_tree(dt, X_test)
 dt_accuracy = mean(dt_preds .== y_test)
 println("DecisionTree accuracy: ", dt_accuracy)
 
-classnames, y_coded = SDT.assign(UInt32, y_train)
+classlabels, y_coded = SDT.assign(UInt32, y_train)
 @test y_coded isa Vector{UInt32}
-w = SDT.balance_weights(X_train, y_coded)
+w = SDT.balance_weights(eltype(X_train), y_coded)
 @test w isa Vector{Float32}
 
 @btime SDT.apply(sdt, X_test)
@@ -192,7 +192,7 @@ for seed in 1:100
         vnames,
         rng=Xoshiro(seed)
     )
-    local classnames = unique(y)
+    local classlabels = unique(y)
     local X_train = SX.get_X(dt, :train)
     local X_train = Matrix(hcat(X_train...))
     local y_train = Vector(get_y(dt, :train)[1])
@@ -200,7 +200,7 @@ for seed in 1:100
     local X_test = Matrix(hcat(X_test...))
     local y_test = Vector(get_y(dt, :test)[1])
 
-    local d = SDT.DecisionTree(
+    local d = SDT.DecisionTreeConfig(
         SDT.Classifier;
         min_samples_leaf=1,
         min_samples_split=2,
@@ -208,7 +208,7 @@ for seed in 1:100
     )
     local w = ones(Float32, length(y_train))
     local sdt = SDT.fit(d, X_train, y_train; w, vnames)
-    local sdt_preds = classnames[SDT.apply(sdt, X_test)]
+    local sdt_preds = classlabels[SDT.apply(sdt, X_test)]
     local sdt_accuracy = mean(sdt_preds .== y_test)
     push!(tot_sdt_accuracy, sdt_accuracy)
 
@@ -242,7 +242,7 @@ dt = SX.setup_dataset(
     vnames,
     rng=Xoshiro(42)
 )
-classnames = unique(y)
+classlabels = unique(y)
 X_train = SX.get_X(dt, :train)
 X_train = Matrix(hcat(X_train...))
 y_train = Vector(get_y(dt, :train)[1])
@@ -250,7 +250,7 @@ X_test = SX.get_X(dt, :test)
 X_test = Matrix(hcat(X_test...))
 y_test = Vector(get_y(dt, :test)[1])
 
-d = SDT.DecisionTree(
+d = SDT.DecisionTreeConfig(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
@@ -258,11 +258,11 @@ d = SDT.DecisionTree(
 )
 w = ones(Float32, length(y_train))
 @btime SDT.fit(d, X_train, y_train; w, vnames);
-# 176.832 μs (246 allocations: 34.30 KiB)
+# 173.643 μs (242 allocations: 33.59 KiB)
 @btime build_tree(y_train, X_train; rng=Xoshiro(11));
 # 153.694 μs (333 allocations: 22.56 KiB)
 
-d = SDT.DecisionTree(
+d = SDT.DecisionTreeConfig(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
@@ -270,7 +270,7 @@ d = SDT.DecisionTree(
 )
 w = ones(Float32, length(y_train))
 sdt = SDT.fit(d, X_train, y_train; w, vnames);
-sdt_preds = classnames[SDT.apply(sdt, X_test)]
+sdt_preds = classlabels[SDT.apply(sdt, X_test)]
 sdt_accuracy = mean(sdt_preds .== y_test)
 println("SoleTree accuracy: ", sdt_accuracy)
 
@@ -294,7 +294,7 @@ for seed in 1:100
         vnames,
         rng=Xoshiro(seed)
     )
-    local classnames = unique(y)
+    local classlabels = unique(y)
     local X_train = SX.get_X(dt, :train)
     local X_train = Matrix(hcat(X_train...))
     local y_train = Vector(get_y(dt, :train)[1])
@@ -302,7 +302,7 @@ for seed in 1:100
     local X_test = Matrix(hcat(X_test...))
     local y_test = Vector(get_y(dt, :test)[1])
 
-    local d = SDT.DecisionTree(
+    local d = SDT.DecisionTreeConfig(
         SDT.Classifier;
         min_samples_leaf=1,
         min_samples_split=2,
@@ -310,7 +310,7 @@ for seed in 1:100
     )
     local w = ones(Float32, length(y_train))
     local sdt = SDT.fit(d, X_train, y_train; w, vnames)
-    local sdt_preds = classnames[SDT.apply(sdt, X_test)]
+    local sdt_preds = classlabels[SDT.apply(sdt, X_test)]
     local sdt_accuracy = mean(sdt_preds .== y_test)
     push!(tot_sdt_accuracy, sdt_accuracy)
 
@@ -345,7 +345,7 @@ dt = SX.setup_dataset(
     vnames,
     rng=Xoshiro(42)
 )
-classnames = unique(y)
+classlabels = unique(y)
 X_train = SX.get_X(dt, :train)
 X_train = Matrix(hcat(X_train...))
 y_train = Vector(get_y(dt, :train)[1])
@@ -353,18 +353,18 @@ X_test = SX.get_X(dt, :test)
 X_test = Matrix(hcat(X_test...))
 y_test = Vector(get_y(dt, :test)[1])
 
-d = SDT.DecisionTree(
+d = SDT.DecisionTreeConfig(
     SDT.Regressor;
     min_samples_leaf=5,
     min_samples_split=2,
     min_purity_increase=0.0
 )
 @btime SDT.fit(d, X_train, y_train; vnames);
-# 645.477 μs (454 allocations: 45.76 KiB)
+# 656.674 μs (454 allocations: 45.79 KiB)
 @btime build_tree(y_train, X_train; rng=Xoshiro(11));
-# 632.191 μs (487 allocations: 42.73 KiB)
+# 644.120 μs (487 allocations: 42.73 KiB)
 
-d = SDT.DecisionTree(
+d = SDT.DecisionTreeConfig(
     SDT.Regressor;
     min_samples_leaf=5,
     min_samples_split=2,
@@ -395,7 +395,7 @@ for seed in 1:100
         vnames,
         rng=Xoshiro(seed)
     )
-    local classnames = unique(y)
+    local classlabels = unique(y)
     local X_train = SX.get_X(dt, :train)
     local X_train = Matrix(hcat(X_train...))
     local y_train = Vector(get_y(dt, :train)[1])
@@ -403,7 +403,7 @@ for seed in 1:100
     local X_test = Matrix(hcat(X_test...))
     local y_test = Vector(get_y(dt, :test)[1])
 
-    local d = SDT.DecisionTree(
+    local d = SDT.DecisionTreeConfig(
         SDT.Regressor;
         min_samples_leaf=5,
         min_samples_split=2,

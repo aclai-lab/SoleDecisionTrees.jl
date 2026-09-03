@@ -3,12 +3,12 @@
 # ---------------------------------------------------------------------------- #
 struct GraphConfig <: AbstractConfig
     featurenames::Vector{String}
-    classnames::Vector{String}
+    classlabels::Vector{String}
 
     GraphConfig(
         featurenames::Vector{String},
-        classnames::Vector{String}
-    ) = new(featurenames, classnames)
+        classlabels::Vector{String}
+    ) = new(featurenames, classlabels)
 
     GraphConfig(
         featurenames::Vector{String}
@@ -20,22 +20,26 @@ end
 # ---------------------------------------------------------------------------- #
 #                        decision tree, graph version                          #
 # ---------------------------------------------------------------------------- #
-mutable struct DecisionGraph{M,R,T} # <: SM.AbstractModel{S}
+mutable struct DecisionGraph{L,R,T} # <: SM.AbstractModel{S}
     graph::MetaGraph
     config::GraphConfig
 
-    function DecisionGraph{M,R,T}(
+    function DecisionGraph{L,R,T}(
         graph::MetaGraph,
         config::GraphConfig=GraphConfig()
-    ) where {M,R,T}
-        new{M,R,T}(graph, config)
+    ) where {L,R,T}
+        new{L,R,T}(graph, config)
     end
 end
 
 # ---------------------------------------------------------------------------- #
 #                              graph initializer                               #
 # ---------------------------------------------------------------------------- #
-make_tree_graph(::Type{R},::Type{T}) where {R<:Unsigned,T<:Float} = MetaGraph(
+# initialize the empty graph a tree will be grown into
+@inline make_tree_graph(
+    ::Type{R},
+    ::Type{T}
+) where {R<:Unsigned,T<:AbstractFloat} = MetaGraph(
     Graph{R}();
     label_type=R,
     vertex_data_type=Node{R,T},

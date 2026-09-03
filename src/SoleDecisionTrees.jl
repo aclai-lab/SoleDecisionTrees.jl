@@ -14,7 +14,6 @@ using DataFrames
 # ---------------------------------------------------------------------------- #
 #                                   types                                      #
 # ---------------------------------------------------------------------------- #
-const Float = Union{Float32,Float64}
 const TestOperator = (<)
 
 abstract type AbstractConfig end
@@ -23,10 +22,10 @@ abstract type AbstractMethod end
 abstract type Classifier <: AbstractMethod end
 abstract type Regressor <: AbstractMethod end
 
-abstract type LossFunction end
+abstract type AbstractLoss end
+abstract type ClassificationLoss <: AbstractLoss end
+abstract type RegressionLoss <: AbstractLoss end
 
-export ZeroOne, Gini, Entropy, Anova
-include("utils/loss.jl")
 include("utils/sort.jl")
 
 # ---------------------------------------------------------------------------- #
@@ -35,16 +34,23 @@ include("utils/sort.jl")
 export DecisionGraph
 include("graph.jl")
 
-export DecisionTree, Classifier, Regressor
+export DecisionTreeConfig, Classifier, Regressor
 include("decisiontrees/config.jl")
-include("decisiontrees/buffer.jl")
 include("decisiontrees/node.jl")
+include("decisiontrees/buffer.jl")
+
+export Gini, Entropy, DKM, Twoing, Hellinger, Tsallis, Renyi,
+    Anova, FriedmanMSE, Poisson, Gamma, Tweedie
+include("loss/interface.jl")
+include("loss/classification.jl")
+include("loss/regression.jl")
 
 # ---------------------------------------------------------------------------- #
 #                                  includes                                    #
 # ---------------------------------------------------------------------------- #
 export fit, apply
-include("decisiontrees/split.jl")
+include("decisiontrees/split_classification.jl")
+include("decisiontrees/split_regression.jl")
 include("decisiontrees/fit.jl")
 include("decisiontrees/apply.jl")
 

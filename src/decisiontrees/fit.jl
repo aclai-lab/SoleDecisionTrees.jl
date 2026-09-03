@@ -1,52 +1,74 @@
 # ---------------------------------------------------------------------------- #
-#                                   utils                                      #
+#                              input preparation                               #
 # ---------------------------------------------------------------------------- #
-function assign(
-    ::Type{R},
-    y::AbstractVector{S}
-) where {R,S}
-    classnames = sort!(unique(y))
-    dict = Dict{S,R}(v => i for (i, v) in enumerate(classnames))
-    return string.(Vector(classnames)), map(t -> dict[t], y)
+# map categorical labels onto unsigned integer of type `R`
+# sort classlabels
+function assign(::Type{R}, y::AbstractVector{S}) where {R,S}
+    classlabels = sort!(unique(y))
+    dict = Dict{S,R}(v => i for (i, v) in enumerate(classlabels))
+    return string.(classlabels), [dict[t] for t in y]
 end
 
+# compute class-balancing weights for the encoded labels `y`.
 function balance_weights(
-    ::Matrix{T},
+    ::Type{T},
     y::Vector{R}
-) where {T<:Float,R<:Unsigned}
+) where {R,T<:AbstractFloat}
     counts = countmap(y)
-    allequal(values(counts)) && return ones(T, length(y))
-
+    nclasses = length(counts)
     n = length(y)
-    n_classes = length(counts)
-    target = T(n / n_classes)
-    weights_map = Dict{R,T}(c => target / k for (c, k) in counts)
-    
-    return T[weights_map[c] for c in y]
+    target = T(n / nclasses)
+
+    return [target / k for (_, k) in counts]
 end
+
+# choose the right data structure depending on loss function abstract supertype
+# TODO add output eltype(X) for catching Modal
+# TODO add methods for evotrees and Perrotta's solvers 
+# buffertype(::Type{<:ClassificationLoss}) = ClassificationBuffer
+# buffertype(::Type{<:RegressionLoss}) = RegressionBuffer
+# TODO could be interesting, but since input parameters are different,
+# and we expect do be hard as we put other models,
+# we stick with specialized fits, that call its own buffer method for now.
 
 function check_data(
+    ::Type{L},
     X::Matrix{T},
     y::Vector{R},
-    vnames::Vector{String}
-) where {R<:Unsigned,T<:Float}
+    vnames::Vector{String},
+    classlabels::Vector{String}
+) where {L<:ClassificationLoss,R,T<:AbstractFloat}
     nobs, nfeats = R.(size(X))
+    nclasses = length(classlabels)
+
     @assert length(y) == nobs "X and y dimension mismatch."
     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
     check_missing(X, y)
 
+    (L === DKM || L === Hellinger) &&
+        @assert nclasses == 2 "$L is defined for two-class problems only."
     return nobs, nfeats
 end
 
 function check_data(
     ::Type{R},
+    ::Type{L},
     X::Matrix{T},
     y::Vector{T},
     vnames::Vector{String}
-) where {R<:Unsigned,T<:Float}
+) where {L<:RegressionLoss,R,T<:AbstractFloat}
     nobs, nfeats = R.(size(X))
     @assert length(y) == nobs "X and y dimension mismatch."
     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
+
+    L === Gamma && @assert all(y .> 0)
+        "Gamma requires strictly positive targets."
+    L === Poisson && @assert all(y .≥ 0)
+        "Poisson requires non-negative targets."
+    L <: Tweedie && begin
+        @assert all(y .≥ 0) "Tweedie requires non-negative targets."
+    end
+
     check_missing(X, y)
 
     return nobs, nfeats
@@ -55,7 +77,7 @@ end
 function check_missing(
     X::Matrix{T},
     y::Vector{<:Union{R,T}}
-) where {R<:Unsigned,T<:Float}
+) where {R,T<:AbstractFloat}
     isinvalid(v) =
         ismissing(v) || isnothing(v) || (v isa AbstractFloat && isnan(v))
 
@@ -66,144 +88,117 @@ function check_missing(
     return nothing
 end
 
-@inline function fork!(node::BufferNode{R,T}) where {R,T}
-    ind = node.split_at
-    region = node.region
-    features = node.features
+@inline defaultnames(n::Int) = ["V$i" for i in 1:n]
 
-    node.l = BufferNode{R,T}(
-        features, region[one(R):ind], node.depth + one(R))
-    node.r = BufferNode{R,T}(
-        features, region[(ind+one(R)):end], node.depth + one(R))
+function init(
+    root::BufferNode{R,T}
+) where {R,T}
+    return make_tree_graph(R,T),
+        Tuple{BufferNode{R,T},R,Symbol}[(root, one(R), :root)],
+        zero(R)
 end
 
 # ---------------------------------------------------------------------------- #
 #                      decision tree classification fit                        #
 # ---------------------------------------------------------------------------- #
 function fit(
-    config::DecisionTree{M,R,T,L},
+    config::DecisionTreeConfig{L,R,T},
     X::Matrix{T},
     y::Vector{R};
-    w::Vector{T}=balance_weights(X, y),
-    vnames::Vector{String}=["V$i" for i in axes(X,2)],
-    classnames::Vector{String}
-) where {M<:Classifier,R<:Unsigned,T<:Float,L<:LossFunction}
-    nobs, nfeats = check_data(X, y, vnames)
-    buffer = BufferClass{M,R,T}(nobs, R(length(classnames)))
-    nodes = make_tree_graph(R,T)
-
-    root = BufferNode{R,T}(trues(nfeats), one(R):nobs, zero(R))
-    stack = Tuple{BufferNode{R,T},R,Symbol}[(root, one(R), :root)]
-    id = zero(R)
+    w::Vector{T}=balance_weights(T, y),
+    vnames::Vector{String}=defaultnames(size(X, 2)),
+    classlabels::Vector{String}
+) where {L<:ClassificationLoss,R<:UInt32,T<:AbstractFloat}
+    nobs, nfeats = check_data(L, X, y, vnames, classlabels)
+    buffer = ClassificationBuffer{L,R,T}(nobs, R(length(classlabels)), nfeats)
+    nodes, stack, id = init(buffer.node)
 
     @inbounds while length(stack) > 0
-        node, parent, side = pop!(stack)
-        node.node_id = id += one(R)
+        buffer.node, parent, side = pop!(stack)
+        buffer.node.node_id = id += one(R)
 
-        is_node = split!(
-            nodes,
-            node,
-            config,
-            buffer,
-            X,
-            y,
-            w,
-            vnames,
-            classnames
-        )
+        is_node = split!(nodes, config, buffer, X, y, w, classlabels)
 
         nodes[parent, id] = side
 
         if is_node
-            fork!(node)
-            push!(stack, (node.r, id, :right))
-            push!(stack, (node.l, id, :left))
+            fork!(buffer.node)
+            push!(stack, (buffer.node.r, id, :right))
+            push!(stack, (buffer.node.l, id, :left))
         end
     end
 
-    return DecisionGraph{M,R,T}(nodes, GraphConfig(vnames, classnames))
+    return DecisionGraph{L,R,T}(nodes, GraphConfig(vnames, classlabels))
 end
 
 function fit(
-    config::DecisionTree{M,R,T,L},
+    config::DecisionTreeConfig{L,R,T},
     X::Matrix{T},
     y::Vector{T};
-    vnames::Vector{String}=["V$i" for i in axes(X,2)]
-) where {M<:Regressor,R<:Unsigned,T<:Float,L<:LossFunction}
-    nobs, nfeats = check_data(R, X, y, vnames)
-    buffer = BufferReg{M,R,T}(nobs)
-    nodes = make_tree_graph(R,T)
-
-    root = BufferNode{R,T}(trues(nfeats), one(R):nobs, zero(R))
-    stack = Tuple{BufferNode{R,T},R,Symbol}[(root, one(R), :root)]
-    id = zero(R)
+    vnames::Vector{String}=defaultnames(size(X, 2))
+) where {L<:RegressionLoss,R<:UInt32,T<:AbstractFloat}
+    nobs, nfeats = check_data(R, L, X, y, vnames)
+    buffer = RegressionBuffer{L,R,T}(nobs, nfeats)
+    nodes, stack, id = init(buffer.node)
 
     @inbounds while length(stack) > 0
-        node, parent, side = pop!(stack)
-        node.node_id = id += one(R)
+        buffer.node, parent, side = pop!(stack)
+        buffer.node.node_id = id += one(R)
 
-        is_node = split!(
-            nodes,
-            node,
-            config,
-            buffer,
-            X,
-            y,
-            vnames
-        )
+        is_node = split!(nodes, config, buffer, X, y)
 
         nodes[parent, id] = side
 
         if is_node
-            fork!(node)
-            push!(stack, (node.r, id, :right))
-            push!(stack, (node.l, id, :left))
+            fork!(buffer.node)
+            push!(stack, (buffer.node.r, id, :right))
+            push!(stack, (buffer.node.l, id, :left))
         end
     end
 
-    return DecisionGraph{M,R,T}(nodes, GraphConfig(vnames))
+    return DecisionGraph{L,R,T}(nodes, GraphConfig(vnames))
 end
 
 @inline fit(
-    config::DecisionTree{M,R,T},
+    config::DecisionTreeConfig{L,R,T},
     X::AbstractMatrix,
     y::AbstractVector{<:CLabel};
     kwargs...
-) where {M<:Classifier,R<:Unsigned,T<:Float} = begin
-    classnames, y_coded = assign(R, y)
+) where {L<:ClassificationLoss,R<:UInt32,T<:AbstractFloat} = begin
+    classlabels, y_coded = assign(R, y)
     fit(
         config,
         X isa Matrix{T} ? X : Matrix{T}(X),
         y_coded;
-        classnames,
+        classlabels,
         kwargs...
     )
 end
 
 @inline fit(
-    config::DecisionTree{M,R,T},
+    config::DecisionTreeConfig{L,R,T},
     Xdf::AbstractDataFrame,
     y::AbstractVector;
     vnames=names(Xdf),
     kwargs...
-) where {M<:Classifier,R<:Unsigned,T<:Float} = begin
-    classnames, y_coded = assign(R, y)
-    fit(config, Matrix{T}(Xdf), y_coded; vnames, classnames, kwargs...)
+) where {L<:ClassificationLoss,R<:UInt32,T<:AbstractFloat} = begin
+    classlabels, y_coded = assign(R, y)
+    fit(config, Matrix{T}(Xdf), y_coded; vnames, classlabels, kwargs...)
 end
 
 @inline fit(
-    config::DecisionTree{M,R,T},
+    config::DecisionTreeConfig{L,R,T},
     X::AbstractMatrix,
     y::AbstractVector;
     kwargs...
-) where {M<:Regressor,R,T<:Float} =
+) where {L<:RegressionLoss,R,T<:AbstractFloat} =
     fit(config, X isa Matrix{T} ? X : Matrix{T}(X), Vector{T}(y); kwargs...)
 
 @inline fit(
-    config::DecisionTree{M,R,T},
+    config::DecisionTreeConfig{L,R,T},
     Xdf::AbstractDataFrame,
     y::AbstractVector;
     vnames=names(Xdf),
     kwargs...
-) where {M<:Regressor,R,T<:Float} =
+) where {L<:RegressionLoss,R,T<:AbstractFloat} =
     fit(config, Matrix{T}(Xdf), Vector{T}(y); vnames, kwargs...)

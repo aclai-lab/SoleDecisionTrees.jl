@@ -10,48 +10,68 @@
 # fields
 # `Xf`: feature values for the samples in the current node region.
 # `yf`: class labels for the samples in the current node region.
-# `wf`: sample weights for the samples in the current node region.
 # `idxs`: sample indices for the current node region.
 # `nc`: weighted class counts for the current node.
 # `ncl`: weighted class counts for the left candidate branch.
 # `ncr`: weighted class counts for the right candidate branch.
-mutable struct BufferClass{M<:Classifier,R<:Unsigned,T<:Float}
+# `nsum`: sum of nc.
+# `node`: buffer node.
+mutable struct ClassificationBuffer{
+    L<:ClassificationLoss,
+    R<:Unsigned,
+    T<:AbstractFloat
+}
     Xf::Vector{T}
     yf::Vector{R}
     idxs::Vector{R}
-    wf::Vector{T}
     nc::Vector{T}
     ncl::Vector{T}
     ncr::Vector{T}
+    nsum::T
+    node::BufferNode{R,T}
 
-    function BufferClass{M,R,T}(
+    function ClassificationBuffer{L,R,T}(
         nobs::R,
-        nclasses::R
-    ) where {M<:Classifier,R<:Unsigned,T<:Float}
-        new{M,R,T}(
+        nclasses::R,
+        nfeats::R
+    ) where {L<:ClassificationLoss,R<:Unsigned,T<:AbstractFloat}
+        new{L,R,T}(
             Vector{T}(undef, nobs),
             Vector{R}(undef, nobs),
             Vector(one(R):nobs),
-            Vector{T}(undef, nobs),
             Vector{T}(undef, nclasses),
             Vector{T}(undef, nclasses),
-            Vector{T}(undef, nclasses)
+            Vector{T}(undef, nclasses),
+            zero(T),
+            BufferNode{R,T}(trues(nfeats), one(R):nobs, zero(R))
         )
     end
 end
 
-mutable struct BufferReg{M<:Regressor,R<:Unsigned,T<:Float}
+mutable struct RegressionBuffer{L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat}
     Xf::Vector{T}
     yf::Vector{T}
     idxs::Vector{R}
+    tsum::T
+    tssq::T
+    lsum::T
+    rsum::T
+    node::BufferNode{R,T}
 
-    function BufferReg{M,R,T}(
-        nobs::R
-    ) where {M<:Regressor,R<:Unsigned,T<:Float}
-        new{M,R,T}(
+    function RegressionBuffer{L,R,T}(
+        nobs::R,
+        nfeats::R
+    ) where {L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat}
+        new{L,R,T}(
             Vector{T}(undef, nobs),
             Vector{T}(undef, nobs),
-            Vector(one(R):nobs)
+            Vector(one(R):nobs),
+            zero(T),
+            zero(T),
+            zero(T),
+            zero(T),
+            BufferNode{R,T}(trues(nfeats), one(R):nobs, zero(R))
         )
     end
 end
+

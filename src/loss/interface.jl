@@ -1,0 +1,167 @@
+# ---------------------------------------------------------------------------- #
+#                               classification                                 #
+# ---------------------------------------------------------------------------- #
+"""
+    Gini <: ClassificationLoss
+
+Gini impurity, `1 - Σₖ pₖ²`, the default splitting rule of CART.
+
+Cheap — no transcendental functions — and in practice almost indistinguishable
+from [`Entropy`](@ref) in accuracy. Prefer it when fit time matters.
+"""
+struct Gini <: ClassificationLoss end
+
+"""
+    Entropy <: ClassificationLoss
+
+Shannon entropy, `-Σₖ pₖ log pₖ`, the splitting rule of C4.5 and ID3.
+
+Slightly more expensive than [`Gini`](@ref) — one logarithm per class per
+candidate split — and marginally more inclined to produce balanced trees.
+"""
+struct Entropy <: ClassificationLoss end
+
+"""
+    DKM <: ClassificationLoss
+
+The Dietterich-Kearns-Mansour impurity, `2√(p(1-p))`.
+
+Provably yields smaller trees than Gini or entropy for the same training
+accuracy, and like [`Hellinger`](@ref) it is less sensitive to class imbalance.
+Two-class problems only.
+"""
+struct DKM <: ClassificationLoss end
+
+"""
+    Twoing <: ClassificationLoss
+
+Breiman's twoing rule: at each node, choose the split that best separates the
+classes into two *superclasses*, scoring
+
+    (w_l·w_r / w²) · (Σₖ |p_{k,l} - p_{k,r}|)² / 4
+
+Unlike Gini and Entropy this looks at the two sides' distributions jointly
+rather than summing a per-side impurity, which makes it markedly better at
+finding splits that isolate a group of classes at once. It tends to produce more
+balanced, more interpretable trees on problems with many classes.
+
+Because the score is not an additive impurity, the improvement used for the
+`min_purity_increase` stopping rule is measured on the Gini scale, so that the
+parameter keeps a single meaning across every rule in the package.
+"""
+struct Twoing <: ClassificationLoss end
+
+"""
+    Hellinger <: ClassificationLoss
+
+Hellinger distance between the class-conditional distributions of the two
+branches (Cieslak & Chawla, 2008).
+
+Its defining property is *skew insensitivity*: the score normalises each class
+by that class's own total, so it does not degrade as the class ratio becomes
+extreme. On strongly imbalanced problems it routinely beats Gini and entropy,
+which are pulled towards the majority class.
+
+Two-class problems only — the distance is defined between a pair of
+distributions and has no canonical multiclass form. Fitting it to more than two
+classes throws an `ArgumentError` rather than returning a meaningless tree.
+"""
+struct Hellinger <: ClassificationLoss end
+
+"""
+    Tsallis <: ClassificationLoss
+
+Tsallis entropy of order q: (1 - ∑ᵢ pᵢ^q) / (q - 1).
+One-parameter family interpolating the two classical criteria:
+q -> 1 recovers Shannon entropy and q = 2 recovers the gini index.
+Concave (hence a valid impurity) for every q > 0.
+"""
+struct Tsallis{Q} <: ClassificationLoss end
+Tsallis(q::Real) = Tsallis{q}
+
+struct Renyi{Q} <: ClassificationLoss end
+Renyi(q::Real) = Renyi{q}
+
+# ---------------------------------------------------------------------------- #
+#                                regression                                    #
+# ---------------------------------------------------------------------------- #
+"""
+    Anova <: RegressionLoss
+
+Least-squares regression: node risk is the weighted sum of squared error about
+the node's mean, and a split is worth the error it removes. The default
+regression rule, and the `anova` method of R's `rpart`.
+
+Appropriate whenever the target is unbounded and roughly symmetric. For skewed,
+strictly positive targets prefer [`Gamma`](@ref); for counts, [`Poisson`](@ref);
+for targets with outliers, [`MAE`](@ref) or [`Huber`](@ref).
+"""
+struct Anova <: RegressionLoss end
+
+"""
+    FriedmanMSE <: RegressionLoss
+
+Friedman's mean-squared-error improvement score,
+
+    w_l·w_r·(μ_l - μ_r)² / (w_l + w_r)
+
+familiar from gradient boosting and from scikit-learn's `friedman_mse`.
+
+This is algebraically *identical* to the sum of squared error that
+[`Anova`](@ref) removes — the two select exactly the same splits and report
+exactly the same improvement. Its value is numerical: it is written in terms of
+the difference of the two group means rather than as a difference of two large
+squared sums, so it does not lose precision when the target has a large mean
+relative to its spread. That matters here, since the package accumulates in
+`Float32` by default.
+
+Prefer it over [`Anova`](@ref) when the target is large and tightly clustered,
+for example prices or populations.
+"""
+struct FriedmanMSE <: RegressionLoss end
+
+"""
+    Poisson <: RegressionLoss
+
+Poisson deviance, for count targets and for rates.
+
+The node's fitted parameter is a rate `λ = Σw·d / Σw·t`, where `d` is the event
+count and `t` the exposure — the observation time, population size, or area over
+which the events were counted. With no exposure column every `t` is one and the
+rate is simply the weighted mean count.
+
+Requires non-negative targets.
+"""
+struct Poisson <: RegressionLoss end
+
+"""
+    Gamma <: RegressionLoss
+
+Gamma deviance, for strictly positive, right-skewed targets whose variance grows
+with their mean — insurance claim sizes, durations, concentrations.
+
+Because the deviance depends on the target only through `y/μ`, the rule is
+scale-free: multiplying the whole target by a constant leaves the fitted tree
+unchanged. Least squares has no such property, and on skewed data it is pulled
+hard by the upper tail.
+
+Requires strictly positive targets.
+"""
+struct Gamma <: RegressionLoss end
+
+"""
+    Tweedie{P} <: RegressionLoss
+
+Tweedie deviance with variance power `P`, where `1 < P < 2`.
+
+The Tweedie family interpolates between [`Poisson`](@ref) at `P = 1` and
+[`Gamma`](@ref) at `P = 2`, and in that open interval it describes a
+compound-Poisson–gamma distribution: a point mass at zero plus a continuous
+positive part. That is the canonical model for pure premium, total claim cost
+per policy, rainfall totals, and any other quantity that is exactly zero much of
+the time and continuously distributed when it is not.
+
+Requires non-negative targets.
+"""
+struct Tweedie{P} <: RegressionLoss end
+Tweedie(p::Real) = Tweedie{p}
