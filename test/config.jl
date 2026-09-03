@@ -3,6 +3,8 @@ using Test
 using SoleDecisionTrees
 const SDT = SoleDecisionTrees
 
+using InteractiveUtils
+
 @test_nowarn SDT.DecisionTreeConfig(SDT.Classifier)
 InteractiveUtils.@code_warntype SDT.DecisionTreeConfig(SDT.Classifier)
 
