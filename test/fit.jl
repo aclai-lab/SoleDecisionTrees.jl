@@ -17,9 +17,9 @@ yr = boston.MedV
 Xr = select(boston, Not(:MedV))
 
 c_config = SDT.DecisionTreeConfig(Classifier)
-@test c_config isa SDT.DecisionTreeConfig{Classifier,UInt32,Float32,Entropy}
+@test c_config isa SDT.DecisionTreeConfig{Entropy,UInt32,Float32}
 r_config = SDT.DecisionTreeConfig(Regressor)
-@test r_config isa SDT.DecisionTreeConfig{Regressor,UInt32,Float32,Anova}
+@test r_config isa SDT.DecisionTreeConfig{Anova,UInt32,Float32}
 
 @test Xdf isa DataFrame
 @test y isa CategoricalArray
@@ -49,16 +49,14 @@ Xr64 = Matrix{Float64}(Xr)
 Xr32 = Matrix{Float32}(Xr)
 @test_nowarn SDT.fit(r_config, Xr32, yr)
 
-nobs, nfeats = SDT.check_data(X32, yc, names(Xdf))
+nobs, nfeats = SDT.check_data(Entropy, X32, yc, names(Xdf), string.(unique(yc)))
 @test nobs == 150
 @test nfeats == 4
 
 @code_warntype SDT.fit(c_config, Xdf, y);
 @report_opt SDT.fit(c_config, Xdf, y);
 
-
 @code_warntype SDT.fit(r_config, Xr, yr);
 @report_opt SDT.fit(r_config, Xr, yr);
 @btime SDT.fit(r_config, Xr, yr);
-# 5.073 μs (44 allocations: 35.10 KiB)
-# 5.398 μs (44 allocations: 27.41 KiB)
+

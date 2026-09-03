@@ -14,9 +14,11 @@ println("Julia version: ", VERSION)
 
 test_suites = [
     ("Sort Helpers", ["sort.jl"]),
+    ("Config", ["config.jl"]),
     ("Fit", ["fit.jl"]),
     ("Decision Tree Structures", ["data_structures.jl"]),
     ("Decision Tree Classifier", ["decisiontree.jl"]),
+    ("Loss", ["loss.jl"]),
 ]
 
 @testset "SoleDecisionTrees.jl" begin

@@ -360,9 +360,9 @@ d = SDT.DecisionTreeConfig(
     min_purity_increase=0.0
 )
 @btime SDT.fit(d, X_train, y_train; vnames);
-# 645.477 μs (454 allocations: 45.76 KiB)
+# 656.674 μs (454 allocations: 45.79 KiB)
 @btime build_tree(y_train, X_train; rng=Xoshiro(11));
-# 632.191 μs (487 allocations: 42.73 KiB)
+# 644.120 μs (487 allocations: 42.73 KiB)
 
 d = SDT.DecisionTreeConfig(
     SDT.Regressor;

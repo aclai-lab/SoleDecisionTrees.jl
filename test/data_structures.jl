@@ -24,13 +24,14 @@ c_config = SDT.DecisionTreeConfig(Classifier)
 @test_nowarn SDT.DecisionTreeConfig(Classifier)
 
 # ---------------------------------------------------------------------------- #
-@code_warntype SDT.ClassificationBuffer{Classifier,UInt32,Float32}(0x00002710,0x000003e8);
-@report_opt SDT.ClassificationBuffer{Classifier,UInt32,Float32}(0x00002710,0x000003e8);
-@btime SDT.ClassificationBuffer{Classifier,UInt32,Float32}(0x00002710,0x000003e8);
-# 386.605 ns (22 allocations: 168.62 KiB)
+@code_warntype SDT.ClassificationBuffer{Entropy,UInt32,Float32}(0x00002710, 0x000003e8, 0x00000004);
+make_cbuf(n, k, f) = SDT.ClassificationBuffer{Entropy,UInt32,Float32}(n, k, f)
+@report_opt make_cbuf(0x00002710, 0x000003e8, 0x00000004)
+@btime SDT.ClassificationBuffer{Entropy,UInt32,Float32}(0x00002710, 0x000003e8, 0x00000004);
 
-@code_warntype SDT.RegressionBuffer{Regressor,UInt32,Float32}(0x00002710);
-@report_opt SDT.RegressionBuffer{Regressor,UInt32,Float32}(0x00002710);
-@btime SDT.RegressionBuffer{Regressor,UInt32,Float32}(0x00002710);
+@code_warntype SDT.RegressionBuffer{Anova,UInt32,Float32}(0x00002710, 0x00000004);
+make_rbuf(n, f) = SDT.RegressionBuffer{Anova,UInt32,Float32}(n, f)
+@report_opt make_rbuf(0x00002710, 0x00000004)
+@btime SDT.RegressionBuffer{Anova,UInt32,Float32}(0x00002710, 0x00000004);
 # 206.858 ns (16 allocations: 156.69 KiB)
 # 197.679 ns (13 allocations: 156.59 KiB) unused args undefined

@@ -101,7 +101,7 @@ function split!(
     end
 
     best_purity = typemin(T)
-    best_gain = typemin(T)
+    # best_gain = typemin(T)
     best_feature = zero(R)
     threshold_lo = threshold_hi = first(X)
 
@@ -136,19 +136,19 @@ function split!(
 
             if lo - 1 ≥ config.min_samples_leaf &&
                     nsamples - (lo - 1) ≥ config.min_samples_leaf
-                purity = L()(buffer.ncl, buffer.ncr, nl, nr)
+                purity = nodescore(L, buffer.ncl, buffer.ncr, nl, nr)
                 if purity > best_purity + eps(T)
                     threshold_lo = last_f
                     threshold_hi = curr_f
                     best_purity = purity
-                    best_gain = gain(
-                        L(),
-                        purity,
-                        buffer.ncl,
-                        buffer.ncr,
-                        nl,
-                        nr
-                    )
+                    # best_gain = gain(
+                    #     L(),
+                    #     purity,
+                    #     buffer.ncl,
+                    #     buffer.ncr,
+                    #     nl,
+                    #     nr
+                    # )
                     best_feature = feature
                 end
             end
@@ -178,7 +178,7 @@ function split!(
     end
 
     @inbounds if (
-        best_gain + node.impurity < config.min_purity_increase * nt
+        best_purity + node.impurity < config.min_purity_increase * nt
     )
         nodes[node.node_id] =
             Node(R(prediction), node.depth, node.impurity)

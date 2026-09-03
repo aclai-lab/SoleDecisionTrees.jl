@@ -68,7 +68,8 @@ end
 # ---------------------------------------------------------------------------- #
 #                            split loss functions                              #
 # ---------------------------------------------------------------------------- #
-@inline (::Gini)(
+@inline nodescore(
+    ::Type{Gini},
     ncl::Vector{T},
     ncr::Vector{T},
     nl::T,
@@ -76,7 +77,8 @@ end
 ) where {T<:AbstractFloat} =
     -(nl * noderisk(Gini, ncl, nl) + nr * noderisk(Gini, ncr, nr))
 
-@inline (::Entropy)(
+@inline nodescore(
+    ::Type{Entropy},
     ncl::Vector{T},
     ncr::Vector{T},
     nl::T,
@@ -84,7 +86,8 @@ end
 ) where {T<:AbstractFloat} =
     -(nl * noderisk(Entropy, ncl, nl) + nr * noderisk(Entropy, ncr, nr))
 
-@inline (::DKM)(
+@inline nodescore(
+    ::Type{DKM},
     ncl::Vector{T},
     ncr::Vector{T},
     nl::T,
@@ -92,20 +95,23 @@ end
 ) where {T<:AbstractFloat} =
     -(nl * noderisk(DKM, ncl, nl) + nr * noderisk(DKM, ncr, nr))
 
-@inline (::Twoing)(
+@inline nodescore(
+    ::Type{Twoing},
     ncl::Vector{T},
     ncr::Vector{T},
     nl::T,
     nr::T
 ) where {T<:AbstractFloat} = twoing(ncl, ncr, nl, nr)
 
-@inline (::Hellinger)(
+@inline nodescore(
+    ::Type{Hellinger},
     ncl::Vector{T},
     ncr::Vector{T},
     _, _
 ) where {T<:AbstractFloat} = hellinger(ncl, ncr)
 
-@inline (::Tsallis{Q})(
+@inline nodescore(
+    ::Type{Tsallis{Q}},
     ncl::Vector{T},
     ncr::Vector{T},
     nl::T,
@@ -113,7 +119,8 @@ end
 ) where {Q,T<:AbstractFloat} = 
     -(nl * noderisk(Tsallis{Q}, ncl, nl) + nr * noderisk(Tsallis{Q}, ncr, nr))
 
-@inline (::Renyi{Q})(
+@inline nodescore(
+    ::Type{Renyi{Q}},
     ncl::Vector{T},
     ncr::Vector{T},
     nl::T,
@@ -153,34 +160,34 @@ function hellinger(
     return a * a + b * b
 end
 
-# ---------------------------------------------------------------------------- #
-#                            split gain functions                              #
-# ---------------------------------------------------------------------------- #
-# a split loss ranks the candidate splits of a node, so only the ordering it
-# induces matters. the gain is added to the node impurity instead, to obtain the
-# decrease that `min_purity_increase` is compared against, so it has to live on
-# the impurity scale.
+# # ---------------------------------------------------------------------------- #
+# #                            split gain functions                              #
+# # ---------------------------------------------------------------------------- #
+# # a split loss ranks the candidate splits of a node, so only the ordering it
+# # induces matters. the gain is added to the node impurity instead, to obtain the
+# # decrease that `min_purity_increase` is compared against, so it has to live on
+# # the impurity scale.
 
-# an additive impurity scores a split as minus its weighted child impurity,
-# which is already the decrease the split buys: the gain is the score itself.
-@inline gain(
-    ::L,
-    score::T,
-    ::Vector{T},
-    ::Vector{T},
-    ::T,
-    ::T
-) where {L<:ClassificationLoss,T<:AbstractFloat} = score
+# # an additive impurity scores a split as minus its weighted child impurity,
+# # which is already the decrease the split buys: the gain is the score itself.
+# @inline gain(
+#     ::L,
+#     score::T,
+#     ::Vector{T},
+#     ::Vector{T},
+#     ::T,
+#     ::T
+# ) where {L<:ClassificationLoss,T<:AbstractFloat} = score
 
-# twoing and hellinger score on a scale of their own — a class separation and a
-# distance, neither an impurity — so their gain reverts to gini, the impurity
-# they already report per node. that keeps one meaning for
-# `min_purity_increase` across every rule in the package.
-@inline gain(
-    ::Union{Twoing,Hellinger},
-    ::T,
-    ncl::Vector{T},
-    ncr::Vector{T},
-    nl::T,
-    nr::T
-) where {T<:AbstractFloat} = -(nl * noderisk(Gini, ncl, nl) + nr * noderisk(Gini, ncr, nr))
+# # twoing and hellinger score on a scale of their own — a class separation and a
+# # distance, neither an impurity — so their gain reverts to gini, the impurity
+# # they already report per node. that keeps one meaning for
+# # `min_purity_increase` across every rule in the package.
+# @inline gain(
+#     ::Union{Twoing,Hellinger},
+#     ::T,
+#     ncl::Vector{T},
+#     ncr::Vector{T},
+#     nl::T,
+#     nr::T
+# ) where {T<:AbstractFloat} = -(nl * noderisk(Gini, ncl, nl) + nr * noderisk(Gini, ncr, nr))

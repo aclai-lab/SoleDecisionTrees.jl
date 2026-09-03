@@ -9,18 +9,18 @@ const SDT = SoleDecisionTrees
 @test_nowarn SDT.DecisionTreeConfig(SDT.Regressor)
 @code_warntype SDT.DecisionTreeConfig(SDT.Regressor)
 
-@test_nowarn SDT.DecisionTreeConfig(SDT.Gini)
-@code_warntype SDT.DecisionTreeConfig(SDT.Gini)
+@test_nowarn SDT.DecisionTreeConfig(SDT.Classifier, SDT.Gini)
+@code_warntype SDT.DecisionTreeConfig(SDT.Classifier, SDT.Gini)
 
-@test_nowarn SDT.DecisionTreeConfig(SDT.Anova)
-@code_warntype SDT.DecisionTreeConfig(SDT.Anova)
+@test_nowarn SDT.DecisionTreeConfig(SDT.Regressor, SDT.Anova)
+@code_warntype SDT.DecisionTreeConfig(SDT.Regressor, SDT.Anova)
 
 d = SDT.DecisionTreeConfig(SDT.Classifier, SDT.Gini)
 @test d isa SDT.DecisionTreeConfig{SDT.Gini}
 @code_warntype SDT.DecisionTreeConfig(SDT.Classifier, SDT.Gini)
 
-d = SDT.DecisionTreeConfig(SDT.Anova)
-@code_warntype SDT.DecisionTreeConfig(SDT.Anova)
+d = SDT.DecisionTreeConfig(SDT.Regressor, SDT.Anova)
+@code_warntype SDT.DecisionTreeConfig(SDT.Regressor, SDT.Anova)
 
 @test_nowarn SDT.DecisionTreeConfig(
     SDT.Classifier;
