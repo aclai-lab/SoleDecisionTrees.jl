@@ -11,6 +11,8 @@ using StatsBase: countmap
 using CategoricalArrays
 using DataFrames
 
+using Satisfiability: Z3, sat!, @satvariable, BoolExpr, ∨, ∧, ¬, value
+
 # ---------------------------------------------------------------------------- #
 #                                   types                                      #
 # ---------------------------------------------------------------------------- #
@@ -53,5 +55,23 @@ include("decisiontrees/split_classification.jl")
 include("decisiontrees/split_regression.jl")
 include("decisiontrees/fit.jl")
 include("decisiontrees/apply.jl")
+
+# ---------------------------------------------------------------------------- #
+#                        SAT-based decision tree learning                      #
+# ---------------------------------------------------------------------------- #
+# a second learning strategy alongside the heuristic one above: instead of
+# growing the tree greedily from an impurity search, it asks a SAT solver
+# for a tree that is provably optimal (`SATConfig`), or for one that is
+# grown greedily and only calls the solver on small terminal regions
+# (`HybridConfig`). both reuse `DecisionGraph`, `Node` and `apply` as-is --
+# see `decisiontrees/sat/decode.jl` for how the two strategies share a
+# single graph representation.
+export SATConfig, HybridConfig, SATOptimal, SATHybrid
+include("decisiontrees/sat/types.jl")
+include("decisiontrees/sat/tree_skeleton.jl")
+include("decisiontrees/sat/encode.jl")
+include("decisiontrees/sat/decode.jl")
+include("decisiontrees/sat/fit.jl")
+include("decisiontrees/sat/apply.jl")
 
 end

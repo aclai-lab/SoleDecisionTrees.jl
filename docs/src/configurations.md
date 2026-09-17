@@ -10,6 +10,15 @@ CurrentModule = SoleDecisionTrees
 SoleDecisionTrees.DecisionTreeClassifier
 ```
 
+## SAT-Based and Hybrid Learning
+
+```@docs
+SoleDecisionTrees.SATConfig
+SoleDecisionTrees.HybridConfig
+SoleDecisionTrees.SATOptimal
+SoleDecisionTrees.SATHybrid
+```
+
 ## Getters
 
 ```@docs

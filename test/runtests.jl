@@ -19,6 +19,7 @@ test_suites = [
     ("Decision Tree Structures", ["data_structures.jl"]),
     ("Decision Tree Classifier", ["decisiontree.jl"]),
     ("Loss", ["loss.jl"]),
+    ("SAT-Based and Hybrid Decision Trees", ["sat.jl"]),
 ]
 
 @testset "SoleDecisionTrees.jl" begin
