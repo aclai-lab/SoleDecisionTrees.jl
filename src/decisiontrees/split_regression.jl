@@ -2,10 +2,10 @@
 #                                   utils                                      #
 # ---------------------------------------------------------------------------- #
 function summarize!(
-    buffer::RegressionBuffer{L,R,T},
+    buffer::RegressionBuffer{L,T},
     y::Vector{T},
     nsamples::Int
-) where {L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat}
+) where {L<:RegressionLoss,T<:AbstractFloat}
     @inbounds for (i, r) in enumerate(buffer.node.region)
         buffer.yf[i] = y[buffer.idxs[r]]
     end
@@ -23,11 +23,11 @@ end
 # ---------------------------------------------------------------------------- #
 function split!(
     nodes::MetaGraph,
-    config::DecisionTreeConfig{L,R,T},
+    config::DecisionTreeSetup{L,T},
     buffer::RegressionBuffer,
     X::Matrix{T},
     y::Vector{T}
-) where {L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat}
+) where {L<:RegressionLoss,T<:AbstractFloat}
     node = buffer.node
     nsamples = length(node.region)
     summarize!(buffer, y, nsamples)
@@ -47,7 +47,7 @@ function split!(
     end
 
     best_purity = typemin(T)
-    best_feature = zero(R)
+    best_feature = 0
     best_gain = zero(T)
     threshold_lo = threshold_hi = first(X) # zero(T)
 
@@ -92,7 +92,7 @@ function split!(
                     threshold_lo = last_f
                     threshold_hi = curr_f
                     best_purity = purity
-                    best_feature = R(feature)
+                    best_feature = feature
                 end
             end
 

@@ -16,10 +16,10 @@ boston = dataset("MASS", "Boston")
 yr = boston.MedV
 Xr = select(boston, Not(:MedV))
 
-c_config = SDT.DecisionTreeConfig(Classifier)
-@test c_config isa SDT.DecisionTreeConfig{Entropy,UInt32,Float32}
-r_config = SDT.DecisionTreeConfig(Regressor)
-@test r_config isa SDT.DecisionTreeConfig{Anova,UInt32,Float32}
+c_config = SDT.DecisionTreeSetup(Classifier)
+@test c_config isa SDT.DecisionTreeSetup{Entropy,UInt32,Float32}
+r_config = SDT.DecisionTreeSetup(Regressor)
+@test r_config isa SDT.DecisionTreeSetup{Anova,UInt32,Float32}
 
 @test Xdf isa DataFrame
 @test y isa CategoricalArray

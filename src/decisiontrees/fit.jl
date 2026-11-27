@@ -1,19 +1,19 @@
 # ---------------------------------------------------------------------------- #
 #                              input preparation                               #
 # ---------------------------------------------------------------------------- #
-# map categorical labels onto unsigned integer of type `R`
+# map categorical labels onto integers
 # sort classlabels
-function assign(::Type{R}, y::AbstractVector{S}) where {R,S}
+function assign(y::AbstractVector{S}) where {S}
     classlabels = sort!(unique(y))
-    dict = Dict{S,R}(v => i for (i, v) in enumerate(classlabels))
+    dict = Dict{S,Int}(v => i for (i, v) in enumerate(classlabels))
     return string.(classlabels), [dict[t] for t in y]
 end
 
 # compute class-balancing weights for the encoded labels `y`.
 function balance_weights(
     ::Type{T},
-    y::Vector{R}
-) where {R,T<:AbstractFloat}
+    y::Vector{Int}
+) where {T<:AbstractFloat}
     counts = countmap(y)
     nclasses = length(counts)
     n = length(y)
@@ -34,11 +34,11 @@ end
 function check_data(
     ::Type{L},
     X::Matrix{T},
-    y::Vector{R},
+    y::Vector{Int},
     vnames::Vector{String},
     classlabels::Vector{String}
-) where {L<:ClassificationLoss,R,T<:AbstractFloat}
-    nobs, nfeats = R.(size(X))
+) where {L<:ClassificationLoss,T<:AbstractFloat}
+    nobs, nfeats = size(X)
     nclasses = length(classlabels)
 
     @assert length(y) == nobs "X and y dimension mismatch."
@@ -51,13 +51,12 @@ function check_data(
 end
 
 function check_data(
-    ::Type{R},
     ::Type{L},
     X::Matrix{T},
     y::Vector{T},
     vnames::Vector{String}
-) where {L<:RegressionLoss,R,T<:AbstractFloat}
-    nobs, nfeats = R.(size(X))
+) where {L<:RegressionLoss,T<:AbstractFloat}
+    nobs, nfeats = size(X)
     @assert length(y) == nobs "X and y dimension mismatch."
     @assert length(vnames) == nfeats "X and vnames dimension mismatch."
 
@@ -76,8 +75,8 @@ end
 
 function check_missing(
     X::Matrix{T},
-    y::Vector{<:Union{R,T}}
-) where {R,T<:AbstractFloat}
+    y::Vector{<:Union{Int,T}}
+) where {T<:AbstractFloat}
     isinvalid(v) =
         ismissing(v) || isnothing(v) || (v isa AbstractFloat && isnan(v))
 
@@ -91,31 +90,30 @@ end
 @inline defaultnames(n::Int) = ["V$i" for i in 1:n]
 
 function init(
-    root::BufferNode{R,T}
-) where {R,T}
-    return make_tree_graph(R,T),
-        Tuple{BufferNode{R,T},R,Symbol}[(root, one(R), :root)],
-        zero(R)
+    root::BufferNode{T}
+) where {T<:AbstractFloat}
+    return make_tree_graph(T),
+        Tuple{BufferNode{Int,T},Int,Symbol}[(root, 1, :root)], 0
 end
 
 # ---------------------------------------------------------------------------- #
 #                      decision tree classification fit                        #
 # ---------------------------------------------------------------------------- #
 function fit(
-    config::DecisionTreeConfig{L,R,T},
+    config::DecisionTreeSetup{L,T},
     X::Matrix{T},
-    y::Vector{R};
+    y::Vector{Int};
     w::Vector{T}=balance_weights(T, y),
     vnames::Vector{String}=defaultnames(size(X, 2)),
     classlabels::Vector{String}
-) where {L<:ClassificationLoss,R<:UInt32,T<:AbstractFloat}
+) where {L<:ClassificationLoss,T<:AbstractFloat}
     nobs, nfeats = check_data(L, X, y, vnames, classlabels)
-    buffer = ClassificationBuffer{L,R,T}(nobs, R(length(classlabels)), nfeats)
+    buffer = ClassificationBuffer{L,T}(nobs, length(classlabels), nfeats)
     nodes, stack, id = init(buffer.node)
 
     @inbounds while length(stack) > 0
         buffer.node, parent, side = pop!(stack)
-        buffer.node.node_id = id += one(R)
+        buffer.node.node_id = id += 1
 
         is_node = split!(nodes, config, buffer, X, y, w, classlabels)
 
@@ -128,22 +126,22 @@ function fit(
         end
     end
 
-    return DecisionGraph{L,R,T}(nodes, GraphConfig(vnames, classlabels))
+    return DecisionGraph{L,T}(nodes, GraphConfig(vnames, classlabels))
 end
 
 function fit(
-    config::DecisionTreeConfig{L,R,T},
+    config::DecisionTreeSetup{L,T},
     X::Matrix{T},
     y::Vector{T};
     vnames::Vector{String}=defaultnames(size(X, 2))
-) where {L<:RegressionLoss,R<:UInt32,T<:AbstractFloat}
-    nobs, nfeats = check_data(R, L, X, y, vnames)
-    buffer = RegressionBuffer{L,R,T}(nobs, nfeats)
+) where {L<:RegressionLoss,T<:AbstractFloat}
+    nobs, nfeats = check_data(L, X, y, vnames)
+    buffer = RegressionBuffer{L,T}(nobs, nfeats)
     nodes, stack, id = init(buffer.node)
 
     @inbounds while length(stack) > 0
         buffer.node, parent, side = pop!(stack)
-        buffer.node.node_id = id += one(R)
+        buffer.node.node_id = id += 1
 
         is_node = split!(nodes, config, buffer, X, y)
 
@@ -156,16 +154,16 @@ function fit(
         end
     end
 
-    return DecisionGraph{L,R,T}(nodes, GraphConfig(vnames))
+    return DecisionGraph{L,T}(nodes, GraphConfig(vnames))
 end
 
 @inline fit(
-    config::DecisionTreeConfig{L,R,T},
+    config::DecisionTreeSetup{L,T},
     X::AbstractMatrix,
     y::AbstractVector{<:CLabel};
     kwargs...
-) where {L<:ClassificationLoss,R<:UInt32,T<:AbstractFloat} = begin
-    classlabels, y_coded = assign(R, y)
+) where {L<:ClassificationLoss,T<:AbstractFloat} = begin
+    classlabels, y_coded = assign(y)
     fit(
         config,
         X isa Matrix{T} ? X : Matrix{T}(X),
@@ -176,29 +174,29 @@ end
 end
 
 @inline fit(
-    config::DecisionTreeConfig{L,R,T},
+    config::DecisionTreeSetup{L,T},
     Xdf::AbstractDataFrame,
     y::AbstractVector;
     vnames=names(Xdf),
     kwargs...
-) where {L<:ClassificationLoss,R<:UInt32,T<:AbstractFloat} = begin
-    classlabels, y_coded = assign(R, y)
+) where {L<:ClassificationLoss,T<:AbstractFloat} = begin
+    classlabels, y_coded = assign(y)
     fit(config, Matrix{T}(Xdf), y_coded; vnames, classlabels, kwargs...)
 end
 
 @inline fit(
-    config::DecisionTreeConfig{L,R,T},
+    config::DecisionTreeSetup{L,T},
     X::AbstractMatrix,
     y::AbstractVector;
     kwargs...
-) where {L<:RegressionLoss,R,T<:AbstractFloat} =
+) where {L<:RegressionLoss,T<:AbstractFloat} =
     fit(config, X isa Matrix{T} ? X : Matrix{T}(X), Vector{T}(y); kwargs...)
 
 @inline fit(
-    config::DecisionTreeConfig{L,R,T},
+    config::DecisionTreeSetup{L,T},
     Xdf::AbstractDataFrame,
     y::AbstractVector;
     vnames=names(Xdf),
     kwargs...
-) where {L<:RegressionLoss,R,T<:AbstractFloat} =
+) where {L<:RegressionLoss,T<:AbstractFloat} =
     fit(config, Matrix{T}(Xdf), Vector{T}(y); vnames, kwargs...)

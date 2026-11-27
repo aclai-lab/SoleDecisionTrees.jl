@@ -2,11 +2,11 @@
 #                                   utils                                      #
 # ---------------------------------------------------------------------------- #
 @inline function gatherfeature!(
-    buffer::ClassificationBuffer{L,R,T},
+    buffer::ClassificationBuffer{L,T},
     X::Matrix{T},
-    region::UnitRange{R},
+    region::UnitRange{Int},
     feature::Integer
-) where {L,R<:Unsigned,T<:AbstractFloat}
+) where {L,T<:AbstractFloat}
     fill!(buffer.ncl, zero(T))
     buffer.ncr[:] = buffer.nc
     @inbounds for (i,r) in enumerate(region)
@@ -16,11 +16,11 @@
 end
 
 @inline function gatherfeature!(
-    buffer::RegressionBuffer{L,R,T},
+    buffer::RegressionBuffer{L,T},
     X::Matrix{T},
-    region::UnitRange{R},
+    region::UnitRange{Int},
     feature::Integer
-) where {L,R<:Unsigned,T<:AbstractFloat}
+) where {L,T<:AbstractFloat}
     @inbounds for (i,r) in enumerate(region)
         buffer.Xf[i] = X[buffer.idxs[r], feature]
     end
@@ -29,22 +29,22 @@ end
 
 @inline function partition!(
     Xf::Vector{T},
-    idxs::Vector{R},
+    idxs::Vector{Int},
     pivot::T,
-    region::UnitRange{R}
-)::R where {R<:Unsigned,T<:AbstractFloat}
-    i, j = zero(R), R(length(region)) + one(R)
-    r = first(region) - one(R)
+    region::UnitRange{Int}
+)::Int where {T<:AbstractFloat}
+    i, j = zero(Int), Int(length(region)) + 1
+    r = first(region) - 1
 
     @inbounds while true
-        i += one(R)
+        i += 1
         while Xf[i] ≤ pivot
-            i += one(R)
+            i += 1
         end
 
-        j -= one(R)
+        j -= 1
         while Xf[j] > pivot
-            j -= one(R)
+            j -= 1
         end
 
         i ≥ j && return j
@@ -55,10 +55,10 @@ end
 end
 
 function summarize!(
-    buffer::ClassificationBuffer{L,R,T},
-    y::Vector{R},
+    buffer::ClassificationBuffer{L,T},
+    y::Vector{Int},
     w::Vector{T}
-) where {L,R<:Unsigned,T<:AbstractFloat}
+) where {L,T<:AbstractFloat}
     fill!(buffer.nc, zero(T))
     @inbounds for i in buffer.node.region
         idx = y[buffer.idxs[i]]
@@ -72,13 +72,13 @@ end
 # ---------------------------------------------------------------------------- #
 function split!(
     nodes::MetaGraph,
-    config::DecisionTreeConfig{L,R,T},
-    buffer::ClassificationBuffer{L,R,T},
+    config::DecisionTreeSetup{L,T},
+    buffer::ClassificationBuffer{L,T},
     X::Matrix{T},
-    y::Vector{R},
+    y::Vector{Int},
     w::Vector{T},
     classlabels::Vector{String}
-) where {L<:ClassificationLoss,R<:Unsigned,T<:AbstractFloat}
+) where {L<:ClassificationLoss,T<:AbstractFloat}
     node = buffer.node
     nsamples = length(node.region)
     summarize!(buffer, y, w)
@@ -95,14 +95,14 @@ function split!(
         buffer.nc[prediction] == nt
     )
         nodes[node.node_id] =
-            Node(R(prediction), node.depth, node.impurity)
+            Node(prediction, node.depth, node.impurity)
 
         return false
     end
 
     best_purity = typemin(T)
     # best_gain = typemin(T)
-    best_feature = zero(R)
+    best_feature = 0
     threshold_lo = threshold_hi = first(X)
 
     for feature in eachindex(node.features)
@@ -113,7 +113,7 @@ function split!(
             buffer.yf[i] = y[buffer.idxs[r]]
         end
 
-        hi = zero(R)
+        hi = 0
         nl, nr = zero(T), nt
         last_f = first(buffer.Xf)
 
@@ -181,7 +181,7 @@ function split!(
         best_purity + node.impurity < config.min_purity_increase * nt
     )
         nodes[node.node_id] =
-            Node(R(prediction), node.depth, node.impurity)
+            Node(prediction, node.depth, node.impurity)
 
         return false
     else
@@ -200,7 +200,7 @@ function split!(
         )
 
         nodes[node.node_id] = Node(
-            R(best_feature),
+            best_feature,
             threshold,
             node.depth,
             node.impurity

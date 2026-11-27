@@ -40,7 +40,7 @@ X_test = SX.get_X(dt, :test)
 X_test = Matrix(hcat(X_test...))
 y_test = Vector(get_y(dt, :test)[1])
 
-d = SDT.DecisionTreeConfig(
+d = SDT.DecisionTreeSetup(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
@@ -52,7 +52,7 @@ w = ones(Float32, length(y_train))
 @btime DecisionTree.build_tree(y_train, X_train);
 # 26.005 μs (131 allocations: 11.81 KiB)
 
-d = SDT.DecisionTreeConfig(
+d = SDT.DecisionTreeSetup(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
@@ -92,7 +92,7 @@ for seed in 1:100
     local X_test = Matrix(hcat(X_test...))
     local y_test = Vector(get_y(dt, :test)[1])
 
-    local d = SDT.DecisionTreeConfig(
+    local d = SDT.DecisionTreeSetup(
         SDT.Classifier;
         min_samples_leaf=1,
         min_samples_split=2,
@@ -142,7 +142,7 @@ X_test = SX.get_X(dt, :test)
 X_test = Matrix(hcat(X_test...))
 y_test = Vector(get_y(dt, :test)[1])
 
-d = SDT.DecisionTreeConfig(
+d = SDT.DecisionTreeSetup(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
@@ -155,7 +155,7 @@ SDT.fit(d, X_train, y_train; w, vnames);
 @btime build_tree(y_train, X_train; rng=Xoshiro(11));
 # # 41.872 ms (4915 allocations: 584.26 KiB)
 
-d = SDT.DecisionTreeConfig(
+d = SDT.DecisionTreeSetup(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
@@ -200,7 +200,7 @@ for seed in 1:100
     local X_test = Matrix(hcat(X_test...))
     local y_test = Vector(get_y(dt, :test)[1])
 
-    local d = SDT.DecisionTreeConfig(
+    local d = SDT.DecisionTreeSetup(
         SDT.Classifier;
         min_samples_leaf=1,
         min_samples_split=2,
@@ -250,7 +250,7 @@ X_test = SX.get_X(dt, :test)
 X_test = Matrix(hcat(X_test...))
 y_test = Vector(get_y(dt, :test)[1])
 
-d = SDT.DecisionTreeConfig(
+d = SDT.DecisionTreeSetup(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
@@ -262,7 +262,7 @@ w = ones(Float32, length(y_train))
 @btime build_tree(y_train, X_train; rng=Xoshiro(11));
 # 153.694 μs (333 allocations: 22.56 KiB)
 
-d = SDT.DecisionTreeConfig(
+d = SDT.DecisionTreeSetup(
     SDT.Classifier;
     min_samples_leaf=1,
     min_samples_split=2,
@@ -302,7 +302,7 @@ for seed in 1:100
     local X_test = Matrix(hcat(X_test...))
     local y_test = Vector(get_y(dt, :test)[1])
 
-    local d = SDT.DecisionTreeConfig(
+    local d = SDT.DecisionTreeSetup(
         SDT.Classifier;
         min_samples_leaf=1,
         min_samples_split=2,
@@ -353,7 +353,7 @@ X_test = SX.get_X(dt, :test)
 X_test = Matrix(hcat(X_test...))
 y_test = Vector(get_y(dt, :test)[1])
 
-d = SDT.DecisionTreeConfig(
+d = SDT.DecisionTreeSetup(
     SDT.Regressor;
     min_samples_leaf=5,
     min_samples_split=2,
@@ -364,7 +364,7 @@ d = SDT.DecisionTreeConfig(
 @btime build_tree(y_train, X_train; rng=Xoshiro(11));
 # 644.120 μs (487 allocations: 42.73 KiB)
 
-d = SDT.DecisionTreeConfig(
+d = SDT.DecisionTreeSetup(
     SDT.Regressor;
     min_samples_leaf=5,
     min_samples_split=2,
@@ -403,7 +403,7 @@ for seed in 1:100
     local X_test = Matrix(hcat(X_test...))
     local y_test = Vector(get_y(dt, :test)[1])
 
-    local d = SDT.DecisionTreeConfig(
+    local d = SDT.DecisionTreeSetup(
         SDT.Regressor;
         min_samples_leaf=5,
         min_samples_split=2,
