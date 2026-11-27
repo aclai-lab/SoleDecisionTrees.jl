@@ -37,6 +37,15 @@ InteractiveUtils.@code_warntype SDT.DecisionTreeSetup(
     min_samples_split=2,
     min_purity_increase=0.0
 )
+
+# ---------------------------------------------------------------------------------------- #
+#                                          types                                           #
+# ---------------------------------------------------------------------------------------- #
+c_setup = SDT.DecisionTreeSetup(Classifier)
+@test c_setup isa SDT.DecisionTreeSetup{Entropy,Float32}
+r_setup = SDT.DecisionTreeSetup(Regressor)
+@test r_setup isa SDT.DecisionTreeSetup{Anova,Float32}
+
 # ---------------------------------------------------------------------------------------- #
 #                                        check_loss                                        #
 # ---------------------------------------------------------------------------------------- #

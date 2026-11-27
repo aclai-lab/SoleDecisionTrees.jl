@@ -26,6 +26,9 @@ abstract type AbstractLoss end
 abstract type ClassificationLoss <: AbstractLoss end
 abstract type RegressionLoss <: AbstractLoss end
 
+abstract type AbstractSoleStruct end
+abstract type AbstractSoleModel end
+
 include("utils/sort.jl")
 
 # ---------------------------------------------------------------------------- #

@@ -1,48 +1,36 @@
 # ---------------------------------------------------------------------------- #
-#                                    utils                                     #
+#                        decision tree, graph version                          #
 # ---------------------------------------------------------------------------- #
-struct GraphConfig <: AbstractConfig
+mutable struct DecisionGraph{L,T} <: AbstractSoleStruct
+    graph::MetaGraph
     featurenames::Vector{String}
     classlabels::Vector{String}
 
-    GraphConfig(
+    @inline DecisionGraph{L,T}(
+        graph::MetaGraph,
         featurenames::Vector{String},
         classlabels::Vector{String}
-    ) = new(featurenames, classlabels)
+    ) where {L<:AbstractLoss,T<:AbstractFloat} = new{L,T}(graph, featurenames, classlabels)
 
-    GraphConfig(
-        featurenames::Vector{String}
-    ) = new(featurenames, String[])
-
-    GraphConfig() = new(String[], String[])
-end
-
-# ---------------------------------------------------------------------------- #
-#                        decision tree, graph version                          #
-# ---------------------------------------------------------------------------- #
-mutable struct DecisionGraph{L,R,T} # <: SM.AbstractModel{S}
-    graph::MetaGraph
-    config::GraphConfig
-
-    function DecisionGraph{L,R,T}(
+    @inline DecisionGraph{L,T}(
         graph::MetaGraph,
-        config::GraphConfig=GraphConfig()
-    ) where {L,R,T}
-        new{L,R,T}(graph, config)
-    end
+        featurenames::Vector{String}
+    ) where {L<:AbstractLoss,T<:AbstractFloat} = new{L,T}(graph, featurenames, String[])
+
+    @inline DecisionGraph{L,T}(
+        graph::MetaGraph
+    ) where {L<:AbstractLoss,T<:AbstractFloat} = new{L,T}(graph, String[], String[])
 end
 
 # ---------------------------------------------------------------------------- #
 #                              graph initializer                               #
 # ---------------------------------------------------------------------------- #
 # initialize the empty graph a tree will be grown into
-@inline make_tree_graph(
-    ::Type{R},
-    ::Type{T}
-) where {R<:Unsigned,T<:AbstractFloat} = MetaGraph(
-    Graph{R}();
-    label_type=R,
-    vertex_data_type=Node{R,T},
-    edge_data_type=Symbol,
-    graph_data="decision tree",
-)
+@inline make_tree_graph(::Type{T}) where {T<:AbstractFloat} =
+    MetaGraph(
+        Graph{Int}();
+        label_type=Int,
+        vertex_data_type=Node{T},
+        edge_data_type=Symbol,
+        graph_data="decision tree",
+    )

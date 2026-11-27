@@ -2,10 +2,10 @@
 #                             apply graph walking                              #
 # ---------------------------------------------------------------------------- #
 function apply(
-    tree::MetaGraph{R,G},
-    v::R,
+    tree::MetaGraph{G},
+    v::Int,
     instance::SubArray{T, 1}
-) where {R<:Unsigned,T<:AbstractFloat,G<:SimpleGraph}
+) where {G<:SimpleGraph,T<:AbstractFloat}
     while length(tree.graph.fadjlist[v]) > 1 
         dir = instance[tree[v].feature] < tree[v].threshold ?
             1 : 2
@@ -17,13 +17,13 @@ end
 
 function apply(
     ::Type{L},
-    tree::MetaGraph{R,G},
+    tree::MetaGraph{G},
     X::Matrix{T}
-) where {L<:ClassificationLoss,R<:Unsigned,T<:AbstractFloat,G<:SimpleGraph}
-    predictions = Vector{R}(undef, size(X,1))
+) where {L<:ClassificationLoss,G<:SimpleGraph,T<:AbstractFloat}
+    predictions = Vector{Int}(undef, size(X,1))
 
     for i in axes(X, 1)
-        predictions[i] = R(apply(tree, one(R), @view X[i, :]))
+        predictions[i] = apply(tree, one(R), @view X[i, :])
     end
 
     return predictions
@@ -31,17 +31,17 @@ end
 
 function apply(
     ::Type{L},
-    tree::MetaGraph{R,G},
+    tree::MetaGraph{G},
     X::Matrix{T}
-) where {L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat,G<:SimpleGraph}
+) where {L<:RegressionLoss,G<:SimpleGraph,T<:AbstractFloat}
     predictions = Vector{T}(undef, size(X,1))
 
     for i in axes(X, 1)
-        predictions[i] = apply(tree,  one(R), @view X[i,:])
+        predictions[i] = apply(tree,  1, @view X[i,:])
     end
 
     return predictions
 end
 
-@inline apply(d::DecisionGraph{L,R,T}, args...) where{L,R,T} =
+@inline apply(d::DecisionGraph{L,T}, args...) where{L,T} =
     apply(L, d.graph, args...)

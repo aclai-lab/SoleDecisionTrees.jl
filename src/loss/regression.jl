@@ -54,27 +54,27 @@ end
 # ---------------------------------------------------------------------------- #
 function riskterm(
     ::Union{Type{Anova},Type{FriedmanMSE}},
-    buffer::RegressionBuffer{L,R,T},
+    buffer::RegressionBuffer{L,T},
     i::Int
-) where {L<:RegressionLoss,R,T}
+) where {L<:RegressionLoss,T}
     y = buffer.yf[i]
     return y * y
 end
 
 function riskterm(
     ::Type{Gamma},
-    buffer::RegressionBuffer{L,R,T},
+    buffer::RegressionBuffer{L,T},
     i::Int
-) where {L<:RegressionLoss,R,T<:AbstractFloat}
+) where {L<:RegressionLoss,T<:AbstractFloat}
     y = buffer.yf[i]
     return y > zero(T) ? log(y) : zero(T)
 end
 
 function riskterm(
     ::Type{Tweedie{P}},
-    buffer::RegressionBuffer{L,R,T},
+    buffer::RegressionBuffer{L,T},
     i::Int
-) where {P,L<:RegressionLoss,R,T<:AbstractFloat}
+) where {P,L<:RegressionLoss,T<:AbstractFloat}
     y = buffer.yf[i]
     e = oftype(y, 2) - oftype(y, P)
     return y > zero(T) ? y^e : zero(T)

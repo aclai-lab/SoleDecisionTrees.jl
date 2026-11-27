@@ -1,50 +1,50 @@
 # ---------------------------------------------------------------------------- #
 #                               Node constructs                                #
 # ---------------------------------------------------------------------------- #
-struct Node{R<:Unsigned,T<:AbstractFloat}
-    feature::R
+struct Node{T<:AbstractFloat}
+    feature::Int
     threshold::T
-    depth::R
+    depth::Int
     impurity::T
     outcome::T
 
     function Node(
-        best_feature::R,
+        best_feature::Int,
         threshold::T,
-        depth::R,
+        depth::Int,
         impurity::T
-    ) where {R<:Unsigned,T<:AbstractFloat}
-        new{R,T}(best_feature, threshold, depth, impurity)
+    ) where {T<:AbstractFloat}
+        new{T}(best_feature, threshold, depth, impurity)
     end
 
     function Node(
-        value::Union{R,T},
-        depth::R,
+        value::Real,
+        depth::Int,
         impurity::T
-    ) where {R<:Unsigned,T<:AbstractFloat}
-        new{R,T}(zero(R), zero(T), depth, impurity, T(value))
+    ) where {T<:AbstractFloat}
+        new{T}(0, 0, depth, impurity, value)
     end
 end
 
 # ---------------------------------------------------------------------------- #
-mutable struct BufferNode{R<:Unsigned,T<:AbstractFloat}
-    depth::R
-    region::UnitRange{R}
+mutable struct BufferNode{T<:AbstractFloat}
+    depth::Int
+    region::UnitRange{Int}
     features::BitVector
     impurity::T
-    node_id::R
-    split_at::R
-    l::BufferNode{R,T}
-    r::BufferNode{R,T}
+    node_id::Int
+    split_at::Int
+    l::BufferNode{T}
+    r::BufferNode{T}
 
-    function BufferNode{R,T}(
+    function BufferNode{T}(
         features::BitVector,
-        region::UnitRange{R},
+        region::UnitRange{Int},
         depth::Integer,
-        node_id::Integer=one(R),
-        impurity::AbstractFloat=0.0,
-    ) where {R<:Unsigned,T<:AbstractFloat}
-        new{R,T}(
+        node_id::Integer=1,
+        impurity::T=zero(T),
+    ) where {T<:AbstractFloat}
+        new{T}(
             depth,
             region,
             features,
@@ -57,14 +57,14 @@ end
 # ---------------------------------------------------------------------------- #
 #                                   utils                                      #
 # ---------------------------------------------------------------------------- #
-function fork!(node::BufferNode{R,T}) where {R,T}
+function fork!(node::BufferNode{T}) where {T<:AbstractFloat}
     ind = node.split_at
     region = node.region
     features = node.features
     d = node.depth + 1
 
-    node.l = BufferNode{R,T}(features, region[1:ind], d)
-    node.r = BufferNode{R,T}(features, region[ind+1:end], d)
+    node.l = BufferNode{T}(features, region[1:ind], d)
+    node.r = BufferNode{T}(features, region[ind+1:end], d)
 
     return nothing
 end
