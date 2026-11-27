@@ -52,7 +52,7 @@ include("loss/regression.jl")
 export fit, apply
 include("decisiontrees/split_classification.jl")
 include("decisiontrees/split_regression.jl")
-include("decisiontrees/fit.jl")
+include("decisiontrees/soledecisiontree.jl")
 include("decisiontrees/apply.jl")
 
 end
