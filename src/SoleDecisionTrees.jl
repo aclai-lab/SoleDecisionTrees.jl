@@ -34,14 +34,15 @@ include("utils/sort.jl")
 export DecisionGraph
 include("graph.jl")
 
+export Gini, Entropy, DKM, Twoing, Hellinger, Tsallis, Renyi,
+    Anova, FriedmanMSE, Poisson, Gamma, Tweedie
+include("loss/interface.jl")
+
 export DecisionTreeSetup, Classifier, Regressor
 include("decisiontrees/setup.jl")
 include("decisiontrees/node.jl")
 include("decisiontrees/buffer.jl")
 
-export Gini, Entropy, DKM, Twoing, Hellinger, Tsallis, Renyi,
-    Anova, FriedmanMSE, Poisson, Gamma, Tweedie
-include("loss/interface.jl")
 include("loss/classification.jl")
 include("loss/regression.jl")
 

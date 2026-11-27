@@ -1,25 +1,21 @@
-# ---------------------------------------------------------------------------- #
-#                              input preparation                               #
-# ---------------------------------------------------------------------------- #
-function check_loss(loss::Type{L}, ::Type{T}) where {L<:AbstractLoss,T}
-    return  if loss <: Tsallis
-        loss === Tsallis ? Tsallis(T(2.5)) : Tsallis{T(first(loss.parameters))}
-    elseif loss <: Renyi
-        loss === Renyi ? Renyi(T(2.5)) : Renyi{T(first(loss.parameters))}
-    elseif loss <: Tweedie
-        loss === Tweedie ? Tweedie(T(1.5)) : Tweedie{T(first(loss.parameters))}
-    else
-        loss
-    end
-end
+# ---------------------------------------------------------------------------------------- #
+#                                    input preparation                                     #
+# ---------------------------------------------------------------------------------------- #
+@inline check_loss(loss::Type{L}, ::Type{T}) where {L<:Tsallis,T} =
+    loss === Tsallis ? Tsallis(T(2.5)) : Tsallis{T(first(loss.parameters))}
 
-# ---------------------------------------------------------------------------- #
-#                       decision tree config struct                            #
-# ---------------------------------------------------------------------------- #
-struct DecisionTreeSetup{
-    L<:AbstractLoss,
-    T<:AbstractFloat
-} <: AbstractConfig
+@inline check_loss(loss::Type{L}, ::Type{T}) where {L<:Renyi,T} =
+    loss === Renyi ? Renyi(T(2.5)) : Renyi{T(first(loss.parameters))}
+
+@inline check_loss(loss::Type{L}, ::Type{T}) where {L<:Tweedie,T} =
+    loss === Tweedie ? Tweedie(T(1.5)) : Tweedie{T(first(loss.parameters))}
+
+@inline check_loss(loss::Type{L}, ::Type{T}) where {L<:AbstractLoss,T} = loss
+
+# ---------------------------------------------------------------------------------------- #
+#                             decision tree config struct                                  #
+# ---------------------------------------------------------------------------------------- #
+struct DecisionTreeSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
     max_depth::Int
     min_samples_leaf::Int
     min_samples_split::Int
@@ -56,9 +52,9 @@ end
 ) where{M<:AbstractMethod,L<:AbstractLoss} =
     DecisionTreeSetup{L}(; kwargs...)
 
-# ---------------------------------------------------------------------------- #
-#                                 Base.show                                    #
-# ---------------------------------------------------------------------------- #
+# ---------------------------------------------------------------------------------------- #
+#                                       Base.show                                          #
+# ---------------------------------------------------------------------------------------- #
 @inline Base.show(io::IO, ::DecisionTreeSetup{L,T}) where {L,T} =
     print(io, "DecisionTreeSetup{$L,$T}(loss=:", L, ")")    
 
