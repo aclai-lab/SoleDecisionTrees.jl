@@ -8,7 +8,7 @@ struct SoleDecisionTree{L<:AbstractLoss,T<:AbstractFloat} <: AbstractSoleModel
     @inline SoleDecisionTree(
         setup::DecisionTreeSetup{L,T},
         graph::DecisionGraph{L,T}  
-    ) where {L<:ClassificationLoss,T<:AbstractFloat} = new{L,T}(setup, graph)
+    ) where {L<:AbstractLoss,T<:AbstractFloat} = new{L,T}(setup, graph)
 end
 
 function SoleDecisionTree(
@@ -84,7 +84,7 @@ end
     y::Vector{Int};
     w::Vector{T}=balance_weights(T, y),
     vnames::Vector{String}=defaultnames(size(X, 2)),
-    classlabels::Vector{String}=assign(y)
+    classlabels::Vector{String}=string.(sort!(unique(y)))
 ) where {L<:ClassificationLoss,T<:AbstractFloat} =
     SoleDecisionTree(setup, X, y, w, vnames, classlabels)
 

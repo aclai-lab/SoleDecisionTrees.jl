@@ -5,7 +5,6 @@ const SDT = SoleDecisionTrees
 using BenchmarkTools
 using RDatasets
 using CategoricalArrays
-# using JET
 using InteractiveUtils
 
 iris_df = dataset("datasets", "iris")
@@ -58,9 +57,7 @@ nobs, nfeats = SDT.check_data(Entropy, X32, yc, names(Xdf), string.(unique(yc)))
 @test nfeats == 4
 
 InteractiveUtils.@code_warntype SDT.SoleDecisionTree(c_setup32, Xdf, y);
-@report_opt SDT.SoleDecisionTree(c_setup32, Xdf, y);
-
 InteractiveUtils.@code_warntype SDT.SoleDecisionTree(r_setup32, Xr, yr);
-@report_opt SDT.SoleDecisionTree(r_setup32, Xr, yr);
+
 @btime SDT.SoleDecisionTree(r_setup32, Xr, yr);
 
