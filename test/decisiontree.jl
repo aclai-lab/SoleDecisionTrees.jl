@@ -3,9 +3,6 @@ using Test
 using SoleDecisionTrees
 const SDT = SoleDecisionTrees
 
-using SoleXplorer
-const SX = SoleXplorer
-
 using BenchmarkTools
 using RDatasets
 using DataFrames
