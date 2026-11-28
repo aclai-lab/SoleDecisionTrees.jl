@@ -30,7 +30,10 @@ function split!(
         return 0
     end
 
+    # `best_purity` ranks candidate splits on the loss's own scale; `best_gain`
+    # is the same split's score on the impurity scale, for `min_purity_increase`
     best_purity = typemin(T)
+    best_gain = typemin(T)
     best_feature = 0
     threshold_lo = threshold_hi = first(X)
 
@@ -70,6 +73,7 @@ function split!(
                     threshold_lo = last_f
                     threshold_hi = curr_f
                     best_purity = purity
+                    best_gain = gain(L, purity, buffer.ncl, buffer.ncr, nl, nr)
                     best_feature = feature
                 end
             end
@@ -98,9 +102,7 @@ function split!(
         end
     end
 
-    @inbounds if (
-        best_purity + impurity < config.min_purity_increase * nt
-    )
+    @inbounds if (best_gain + impurity < config.min_purity_increase * nt)
         nodes[id] = Node(prediction, node.depth, impurity)
 
         return 0

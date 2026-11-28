@@ -160,34 +160,34 @@ function hellinger(
     return a * a + b * b
 end
 
-# # ---------------------------------------------------------------------------------------- #
-# #                            split gain functions                              #
-# # ---------------------------------------------------------------------------------------- #
-# # a split loss ranks the candidate splits of a node, so only the ordering it
-# # induces matters. the gain is added to the node impurity instead, to obtain the
-# # decrease that `min_purity_increase` is compared against, so it has to live on
-# # the impurity scale.
+# ---------------------------------------------------------------------------------------- #
+#                                  split gain functions                                    #
+# ---------------------------------------------------------------------------------------- #
+# a split loss ranks the candidate splits of a node, so only the ordering it
+# induces matters. the gain is added to the node impurity instead, to obtain the
+# decrease that `min_purity_increase` is compared against, so it has to live on
+# the impurity scale.
 
-# # an additive impurity scores a split as minus its weighted child impurity,
-# # which is already the decrease the split buys: the gain is the score itself.
-# @inline gain(
-#     ::L,
-#     score::T,
-#     ::Vector{T},
-#     ::Vector{T},
-#     ::T,
-#     ::T
-# ) where {L<:ClassificationLoss,T<:AbstractFloat} = score
+# an additive impurity scores a split as minus its weighted child impurity,
+# which is already the decrease the split buys: the gain is the score itself.
+@inline gain(
+    ::Type{L},
+    score::T,
+    ::Vector{T},
+    ::Vector{T},
+    ::T,
+    ::T
+) where {L<:ClassificationLoss,T<:AbstractFloat} = score
 
-# # twoing and hellinger score on a scale of their own — a class separation and a
-# # distance, neither an impurity — so their gain reverts to gini, the impurity
-# # they already report per node. that keeps one meaning for
-# # `min_purity_increase` across every rule in the package.
-# @inline gain(
-#     ::Union{Twoing,Hellinger},
-#     ::T,
-#     ncl::Vector{T},
-#     ncr::Vector{T},
-#     nl::T,
-#     nr::T
-# ) where {T<:AbstractFloat} = -(nl * noderisk(Gini, ncl, nl) + nr * noderisk(Gini, ncr, nr))
+# twoing and hellinger score on a scale of their own — a class separation and a
+# distance, neither an impurity — so their gain reverts to gini, the impurity
+# they already report per node. that keeps one meaning for
+# `min_purity_increase` across every rule in the package.
+@inline gain(
+    ::Union{Type{Twoing},Type{Hellinger}},
+    ::T,
+    ncl::Vector{T},
+    ncr::Vector{T},
+    nl::T,
+    nr::T
+) where {T<:AbstractFloat} = nodescore(Gini, ncl, ncr, nl, nr)

@@ -278,3 +278,23 @@ end
         end
     end
 end
+
+# ---------------------------------------------------------------------------------------- #
+#                               min_purity_increase stopping                               #
+# ---------------------------------------------------------------------------------------- #
+# on pure noise no split buys a meaningful impurity decrease, so every rule must
+# stop at the root. twoing and hellinger score splits on a scale of their own;
+# this guards that their stopping rule is still measured as an impurity decrease.
+@testset "min_purity_increase stops on noise" begin
+    rng = Xoshiro(3)
+    X = randn(rng, 2000, 5)
+    y = rand(rng, 1:2, 2000)
+
+    for L in (SDT.Gini, SDT.Entropy, SDT.DKM, SDT.Twoing, SDT.Hellinger)
+        d = SDT.DecisionTreeSetup(
+            SDT.Classifier, L; max_depth=12, min_purity_increase=0.01
+        )
+        sdt = SDT.SoleDecisionTree(d, X, y)
+        @test nv(sdt.graph.graph) == 1
+    end
+end

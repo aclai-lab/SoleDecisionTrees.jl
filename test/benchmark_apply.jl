@@ -132,5 +132,3 @@ for r in RESULTS
         fmt_t(r.dt_t), r.dt_t / r.nrows, r.dt_alloc, fmt_mem(r.dt_mem),
         r.dt_t / r.sdt_t, fmt_t(r.walk_t))
 end
-println()
-println("DT/SDT > 1 means SoleDecisionTrees is faster. Times are medians.")

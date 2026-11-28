@@ -65,6 +65,9 @@ which are pulled towards the majority class.
 Two-class problems only — the distance is defined between a pair of
 distributions and has no canonical multiclass form. Fitting it to more than two
 classes throws an `ArgumentError` rather than returning a meaningless tree.
+
+As with [`Twoing`](@ref), the score is not an impurity, so the improvement used
+for the `min_purity_increase` stopping rule is measured on the Gini scale.
 """
 struct Hellinger <: ClassificationLoss end
 
