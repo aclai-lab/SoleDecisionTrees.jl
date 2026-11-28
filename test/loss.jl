@@ -9,9 +9,9 @@ using DataFrames
 using Random
 import DecisionTree as DT
 
-# ---------------------------------------------------------------------------- #
-#                                   helpers                                    #
-# ---------------------------------------------------------------------------- #
+# ---------------------------------------------------------------------------------------- #
+#                                         helpers                                          #
+# ---------------------------------------------------------------------------------------- #
 # shuffled holdout split
 function holdout(X, y; train_ratio=0.7, rng=Xoshiro(42))
     idxs = randperm(rng, length(y))
@@ -48,18 +48,16 @@ Base.@kwdef mutable struct Stats
     label_ties::Int = 0
 end
 
-"""
-Walk a DecisionTree.jl tree and a SoleDecisionTree side by side and record any
-difference in `stats` that tie-breaking cannot explain.
+# Walk a DecisionTree.jl tree and a SoleDecisionTree side by side and record any
+# difference in `stats` that tie-breaking cannot explain.
 
-DecisionTree.jl visits features in a random order and labels classes in order of
-first appearance, while SoleDecisionTrees visits features in index order and
-sorts the labels. So two splits with the same score (or two classes with the
-same count) can be resolved differently without either tree being wrong.
-- equal split, or a different split with the same partition: recurse
-- different split, same score, different partition: both are optimal, stop here
-- different leaf label: the class counts at that leaf must be tied
-"""
+# DecisionTree.jl visits features in a random order and labels classes in order of
+# first appearance, while SoleDecisionTrees visits features in index order and
+# sorts the labels. So two splits with the same score (or two classes with the
+# same count) can be resolved differently without either tree being wrong.
+# - equal split, or a different split with the same partition: recurse
+# - different split, same score, different partition: both are optimal, stop here
+# - different leaf label: the class counts at that leaf must be tied
 function compare_trees!(stats, dtn, g, v, X, y, rows, classlabels, dtloss)
     dt_leaf, sdt_leaf = dtn isa DT.Leaf, sdt_isleaf(g, v)
 
@@ -72,7 +70,8 @@ function compare_trees!(stats, dtn, g, v, X, y, rows, classlabels, dtloss)
             dt_idx = findfirst(==(dtn.majority), classlabels)
             sdt_idx = Int(g[v].outcome)
             counts[dt_idx] == counts[sdt_idx] == maximum(counts) ?
-                (stats.label_ties += 1) : push!(stats.errors, "leaf label mismatch, counts=$counts")
+                (stats.label_ties += 1) :
+                push!(stats.errors, "leaf label mismatch, counts=$counts")
         end
         return
     end
@@ -116,7 +115,8 @@ end
 
 function compare_trees(dt, sdt, X, y, classlabels, dtloss)
     s = Stats()
-    compare_trees!(s, dt.node, sdt.graph.graph, 1, X, y, collect(eachindex(y)), classlabels, dtloss)
+    compare_trees!(
+        s, dt.node, sdt.graph.graph, 1, X, y, collect(eachindex(y)), classlabels, dtloss)
     return s
 end
 
@@ -133,30 +133,42 @@ function load(name)
     return Matrix{Float64}(Xdf), y, String.(names(Xdf))
 end
 
-# ---------------------------------------------------------------------------- #
-#                                config test                                   #
-# ---------------------------------------------------------------------------- #
+# ---------------------------------------------------------------------------------------- #
+#                                      config test                                         #
+# ---------------------------------------------------------------------------------------- #
 @testset "loss functions parameters" begin
-    @test SDT.DecisionTreeSetup(SDT.Classifier) isa SDT.DecisionTreeSetup{SDT.Entropy}
-    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Entropy) isa SDT.DecisionTreeSetup{SDT.Entropy}
-    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Gini) isa SDT.DecisionTreeSetup{SDT.Gini}
-    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.DKM) isa SDT.DecisionTreeSetup{SDT.DKM}
-    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Twoing) isa SDT.DecisionTreeSetup{SDT.Twoing}
-    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Hellinger) isa SDT.DecisionTreeSetup{SDT.Hellinger}
+    @test SDT.DecisionTreeSetup(SDT.Classifier) isa
+        SDT.DecisionTreeSetup{SDT.Entropy}
+    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Entropy) isa
+        SDT.DecisionTreeSetup{SDT.Entropy}
+    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Gini) isa
+        SDT.DecisionTreeSetup{SDT.Gini}
+    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.DKM) isa
+        SDT.DecisionTreeSetup{SDT.DKM}
+    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Twoing) isa
+        SDT.DecisionTreeSetup{SDT.Twoing}
+    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Hellinger) isa
+        SDT.DecisionTreeSetup{SDT.Hellinger}
 
-    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tsallis) isa SDT.DecisionTreeSetup{SDT.Tsallis{2.5f0}}
-    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tsallis(1.0)) isa SDT.DecisionTreeSetup{SDT.Tsallis{1.0f0}}
+    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tsallis) isa
+        SDT.DecisionTreeSetup{SDT.Tsallis{2.5f0}}
+    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tsallis(1.0)) isa
+        SDT.DecisionTreeSetup{SDT.Tsallis{1.0f0}}
 
-    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Renyi) isa SDT.DecisionTreeSetup{SDT.Renyi{2.5f0}}
-    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Renyi(1.0)) isa SDT.DecisionTreeSetup{SDT.Renyi{1.0f0}}
+    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Renyi) isa
+        SDT.DecisionTreeSetup{SDT.Renyi{2.5f0}}
+    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Renyi(1.0)) isa
+        SDT.DecisionTreeSetup{SDT.Renyi{1.0f0}}
 
-    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tweedie) isa SDT.DecisionTreeSetup{SDT.Tweedie{1.5f0}}
-    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tweedie(1.0)) isa SDT.DecisionTreeSetup{SDT.Tweedie{1.0f0}}
+    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tweedie) isa
+        SDT.DecisionTreeSetup{SDT.Tweedie{1.5f0}}
+    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tweedie(1.0)) isa
+        SDT.DecisionTreeSetup{SDT.Tweedie{1.0f0}}
 end
 
-# ---------------------------------------------------------------------------- #
-#                     settings, datasets and losses to test                    #
-# ---------------------------------------------------------------------------- #
+# ---------------------------------------------------------------------------------------- #
+#                           settings, datasets and losses to test                          #
+# ---------------------------------------------------------------------------------------- #
 const SETTINGS = [
     # DecisionTree.jl defaults
     ("DecisionTree", (; min_samples_leaf=1, min_samples_split=2, min_purity_increase=0.0)),
@@ -184,9 +196,9 @@ const SDT_LOSSES = [
 # DKM and Hellinger are two-class only
 twoclass_only(L) = L === SDT.DKM || L === SDT.Hellinger
 
-# ---------------------------------------------------------------------------- #
-#                   SoleDecisionTrees vs DecisionTree.jl                       #
-# ---------------------------------------------------------------------------- #
+# ---------------------------------------------------------------------------------------- #
+#                         SoleDecisionTrees vs DecisionTree.jl                             #
+# ---------------------------------------------------------------------------------------- #
 @testset "SoleDecisionTrees vs DecisionTree.jl" begin
     for name in DATASETS
         X, y, vnames = load(name)
@@ -232,15 +244,14 @@ twoclass_only(L) = L === SDT.DKM || L === SDT.Hellinger
 
                 dt_acc = accuracy(DT.apply_tree(dt, X_test), y_test)
                 sdt_acc = accuracy(classlabels[SDT.apply(sdt, X_test)], y_test)
-                @info "$name / $setting / $L" dt_acc sdt_acc s.splits s.leaves s.split_ties s.label_ties
             end
         end
     end
 end
 
-# ---------------------------------------------------------------------------- #
-#                 losses without a DecisionTree.jl counterpart                 #
-# ---------------------------------------------------------------------------- #
+# ---------------------------------------------------------------------------------------- #
+#                       losses without a DecisionTree.jl counterpart                       #
+# ---------------------------------------------------------------------------------------- #
 @testset "SoleDecisionTrees-only losses" begin
     for name in DATASETS
         X, y, vnames = load(name)
