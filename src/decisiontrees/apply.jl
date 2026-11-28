@@ -1,14 +1,13 @@
-# ---------------------------------------------------------------------------- #
-#                             apply graph walking                              #
-# ---------------------------------------------------------------------------- #
+# ---------------------------------------------------------------------------------------- #
+#                                  apply graph walking                                     #
+# ---------------------------------------------------------------------------------------- #
 function apply(
     tree::MetaGraph{<:Integer,<:SimpleGraph},
     v::Int,
     instance::SubArray{T, 1}
 ) where {T<:AbstractFloat}
     while length(tree.graph.fadjlist[v]) > 1 
-        dir = instance[tree[v].feature] < tree[v].threshold ?
-            1 : 2
+        dir = instance[tree[v].feature] < tree[v].threshold ? 1 : 2
         v = tree.graph.fadjlist[v][dir+1]
     end
 
