@@ -20,7 +20,8 @@ function split!(
         config.min_samples_leaf * 2 > nsamples ||
         config.min_samples_split > nsamples ||
         config.max_depth ≤ node.depth ||
-        impurity < nsamples * eps(T)
+        impurity < nsamples * eps(T) ||
+        isconstant(buffer.yf, nsamples)
     )
         nodes[id] = Node(prediction, node.depth, impurity)
         return 0
@@ -121,6 +122,18 @@ end
 # ---------------------------------------------------------------------------------------- #
 #                                         utils                                            #
 # ---------------------------------------------------------------------------------------- #
+# true when the first `n` targets are all equal, i.e. the node is pure. this is
+# checked exactly rather than through `impurity`, because `tssq - tsum²/n` carries
+# a rounding error that grows with the targets' magnitude (three samples of 21.9
+# give 2.3e-13, not 0), so no fixed tolerance can tell a pure node apart.
+@inline function isconstant(yf::Vector{T}, n::Int) where {T<:AbstractFloat}
+    y1 = yf[1]
+    @inbounds for i in 2:n
+        yf[i] == y1 || return false
+    end
+    return true
+end
+
 function summarize!(
     buffer::RegressionBuffer{L,T},
     node::BufferNode,

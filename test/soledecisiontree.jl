@@ -70,4 +70,4 @@ InteractiveUtils.@code_warntype SDT.SoleDecisionTree(r_setup32, Xr, yr);
 # 945.330 μs (402 allocations: 88.22 KiB)
 # 931.942 μs (401 allocations: 88.19 KiB)
 # 946.915 μs (314 allocations: 81.88 KiB)
-
+# 934.826 μs (314 allocations: 81.88 KiB)
