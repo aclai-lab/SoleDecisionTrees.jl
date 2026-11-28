@@ -21,21 +21,21 @@ function SoleDecisionTree(
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     nobs, nfeats = check_data(L, X, y, vnames, classlabels)
     buffer = ClassificationBuffer{L,T}(nobs, length(classlabels))
-    node = BufferNode{T}(trues(nfeats), 1:nobs, 0)
-    nodes, stack, id = init(node)
+    node = BufferNode(0, 1:nobs, trues(nfeats))
+    nodes, stack, id = init(T, node)
 
-    @inbounds while length(stack) > 0
+    @inbounds while !isempty(stack)
         node, parent, side = pop!(stack)
-        node.node_id = id += 1
+        id += 1
 
-        is_node = split!(nodes, setup, buffer, node, X, y, w, classlabels)
+        split_at = split!(nodes, setup, buffer, node, id, X, y, w, classlabels)
 
         nodes[parent, id] = side
 
-        if is_node
-            fork!(node)
-            push!(stack, (node.r, id, :right))
-            push!(stack, (node.l, id, :left))
+        if split_at > 0
+            l, r = fork(node, split_at)
+            push!(stack, (r, id, :right))
+            push!(stack, (l, id, :left))
         end
     end
 
@@ -53,21 +53,19 @@ function SoleDecisionTree(
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     nobs, nfeats = check_data(L, X, y, vnames)
     buffer = RegressionBuffer{L,T}(nobs)
-    node = BufferNode{T}(trues(nfeats), 1:nobs, 0)
-    nodes, stack, id = init(node)
+    node = BufferNode(0, 1:nobs, trues(nfeats))
+    nodes, stack, id = init(T, node)
 
-    @inbounds while length(stack) > 0
+    @inbounds while !isempty(stack)
         node, parent, side = pop!(stack)
-        node.node_id = id += 1
-
-        is_node = split!(nodes, setup, buffer, node, X, y)
-
+        id += 1
+        split_at = split!(nodes, setup, buffer, node, id, X, y)
         nodes[parent, id] = side
 
-        if is_node
-            fork!(node)
-            push!(stack, (node.r, id, :right))
-            push!(stack, (node.l, id, :left))
+        if split_at > 0
+            l, r = fork(node, split_at)
+            push!(stack, (r, id, :right))
+            push!(stack, (l, id, :left))
         end
     end
 
@@ -171,10 +169,7 @@ function assign(y::AbstractVector{S}) where {S}
 end
 
 # compute class-balancing weights for the encoded labels `y`.
-function balance_weights(
-    ::Type{T},
-    y::Vector{Int}
-) where {T<:AbstractFloat}
+function balance_weights(::Type{T}, y::Vector{Int}) where {T<:AbstractFloat}
     counts = countmap(y)
     nclasses = length(counts)
     n = length(y)
@@ -183,10 +178,7 @@ function balance_weights(
     return [target / k for (_, k) in counts]
 end
 
-function balance_weights(
-    ::Type{T},
-    y::AbstractVector{S}
-) where {S,T<:AbstractFloat}
+function balance_weights(::Type{T}, y::AbstractVector{S}) where {S,T<:AbstractFloat}
     _, y_coded = assign(y)
     counts = countmap(y_coded)
     nclasses = length(counts)
@@ -247,10 +239,7 @@ function check_data(
     return nobs, nfeats
 end
 
-function check_missing(
-    X::Matrix{T},
-    y::Vector{<:Union{Int,T}}
-) where {T<:AbstractFloat}
+function check_missing(X::Matrix{T}, y::Vector{<:Union{Int,T}}) where {T<:AbstractFloat}
     isinvalid(v) =
         ismissing(v) || isnothing(v) || (v isa AbstractFloat && isnan(v))
 
@@ -263,9 +252,6 @@ end
 
 @inline defaultnames(n::Int) = ["V$i" for i in 1:n]
 
-function init(
-    root::BufferNode{T}
-) where {T<:AbstractFloat}
-    return make_tree_graph(T),
-        Tuple{BufferNode{T},Int,Symbol}[(root, 1, :root)], 0
-end
+@inline init(::Type{T}, root::BufferNode) where {T<:AbstractFloat} =
+    make_tree_graph(T), Tuple{BufferNode,Int,Symbol}[(root, 1, :root)], 0
+

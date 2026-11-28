@@ -1,6 +1,6 @@
-# ---------------------------------------------------------------------------- #
-#                               Node constructs                                #
-# ---------------------------------------------------------------------------- #
+# ---------------------------------------------------------------------------------------- #
+#                                     Node constructs                                      #
+# ---------------------------------------------------------------------------------------- #
 struct Node{T<:AbstractFloat}
     feature::Int
     threshold::T
@@ -26,45 +26,22 @@ struct Node{T<:AbstractFloat}
     end
 end
 
-# ---------------------------------------------------------------------------- #
-mutable struct BufferNode{T<:AbstractFloat}
+# ---------------------------------------------------------------------------------------- #
+#                                       Buffer Node                                        #
+# ---------------------------------------------------------------------------------------- #
+struct BufferNode
     depth::Int
     region::UnitRange{Int}
     features::BitVector
-    impurity::T
-    node_id::Int
-    split_at::Int
-    l::BufferNode{T}
-    r::BufferNode{T}
-
-    function BufferNode{T}(
-        features::BitVector,
-        region::UnitRange{Int},
-        depth::Integer,
-        node_id::Integer=1,
-        impurity::T=zero(T),
-    ) where {T<:AbstractFloat}
-        new{T}(
-            depth,
-            region,
-            features,
-            node_id,
-            impurity
-        )
-    end
 end
 
-# ---------------------------------------------------------------------------- #
-#                                   utils                                      #
-# ---------------------------------------------------------------------------- #
-function fork!(node::BufferNode{T}) where {T<:AbstractFloat}
-    ind = node.split_at
-    region = node.region
-    features = node.features
+# ---------------------------------------------------------------------------------------- #
+#                                         utils                                            #
+# ---------------------------------------------------------------------------------------- #
+function fork(node::BufferNode, split_at::Int)
     d = node.depth + 1
+    l = BufferNode(d, node.region[1:split_at], node.features)
+    r = BufferNode(d, node.region[split_at+1:end], node.features)
 
-    node.l = BufferNode{T}(features, region[1:ind], d)
-    node.r = BufferNode{T}(features, region[ind+1:end], d)
-
-    return nothing
+    return l, r
 end

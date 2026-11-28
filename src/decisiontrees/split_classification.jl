@@ -1,81 +1,12 @@
-# ---------------------------------------------------------------------------- #
-#                                   utils                                      #
-# ---------------------------------------------------------------------------- #
-@inline function gatherfeature!(
-    buffer::ClassificationBuffer{L,T},
-    X::Matrix{T},
-    region::UnitRange{Int},
-    feature::Integer
-) where {L,T<:AbstractFloat}
-    fill!(buffer.ncl, zero(T))
-    buffer.ncr[:] = buffer.nc
-    @inbounds for (i,r) in enumerate(region)
-        buffer.Xf[i] = X[buffer.idxs[r], feature]
-    end
-    return nothing
-end
-
-@inline function gatherfeature!(
-    buffer::RegressionBuffer{L,T},
-    X::Matrix{T},
-    region::UnitRange{Int},
-    feature::Integer
-) where {L,T<:AbstractFloat}
-    @inbounds for (i,r) in enumerate(region)
-        buffer.Xf[i] = X[buffer.idxs[r], feature]
-    end
-    return nothing
-end
-
-@inline function partition!(
-    Xf::Vector{T},
-    idxs::Vector{Int},
-    pivot::T,
-    region::UnitRange{Int}
-)::Int where {T<:AbstractFloat}
-    i, j = zero(Int), Int(length(region)) + 1
-    r = first(region) - 1
-
-    @inbounds while true
-        i += 1
-        while Xf[i] ≤ pivot
-            i += 1
-        end
-
-        j -= 1
-        while Xf[j] > pivot
-            j -= 1
-        end
-
-        i ≥ j && return j
-
-        Xf[i], Xf[j] = Xf[j], Xf[i]
-        idxs[r+i], idxs[r+j] = idxs[r+j], idxs[r+i]
-    end
-end
-
-function summarize!(
-    buffer::ClassificationBuffer{L,T},
-    node::BufferNode{T},
-    y::Vector{Int},
-    w::Vector{T}
-) where {L,T<:AbstractFloat}
-    fill!(buffer.nc, zero(T))
-    @inbounds for i in node.region
-        idx = y[buffer.idxs[i]]
-        buffer.nc[idx] += w[idx]
-    end
-    return sum(buffer.nc)
-end
-
-# ---------------------------------------------------------------------------- #
-#                          split decision classifier                           #
-# ---------------------------------------------------------------------------- #
+# ---------------------------------------------------------------------------------------- #
+#                                split decision classifier                                 #
+# ---------------------------------------------------------------------------------------- #
 function split!(
     nodes::MetaGraph,
     config::DecisionTreeSetup{L,T},
     buffer::ClassificationBuffer{L,T},
-    node::BufferNode{T},
+    node::BufferNode,
+    id::Int,
     X::Matrix{T},
     y::Vector{Int},
     w::Vector{T},
@@ -85,7 +16,7 @@ function split!(
     nt = summarize!(buffer, node, y, w)
     
     prediction = argmax(buffer.nc)
-    node.impurity = nt * noderisk(L, buffer.nc, nt)
+    impurity = nt * noderisk(L, buffer.nc, nt)
 
     # leaf conditions
     if (
@@ -94,9 +25,9 @@ function split!(
         config.max_depth ≤ node.depth ||
         buffer.nc[prediction] == nt
     )
-        nodes[node.node_id] = Node(prediction, node.depth, node.impurity)
+        nodes[id] = Node(prediction, node.depth, impurity)
 
-        return false
+        return 0
     end
 
     best_purity = typemin(T)
@@ -168,11 +99,11 @@ function split!(
     end
 
     @inbounds if (
-        best_purity + node.impurity < config.min_purity_increase * nt
+        best_purity + impurity < config.min_purity_increase * nt
     )
-        nodes[node.node_id] = Node(prediction, node.depth, node.impurity)
+        nodes[id] = Node(prediction, node.depth, impurity)
 
-        return false
+        return 0
     else
         @inbounds for i in 1:nsamples
             buffer.Xf[i] = X[buffer.idxs[i + node.region.start - 1], best_feature]
@@ -180,20 +111,91 @@ function split!(
 
         threshold = (threshold_lo + threshold_hi) / T(2)
 
-        node.split_at = partition!(
+        split_at = partition!(
             buffer.Xf,
             buffer.idxs,
             threshold_lo,
             node.region
         )
 
-        nodes[node.node_id] = Node(
+        nodes[id] = Node(
             best_feature,
             threshold,
             node.depth,
-            node.impurity
+            impurity
         )
     end
 
-    return true
+    return split_at
 end
+
+# ---------------------------------------------------------------------------------------- #
+#                                         utils                                            #
+# ---------------------------------------------------------------------------------------- #
+@inline function gatherfeature!(
+    buffer::ClassificationBuffer{L,T},
+    X::Matrix{T},
+    region::UnitRange{Int},
+    feature::Integer
+) where {L,T<:AbstractFloat}
+    fill!(buffer.ncl, zero(T))
+    buffer.ncr[:] = buffer.nc
+    @inbounds for (i,r) in enumerate(region)
+        buffer.Xf[i] = X[buffer.idxs[r], feature]
+    end
+    return nothing
+end
+
+@inline function gatherfeature!(
+    buffer::RegressionBuffer{L,T},
+    X::Matrix{T},
+    region::UnitRange{Int},
+    feature::Integer
+) where {L,T<:AbstractFloat}
+    @inbounds for (i,r) in enumerate(region)
+        buffer.Xf[i] = X[buffer.idxs[r], feature]
+    end
+    return nothing
+end
+
+@inline function partition!(
+    Xf::Vector{T},
+    idxs::Vector{Int},
+    pivot::T,
+    region::UnitRange{Int}
+)::Int where {T<:AbstractFloat}
+    i, j = zero(Int), Int(length(region)) + 1
+    r = first(region) - 1
+
+    @inbounds while true
+        i += 1
+        while Xf[i] ≤ pivot
+            i += 1
+        end
+
+        j -= 1
+        while Xf[j] > pivot
+            j -= 1
+        end
+
+        i ≥ j && return j
+
+        Xf[i], Xf[j] = Xf[j], Xf[i]
+        idxs[r+i], idxs[r+j] = idxs[r+j], idxs[r+i]
+    end
+end
+
+function summarize!(
+    buffer::ClassificationBuffer{L,T},
+    node::BufferNode,
+    y::Vector{Int},
+    w::Vector{T}
+) where {L,T<:AbstractFloat}
+    fill!(buffer.nc, zero(T))
+    @inbounds for i in node.region
+        idx = y[buffer.idxs[i]]
+        buffer.nc[idx] += w[idx]
+    end
+    return sum(buffer.nc)
+end
+

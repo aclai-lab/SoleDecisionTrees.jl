@@ -1,52 +1,29 @@
-# ---------------------------------------------------------------------------- #
-#                                   utils                                      #
-# ---------------------------------------------------------------------------- #
-function summarize!(
-    buffer::RegressionBuffer{L,T},
-    node::BufferNode{T},
-    y::Vector{T},
-    nsamples::Int
-) where {L<:RegressionLoss,T<:AbstractFloat}
-    @inbounds for (i, r) in enumerate(node.region)
-        buffer.yf[i] = y[buffer.idxs[r]]
-    end
-
-    tsum = zero(T)
-    tssq = zero(T)
-    @inbounds for i in 1:nsamples
-        tsum += buffer.yf[i]
-        tssq += riskterm(L, buffer, i)
-    end
-
-    return tsum, tssq
-end
-
-# ---------------------------------------------------------------------------- #
-#                          split decision regressor                            #
-# ---------------------------------------------------------------------------- #
+# ---------------------------------------------------------------------------------------- #
+#                                split decision regressor                                  #
+# ---------------------------------------------------------------------------------------- #
 function split!(
     nodes::MetaGraph,
     config::DecisionTreeSetup{L,T},
     buffer::RegressionBuffer,
-    node::BufferNode{T},
+    node::BufferNode,
+    id::Int,
     X::Matrix{T},
     y::Vector{T}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
-    # node = buffer.node
     nsamples = length(node.region)
     tsum, tssq = summarize!(buffer, node, y, nsamples)
 
     prediction = tsum / nsamples
-    node.impurity = noderisk(L, tsum, tssq, nsamples)
+    impurity = noderisk(L, tsum, tssq, nsamples)
 
     if (
         config.min_samples_leaf * 2 > nsamples ||
         config.min_samples_split > nsamples ||
         config.max_depth ≤ node.depth ||
-        node.impurity < nsamples * eps(T)
+        impurity < nsamples * eps(T)
     )
-        nodes[node.node_id] = Node(prediction, node.depth, node.impurity)
-        return false
+        nodes[id] = Node(prediction, node.depth, impurity)
+        return 0
     end
 
     best_purity = typemin(T)
@@ -114,8 +91,8 @@ function split!(
     end
 
     @inbounds if (best_purity < config.min_purity_increase * nsamples)
-        nodes[node.node_id] = Node(prediction, node.depth, node.impurity)
-        return false
+        nodes[id] = Node(prediction, node.depth, impurity)
+        return 0
     else
         @inbounds for i in 1:nsamples
             buffer.Xf[i] = X[buffer.idxs[i + node.region.start - 1], best_feature]
@@ -123,20 +100,43 @@ function split!(
 
         threshold = (threshold_lo + threshold_hi) / T(2)
 
-        node.split_at = partition!(
+        split_at = partition!(
             buffer.Xf,
             buffer.idxs,
             threshold_lo,
             node.region
         )
 
-        nodes[node.node_id] = Node(
+        nodes[id] = Node(
             best_feature,
             threshold,
             node.depth,
-            node.impurity
+            impurity
         )
     end
 
-    return true
+    return split_at
+end
+
+# ---------------------------------------------------------------------------------------- #
+#                                         utils                                            #
+# ---------------------------------------------------------------------------------------- #
+function summarize!(
+    buffer::RegressionBuffer{L,T},
+    node::BufferNode,
+    y::Vector{T},
+    nsamples::Int
+) where {L<:RegressionLoss,T<:AbstractFloat}
+    @inbounds for (i, r) in enumerate(node.region)
+        buffer.yf[i] = y[buffer.idxs[r]]
+    end
+
+    tsum = zero(T)
+    tssq = zero(T)
+    @inbounds for i in 1:nsamples
+        tsum += buffer.yf[i]
+        tssq += riskterm(L, buffer, i)
+    end
+
+    return tsum, tssq
 end
