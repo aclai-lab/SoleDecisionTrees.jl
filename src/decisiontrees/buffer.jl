@@ -1,6 +1,6 @@
-# ---------------------------------------------------------------------------- #
-#                    buffer structures for decision trees                      #
-# ---------------------------------------------------------------------------- #
+# ---------------------------------------------------------------------------------------- #
+#                          buffer structures for decision trees                            #
+# ---------------------------------------------------------------------------------------- #
 #     ClassificationBuffer{L<:ClassificationLoss,T<:AbstractFloat}
 
 # Preallocated scratch memory used while growing a classification tree.

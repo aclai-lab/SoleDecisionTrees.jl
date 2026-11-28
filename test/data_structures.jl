@@ -23,7 +23,7 @@ c_config = SDT.DecisionTreeSetup(Classifier)
 # 1.322 ns (0 allocations: 0 bytes) avoid to allocate rng
 @test_nowarn SDT.DecisionTreeSetup(Classifier)
 
-# ---------------------------------------------------------------------------- #
+# ---------------------------------------------------------------------------------------- #
 InteractiveUtils.@code_warntype SDT.ClassificationBuffer{Entropy,UInt32,Float32}(0x00002710, 0x000003e8, 0x00000004);
 make_cbuf(n, k, f) = SDT.ClassificationBuffer{Entropy,UInt32,Float32}(n, k, f)
 @report_opt make_cbuf(0x00002710, 0x000003e8, 0x00000004)
