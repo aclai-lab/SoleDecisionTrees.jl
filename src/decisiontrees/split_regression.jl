@@ -3,19 +3,22 @@
 # ---------------------------------------------------------------------------- #
 function summarize!(
     buffer::RegressionBuffer{L,T},
+    node::BufferNode{T},
     y::Vector{T},
     nsamples::Int
 ) where {L<:RegressionLoss,T<:AbstractFloat}
-    @inbounds for (i, r) in enumerate(buffer.node.region)
+    @inbounds for (i, r) in enumerate(node.region)
         buffer.yf[i] = y[buffer.idxs[r]]
     end
 
-    buffer.tsum = zero(T)
-    buffer.tssq = zero(T)
+    tsum = zero(T)
+    tssq = zero(T)
     @inbounds for i in 1:nsamples
-        buffer.tsum += buffer.yf[i]
-        buffer.tssq += riskterm(L, buffer, i)
+        tsum += buffer.yf[i]
+        tssq += riskterm(L, buffer, i)
     end
+
+    return tsum, tssq
 end
 
 # ---------------------------------------------------------------------------- #
@@ -25,16 +28,16 @@ function split!(
     nodes::MetaGraph,
     config::DecisionTreeSetup{L,T},
     buffer::RegressionBuffer,
+    node::BufferNode{T},
     X::Matrix{T},
     y::Vector{T}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
-    node = buffer.node
+    # node = buffer.node
     nsamples = length(node.region)
-    summarize!(buffer, y, nsamples)
-    tsum = buffer.tsum
+    tsum, tssq = summarize!(buffer, node, y, nsamples)
 
     prediction = tsum / nsamples
-    node.impurity = noderisk(L, tsum, buffer.tssq, nsamples)
+    node.impurity = noderisk(L, tsum, tssq, nsamples)
 
     if (
         config.min_samples_leaf * 2 > nsamples ||
@@ -58,8 +61,8 @@ function split!(
             buffer.yf[i] = y[buffer.idxs[r]]
         end
 
-        buffer.rsum = tsum
-        buffer.lsum = zero(T)
+        rsum = tsum
+        lsum = zero(T)
         hi = 0
         last_f = first(buffer.Xf)
 
@@ -84,7 +87,7 @@ function split!(
             nr = nsamples - nl
 
             if nl ≥ config.min_samples_leaf && nr ≥ config.min_samples_leaf
-                purity = splitscore(L, buffer.lsum, buffer.rsum, nl, nr, tsum, nsamples)
+                purity = splitscore(L, lsum, rsum, nl, nr, tsum, nsamples)
 
                 if purity > best_purity + eps(T)
                     threshold_lo = last_f
@@ -96,16 +99,16 @@ function split!(
 
             if (hi << 1) < nsamples + lo
                 @inbounds @simd for i in lo:hi
-                    buffer.rsum -= buffer.yf[i]
+                    rsum -= buffer.yf[i]
                 end
             else
-                buffer.rsum = zero(T)
+                rsum = zero(T)
                 @inbounds @simd for i in (hi + 1):nsamples
-                    buffer.rsum += buffer.yf[i]
+                    rsum += buffer.yf[i]
                 end
             end
 
-            buffer.lsum = tsum - buffer.rsum
+            lsum = tsum - rsum
             last_f = curr_f
         end
     end

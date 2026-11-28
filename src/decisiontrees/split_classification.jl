@@ -56,15 +56,16 @@ end
 
 function summarize!(
     buffer::ClassificationBuffer{L,T},
+    node::BufferNode{T},
     y::Vector{Int},
     w::Vector{T}
 ) where {L,T<:AbstractFloat}
     fill!(buffer.nc, zero(T))
-    @inbounds for i in buffer.node.region
+    @inbounds for i in node.region
         idx = y[buffer.idxs[i]]
         buffer.nc[idx] += w[idx]
     end
-    buffer.nsum = sum(buffer.nc)
+    return sum(buffer.nc)
 end
 
 # ---------------------------------------------------------------------------- #
@@ -74,17 +75,16 @@ function split!(
     nodes::MetaGraph,
     config::DecisionTreeSetup{L,T},
     buffer::ClassificationBuffer{L,T},
+    node::BufferNode{T},
     X::Matrix{T},
     y::Vector{Int},
     w::Vector{T},
     classlabels::Vector{String}
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
-    node = buffer.node
     nsamples = length(node.region)
-    summarize!(buffer, y, w)
+    nt = summarize!(buffer, node, y, w)
     
     prediction = argmax(buffer.nc)
-    nt = buffer.nsum
     node.impurity = nt * noderisk(L, buffer.nc, nt)
 
     # leaf conditions

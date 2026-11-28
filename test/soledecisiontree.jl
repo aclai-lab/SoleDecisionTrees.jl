@@ -59,5 +59,13 @@ nobs, nfeats = SDT.check_data(Entropy, X32, yc, names(Xdf), string.(unique(yc)))
 InteractiveUtils.@code_warntype SDT.SoleDecisionTree(c_setup32, Xdf, y);
 InteractiveUtils.@code_warntype SDT.SoleDecisionTree(r_setup32, Xr, yr);
 
+@btime SDT.SoleDecisionTree(c_setup32, Xdf, y);
+# 30.118 μs (218 allocations: 28.52 KiB)
+# 29.733 μs (218 allocations: 28.50 KiB)
+# 29.231 μs (218 allocations: 28.50 KiB)
+# 29.952 μs (217 allocations: 28.44 KiB)
 @btime SDT.SoleDecisionTree(r_setup32, Xr, yr);
+# 931.456 μs (402 allocations: 88.23 KiB)
+# 945.330 μs (402 allocations: 88.22 KiB)
+# 931.942 μs (401 allocations: 88.19 KiB)
 

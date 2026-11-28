@@ -20,21 +20,22 @@ function SoleDecisionTree(
     classlabels::Vector{String}
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     nobs, nfeats = check_data(L, X, y, vnames, classlabels)
-    buffer = ClassificationBuffer{L,T}(nobs, length(classlabels), nfeats)
-    nodes, stack, id = init(buffer.node)
+    buffer = ClassificationBuffer{L,T}(nobs, length(classlabels))
+    node = BufferNode{T}(trues(nfeats), 1:nobs, 0)
+    nodes, stack, id = init(node)
 
     @inbounds while length(stack) > 0
-        buffer.node, parent, side = pop!(stack)
-        buffer.node.node_id = id += 1
+        node, parent, side = pop!(stack)
+        node.node_id = id += 1
 
-        is_node = split!(nodes, setup, buffer, X, y, w, classlabels)
+        is_node = split!(nodes, setup, buffer, node, X, y, w, classlabels)
 
         nodes[parent, id] = side
 
         if is_node
-            fork!(buffer.node)
-            push!(stack, (buffer.node.r, id, :right))
-            push!(stack, (buffer.node.l, id, :left))
+            fork!(node)
+            push!(stack, (node.r, id, :right))
+            push!(stack, (node.l, id, :left))
         end
     end
 
@@ -51,21 +52,22 @@ function SoleDecisionTree(
     vnames::Vector{String}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     nobs, nfeats = check_data(L, X, y, vnames)
-    buffer = RegressionBuffer{L,T}(nobs, nfeats)
-    nodes, stack, id = init(buffer.node)
+    buffer = RegressionBuffer{L,T}(nobs)
+    node = BufferNode{T}(trues(nfeats), 1:nobs, 0)
+    nodes, stack, id = init(node)
 
     @inbounds while length(stack) > 0
-        buffer.node, parent, side = pop!(stack)
-        buffer.node.node_id = id += 1
+        node, parent, side = pop!(stack)
+        node.node_id = id += 1
 
-        is_node = split!(nodes, setup, buffer, X, y)
+        is_node = split!(nodes, setup, buffer, node, X, y)
 
         nodes[parent, id] = side
 
         if is_node
-            fork!(buffer.node)
-            push!(stack, (buffer.node.r, id, :right))
-            push!(stack, (buffer.node.l, id, :left))
+            fork!(node)
+            push!(stack, (node.r, id, :right))
+            push!(stack, (node.l, id, :left))
         end
     end
 
