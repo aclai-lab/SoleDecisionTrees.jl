@@ -21,7 +21,7 @@ function apply(
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     predictions = Vector{Int}(undef, size(X,1))
 
-    for i in axes(X, 1)
+    @inbounds for i in axes(X, 1)
         predictions[i] = apply(tree, 1, @view X[i, :])
     end
 
@@ -35,7 +35,7 @@ function apply(
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     predictions = Vector{T}(undef, size(X,1))
 
-    for i in axes(X, 1)
+    @inbounds for i in axes(X, 1)
         predictions[i] = apply(tree,  1, @view X[i,:])
     end
 

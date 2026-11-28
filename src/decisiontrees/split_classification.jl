@@ -94,14 +94,12 @@ function split!(
         config.max_depth ≤ node.depth ||
         buffer.nc[prediction] == nt
     )
-        nodes[node.node_id] =
-            Node(prediction, node.depth, node.impurity)
+        nodes[node.node_id] = Node(prediction, node.depth, node.impurity)
 
         return false
     end
 
     best_purity = typemin(T)
-    # best_gain = typemin(T)
     best_feature = 0
     threshold_lo = threshold_hi = first(X)
 
@@ -141,14 +139,6 @@ function split!(
                     threshold_lo = last_f
                     threshold_hi = curr_f
                     best_purity = purity
-                    # best_gain = gain(
-                    #     L(),
-                    #     purity,
-                    #     buffer.ncl,
-                    #     buffer.ncr,
-                    #     nl,
-                    #     nr
-                    # )
                     best_feature = feature
                 end
             end
@@ -180,14 +170,12 @@ function split!(
     @inbounds if (
         best_purity + node.impurity < config.min_purity_increase * nt
     )
-        nodes[node.node_id] =
-            Node(prediction, node.depth, node.impurity)
+        nodes[node.node_id] = Node(prediction, node.depth, node.impurity)
 
         return false
     else
         @inbounds for i in 1:nsamples
-            buffer.Xf[i] =
-                X[buffer.idxs[i + node.region.start - 1], best_feature]
+            buffer.Xf[i] = X[buffer.idxs[i + node.region.start - 1], best_feature]
         end
 
         threshold = (threshold_lo + threshold_hi) / T(2)

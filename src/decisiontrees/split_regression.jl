@@ -48,7 +48,6 @@ function split!(
 
     best_purity = typemin(T)
     best_feature = 0
-    best_gain = zero(T)
     threshold_lo = threshold_hi = first(X) # zero(T)
 
     for feature in eachindex(node.features)
@@ -85,8 +84,7 @@ function split!(
             nr = nsamples - nl
 
             if nl ≥ config.min_samples_leaf && nr ≥ config.min_samples_leaf
-                purity = splitscore(
-                    L, buffer.lsum, buffer.rsum, nl, nr, tsum, nsamples)
+                purity = splitscore(L, buffer.lsum, buffer.rsum, nl, nr, tsum, nsamples)
 
                 if purity > best_purity + eps(T)
                     threshold_lo = last_f
@@ -112,16 +110,12 @@ function split!(
         end
     end
 
-    @inbounds if (
-        # best_purity - tsum * prediction < config.min_purity_increase * nsamples
-        best_purity < config.min_purity_increase * nsamples
-    )
+    @inbounds if (best_purity < config.min_purity_increase * nsamples)
         nodes[node.node_id] = Node(prediction, node.depth, node.impurity)
         return false
     else
         @inbounds for i in 1:nsamples
-            buffer.Xf[i] =
-                X[buffer.idxs[i + node.region.start - 1], best_feature]
+            buffer.Xf[i] = X[buffer.idxs[i + node.region.start - 1], best_feature]
         end
 
         threshold = (threshold_lo + threshold_hi) / T(2)
