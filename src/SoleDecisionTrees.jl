@@ -44,6 +44,9 @@ include("decisiontree/setup.jl")
 include("decisiontree/node.jl")
 include("decisiontree/buffer.jl")
 
+@inline init(::Type{T}, root::BufferNode) where {T<:AbstractFloat} =
+    make_tree_graph(T), Tuple{BufferNode,Int,Symbol}[(root, 1, :root)], 0
+
 include("loss/classification.jl")
 include("loss/regression.jl")
 
@@ -55,5 +58,9 @@ include("decisiontree/split_classification.jl")
 include("decisiontree/split_regression.jl")
 include("decisiontree/soledecisiontree.jl")
 include("decisiontree/apply.jl")
+
+export RandomForestSetup, SoleRandomForest
+include("randomforest/setup.jl")
+include("randomforest/solerandomforest.jl")
 
 end

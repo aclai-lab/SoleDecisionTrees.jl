@@ -1,81 +1,107 @@
-# ---------------------------------------------------------------------------- #
-#                      random forest classification fit                        #
-# ---------------------------------------------------------------------------- #
-function fit(
-    config::RandomForestConfig{L,R,T},
+function SoleRandomForest(
+    setup::RandomForestSetup{L,T},
     X::Matrix{T},
-    y::Vector{R};
-    w::Vector{T}=defaultweigths(T, y),
-    classnames::Vector{String},
-    vnames::Vector{String}=defaultnames(size(X, 2)),
+    y::Vector{Int},
+    w::Vector{T},
+    vnames::Vector{String},
+    classlabels::Vector{String}
+) where {L<:ClassificationLoss,T<:AbstractFloat}
+    nobs, nfeats = check_data(L, X, y, vnames, classlabels)
+    nsamples = floor(Int, setup.fraction * nobs)
 
-    ntrees::Integer=100,
-    sampling::Sampling=Subsample(),
-    fraction::Real=0.7,
-    subfeatures::Union{Nothing,Real}=nothing,
-    oob::Bool=true,
-    w=nothing,
-    balanced::Bool=true,
-    rng::AbstractRNG=Random.default_rng(),
-    nthreads::Integer=Threads.nthreads(),
-    check::Bool=true
-) where {L<:ClassificationLoss,R<:Unsigned,T<:AbstractFloat}
-    nobs, nfeats = check_data(X, y, vnames; check_values=check)
-    ncls = length(classnames)
-    isbinaryonly(config.loss) && ncls != 2 && throw(ArgumentError(
-        "$L is defined for two-class problems only; got $ncls classes."))
+    forest = Vector{DecisionGraph{L,T}}(undef, setup.ntrees)
 
-    weights = prepareweights(T, w, y, ncls, nobs, balanced)
-    cfg = forestconfig(config, M, nfeats, subfeatures)
-    rule = initrule(cfg.loss, y, weights)
-    members, oobidx = growforest(
-        cfg, rule, X, y, weights, NoExposure{T}(), nobs, nfeats, ncls,
-        ntrees, sampling, fraction, oob, rng, nthreads)
-
-    return TreeEnsemble{M,R,T,typeof(make_tree_graph(R, T)),WeightedVote}(
-        members, fill(one(T), length(members)),
-        GraphConfig(vnames, classnames), oobidx)
+    entropy_terms = compute_entropy_terms(T, nsamples)
+    loss = (ns, n) -> util.entropy(ns, n, entropy_terms)
 end
 
-# ---------------------------------------------------------------------------- #
-#                        random forest regression fit                          #
-# ---------------------------------------------------------------------------- #
-function fit(
-    config::RandomForestConfig{L,R,T},
-    X::AbstractMatrix{T},
+function SoleRandomForest(
+    setup::RandomForestSetup{L,T},
+    X::Matrix{T},
+    y::Vector{T},
+    vnames::Vector{String}
+) where {L<:RegressionLoss,T<:AbstractFloat}
+
+end
+
+# ---------------------------------------------------------------------------------------- #
+#                                         methods                                          #
+# ---------------------------------------------------------------------------------------- #
+@inline SoleRandomForest(
+    setup::RandomForestSetup{L,T},
+    X::Matrix{T},
+    y::Vector{Int};
+    w::Vector{T}=balance_weights(T, y),
+    vnames::Vector{String}=defaultnames(size(X, 2)),
+    classlabels::Vector{String}=string.(sort!(unique(y)))
+) where {L<:ClassificationLoss,T<:AbstractFloat} =
+    SoleRandomForest(setup, X, y, w, vnames, classlabels)
+
+@inline SoleRandomForest(
+    setup::RandomForestSetup{L,T},
+    X::Matrix{T},
     y::Vector{T};
-    ntrees::Integer=100,
-    sampling::Sampling=Subsample(),
-    fraction::Real=0.7,
-    subfeatures::Union{Nothing,Real}=nothing,
-    oob::Bool=true,
-    w=nothing,
-    exposure=nothing,
+    vnames::Vector{String}=defaultnames(size(X, 2))
+) where {L<:RegressionLoss,T<:AbstractFloat} =
+    SoleRandomForest(setup, X, y, vnames)
+
+@inline SoleRandomForest(
+    setup::RandomForestSetup{L,T},
+    X::Matrix{<:AbstractFloat},
+    y::Vector{Int};
+    kwargs...
+) where {L<:ClassificationLoss,T<:AbstractFloat} =
+    SoleRandomForest(setup, T.(X), y; kwargs...)
+
+@inline SoleRandomForest(
+    setup::RandomForestSetup{L,T},
+    X::Matrix{<:AbstractFloat},
+    y::Vector{<:AbstractFloat};
+    kwargs...
+) where {L<:RegressionLoss,T<:AbstractFloat} =
+    SoleRandomForest(setup, T.(X), T.(y); kwargs...)
+
+function SoleRandomForest(
+    setup::RandomForestSetup{L,T},
+    X::AbstractMatrix,
+    y::AbstractVector;
+    w::Vector{T}=balance_weights(T, y),
     vnames::Vector{String}=defaultnames(size(X, 2)),
-    rng::AbstractRNG=Random.default_rng(),
-    nthreads::Integer=Threads.nthreads(),
-    check::Bool=true
-) where {L<:RegressionLoss,R<:Unsigned,T<:AbstractFloat}
-    nobs, nfeats = check_data(X, y, vnames; check_values=check)
-    weights = prepareweights(T, w, nobs)
-
-    expo = if exposure === nothing
-        NoExposure{T}()
-    else
-        needsexposure(config.loss) || @warn "$L ignores the `exposure` argument."
-        length(exposure) == nobs || throw(DimensionMismatch(
-            "exposure has $(length(exposure)) elements but X has $nobs rows."))
-        convert(Vector{T}, exposure)
-    end
-
-    cfg = forestconfig(config, M, nfeats, subfeatures)
-    rule = initrule(cfg.loss, y, weights)
-    expo = prepareexposure(rule, y, expo, weights)
-    members, oobidx = growforest(
-        cfg, rule, X, y, weights, expo, nobs, nfeats, 0,
-        ntrees, sampling, fraction, oob, rng, nthreads)
-
-    return TreeEnsemble{M,R,T,typeof(make_tree_graph(R, T)),WeightedMean}(
-        members, fill(one(T), length(members)),
-        GraphConfig(vnames), oobidx)
+) where {L<:ClassificationLoss,T<:AbstractFloat}
+    classlabels, y_coded = assign(y)
+    SoleRandomForest(
+        setup,
+        X isa Matrix{T} ? X : Matrix{T}(X),
+        y_coded,
+        w,
+        vnames,
+        classlabels
+    )
 end
+
+function SoleRandomForest(
+    setup::RandomForestSetup{L,T},
+    Xdf::AbstractDataFrame,
+    y::AbstractVector;
+    w::Vector{T}=balance_weights(T, y),
+    vnames=names(Xdf)
+) where {L<:ClassificationLoss,T<:AbstractFloat}
+    classlabels, y_coded = assign(y)
+    SoleRandomForest(setup, Matrix{T}(Xdf), y_coded, w, vnames, classlabels)
+end
+
+@inline SoleRandomForest(
+    setup::RandomForestSetup{L,T},
+    X::AbstractMatrix,
+    y::AbstractVector;
+    vnames::Vector{String}=defaultnames(size(X, 2)),
+) where {L<:RegressionLoss,T<:AbstractFloat} =
+    SoleRandomForest(setup, X isa Matrix{T} ? X : Matrix{T}(X), Vector{T}(y), vnames)
+
+@inline SoleRandomForest(
+    setup::RandomForestSetup{L,T},
+    Xdf::AbstractDataFrame,
+    y::AbstractVector;
+    vnames=names(Xdf)
+) where {L<:RegressionLoss,T<:AbstractFloat} =
+    SoleRandomForest(setup, Matrix{T}(Xdf), Vector{T}(y), vnames)

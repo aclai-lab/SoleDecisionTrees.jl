@@ -2,12 +2,13 @@
 #                        random forest setup struct                            #
 # ---------------------------------------------------------------------------- #
 struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
-    max_depth::Int
-    min_samples_leaf::Int
-    min_samples_split::Int
-    min_purity_increase::T
+    treesetup::DecisionTreeSetup{L,T}
+    ntrees::Int
+    fraction::Real
+    seed::Int
 
     function RandomForestSetup{L}(;
+        # decision tree related
         max_depth::Int=30,
         # decisiontree.jl defaults
         # min_samples_leaf::Int=M == Classifier ? 1 : 5,
@@ -17,27 +18,28 @@ struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
         min_samples_leaf::Int=5,
         min_samples_split::Int=20,
         min_purity_increase::Real=0.01,
-
+        # random forest related
         ntrees::Int=100,
-        sampling::Sampling=Subsample(),
         fraction::Real=0.7,
-        subfeatures::Union{Nothing,Real}=nothing,
-        oob::Bool=true,
-        balanced::Bool=true,
-        seed::Int,
-
-        check::Bool=true,
-
+        seed::Int=42,
         float_resolution::Type=Float32
     ) where{L<:AbstractLoss}
         @assert 1 ≤ max_depth ≤ 30 "maxdepth must be between 1 and 30."
+        @assert 0.0 < fraction ≤ 1.0 "faction must be in the range (0,1]."
+        @assert ntrees ≥ 1 "at least 1 tree."
         loss = check_loss(L, float_resolution)
 
         new{loss,float_resolution}(
-            max_depth,
-            min_samples_leaf,
-            min_samples_split,
-            min_purity_increase,
+            DecisionTreeSetup{loss}(;
+                max_depth,
+                min_samples_leaf,
+                min_samples_split,
+                min_purity_increase,
+                float_resolution
+            ),
+            ntrees,
+            fraction,
+            seed
         )
     end
 end
@@ -54,18 +56,22 @@ end
 # ---------------------------------------------------------------------------- #
 #                                 Base.show                                    #
 # ---------------------------------------------------------------------------- #
-@inline Base.show(io::IO, ::RandomForestSetup{L,R,T}) where {L,R,T} =
-    print(io, "RandomForestSetup{$L,$R,$T}(loss=:", L, ")")    
+@inline Base.show(io::IO, config::RandomForestSetup{L,T}) where {L,T} =
+    print(io, "RandomForestSetup{$L,$T}(loss=", L, ", ntrees=", config.ntrees, ")")
 
 function Base.show(
     io::IO,
     ::MIME"text/plain",
-    config::RandomForestSetup{L,R,T}
-) where {L,R,T}
-    println(io, "RandomForestSetup{$L,$R,$T}")
-    println(io, "  loss:              :", L)
-    println(io, "  max depth          :", config.max_depth)
-    println(io, "  min_samples_leaf   :", config.min_samples_leaf)
-    println(io, "  min_samples_split  :", config.min_samples_split)
-    println(io, "  min_purity_increase:", config.min_purity_increase)
+    config::RandomForestSetup{L,T}
+) where {L,T}
+    tree = config.treesetup
+    println(io, "RandomForestSetup{$L,$T}")
+    println(io, "  loss               : ", L)
+    println(io, "  ntrees             : ", config.ntrees)
+    println(io, "  fraction           : ", config.fraction)
+    println(io, "  seed               : ", config.seed)
+    println(io, "  max_depth          : ", tree.max_depth)
+    println(io, "  min_samples_leaf   : ", tree.min_samples_leaf)
+    println(io, "  min_samples_split  : ", tree.min_samples_split)
+    print(io,   "  min_purity_increase: ", tree.min_purity_increase)
 end
