@@ -43,7 +43,8 @@ function noderisk(
     nt::T
 ) where {Q,T<:AbstractFloat}
     nt ≤ zero(T) && return zero(T)
-    Q == one(T) && return entropy(nc, nt)
+    # q → 1 limit of the family is Shannon entropy
+    Q == one(T) && return noderisk(Entropy, nc, nt)
     s = zero(T)
     @inbounds for k in nc
         k > zero(T) && (s += (k / nt)^Q)
@@ -57,7 +58,8 @@ function noderisk(
     nt::T
 ) where {Q,T<:AbstractFloat}
     nt ≤ zero(T) && return zero(T)
-    Q == one(T) && return entropy(nc, nt)
+    # q → 1 limit of the family is Shannon entropy
+    Q == one(T) && return noderisk(Entropy, nc, nt)
     s = zero(T)
     @inbounds for k in nc
         k > zero(T) && (s += (k / nt)^Q)

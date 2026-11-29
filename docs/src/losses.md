@@ -12,9 +12,8 @@ tree: which features end up near the root, how balanced the splits are, how the
 tree treats rare classes or skewed targets, and when it stops.
 
 SoleDecisionTrees makes the criterion a type parameter of the model. There are
-seven classification criteria and five regression criteria (one of which,
-`Poisson`, is not implemented yet), and the interface is open, so you can add
-your own. This page covers:
+seven classification criteria and five regression criteria, and the interface
+is open, so you can add your own. This page covers:
 
 - how a loss plugs into the split search, and what each interface function
   computes ([How a loss drives the split search](@ref));
@@ -62,6 +61,10 @@ AbstractLoss
     └── Tweedie{P}
 ```
 
+`DecisionTreeSetup(method, loss)` checks that the loss sits under the
+method's branch, `ClassificationLoss` for `Classifier` and `RegressionLoss` for
+`Regressor`, and throws an `ArgumentError` naming both otherwise.
+
 The loss is stored as the type parameter `L` of `DecisionTreeSetup{L,T}`,
 `SoleDecisionTree{L,T}` and `DecisionGraph{L,T}`. All the scoring functions take
 the loss *type* (`::Type{Gini}`) as their first argument, so Julia compiles a
@@ -72,7 +75,10 @@ For the parametric families, the parameter is part of the type: `Tsallis{2}`,
 `Renyi{0.5}`, `Tweedie{1.3}`. `DecisionTreeSetup` converts it to the tree's
 floating-point type (`Tsallis{2}` becomes `Tsallis{2.0f0}` under the default
 `Float32`). A bare `Tsallis`, `Renyi` or `Tweedie` gets the default parameter:
-`2.5`, `2.5` and `1.5` respectively.
+`2.5`, `2.5` and `1.5` respectively. The parameters are also validated there:
+the Tsallis order must be positive, the Rényi order non-negative, and the
+Tweedie power is checked as described in [Tweedie](@ref). All three must be
+finite, and an invalid one throws an `ArgumentError`.
 
 ### Classification: weighted class counts
 
@@ -153,15 +159,51 @@ reduction a split buys,
 then depends only on the sizes and target sums of the two sides, because the
 ``a(y_i)`` terms cancel. Three functions implement this:
 
-- `riskterm(L, buffer, i)` returns ``a(y_i)``, the per-sample term. It is
-  accumulated once per node into the variable the code calls `tssq` (it is the
-  sum of squares only for least squares; for `Gamma` it is ``\sum \log y_i``,
-  for `Tweedie` it is ``\sum y_i^{2-p}``).
+The sums aren't taken over the raw targets. Before anything is summed, each
+node's targets are normalised to
+
+```math
+z_i = \frac{y_i - c}{s},
+```
+
+with the shift ``c`` and the scale ``s`` given by `targetshift(L, m)` and
+`targetscale(L, m)` for the node mean ``m``:
+
+- `Anova` and `FriedmanMSE` centre the targets (``c = m``, ``s = 1``). Least
+  squares is invariant to a shift of the target.
+- `Gamma`, `Poisson` and `Tweedie` divide them by the mean as well
+  (``c = s = m``, so that ``y_i = m(1 + z_i)``). The deviances aren't
+  shift-invariant, but they scale: ``D(c\,y; c\,\mu) = c^{2-p} D(y; \mu)``
+  for the variance power ``p`` (1 for `Poisson`, 2 for `Gamma`). So they are
+  computed on ``1 + z_i`` and multiplied by `riskscale(L, s)`, which is
+  ``s^{2-p}``, to get back to the units of the target.
+
+Without this, the scores are differences of sums that are large next to their
+difference when the mean is large relative to the spread:
+``\sum y_i^2 - (\sum y_i)^2/n`` is exactly zero in `Float32` for a mean of
+``10^6`` and a spread of 0.5, and the deviances cancel the same way in
+``\sum \log y_i`` and in the ``n \log \bar y`` terms of ``\Delta(s)``. On
+``z`` every sum is about as small as the spread. The deviance formulas are
+written with `log1p` and `expm1`, so the terms that are linear in ``z``, which
+cancel in exact arithmetic, are never formed. The leaf prediction is
+``c + s\,\bar z``.
+
+Three functions implement the criterion, all on the scale of ``z``:
+
+- `riskterm(L, z)` returns ``a``, the per-sample term. It is accumulated once
+  per node into the variable the code calls `tssq` (it is the sum of squares
+  only for least squares; for `Gamma` it is ``\sum \log(1 + z_i)``, for
+  `Poisson` ``\sum (1 + z_i)\log(1 + z_i)``, for `Tweedie`
+  ``\sum ((1 + z_i)^{2-p} - 1)``).
 - `noderisk(L, tsum, tssq, nsamples)` returns the node deviance ``D`` (clamped
-  at zero), stored as `Node.impurity`.
-- `splitscore(L, lsum, rsum, nl, nr, tsum, nsamples)` returns ``\Delta(s)``.
-  It returns `-Inf` if either side is empty, and for `Gamma`/`Tweedie` also if
-  either side has a non-positive target sum.
+  at zero) from ``\sum z_i`` and `tssq`. Multiplied by `riskscale`, it is
+  stored as `Node.impurity`, in the units of the target's deviance.
+- `splitscore(L, lsum, rsum, nl, nr, tsum, nsamples)` returns ``\Delta(s)``
+  from the sides' sums of ``z``. It returns `-Inf` if either side is empty,
+  and also where a side's deviance is undefined: for `Gamma`, and for `Tweedie`
+  with ``p > 2``, when a side's mean is not positive. For `Poisson` and for
+  `Tweedie` with ``1 < p < 2`` an all-zero side has zero deviance and is scored
+  normally.
 
 Regression has no sample or class weights: ``n`` is a plain count.
 
@@ -174,9 +216,13 @@ At each node, the search:
 2. considers a threshold between each pair of distinct consecutive values, and
    skips candidates that would leave fewer than `min_samples_leaf` samples on
    either side;
-3. keeps a candidate only if its score beats the best so far by more than
-   `eps(T)`. Ties therefore go to the lowest feature index, and within a
-   feature to the lowest threshold;
+3. keeps a candidate only if its score beats the best so far by a margin
+   that covers rounding: `eps(T)` for classification and least squares, and
+   ``\text{eps}(T) \sum_i |z_i|`` for the deviances, whose scores on ``z``
+   can be far below one. Ties therefore go to the lowest feature index, and
+   within a feature to the lowest threshold. Two candidates whose exact scores
+   are equal, such as the same partition reached through two features, can
+   still compute a little differently, and then rounding decides;
 4. places the threshold halfway between the two values.
 
 The node then becomes a leaf if the best split doesn't improve enough:
@@ -193,6 +239,12 @@ decrease per unit of weight is at least `min_purity_increase`". For regression,
 ``\Delta`` is in the units of the deviance, so the same `min_purity_increase`
 means different things for different losses and for different target scales
 (see [Target scale and the stopping rule](@ref)).
+
+A regression node is also a leaf when its deviance is below what rounding
+resolves: ``n \cdot \text{eps}(T)`` for least squares, and
+``n \cdot \text{eps}(T)^2`` on the scale of ``z`` for the deviances, where a
+node's deviance is about ``\sum z_i^2`` and is computed with an error of about
+``\text{eps}(T) \sum |z_i|``.
 
 ## Classification criteria
 
@@ -474,13 +526,14 @@ branch become more attractive.
 
 **Implementation.** `noderisk(Tsallis{Q}, …)` sums ``(n_k/N)^Q`` over
 non-empty classes and returns ``(1-\sum)/(Q-1)``. The split score is
-``-(N_L S_q^L + N_R S_q^R)``. The case ``Q = 1`` is meant to fall back to
-Shannon entropy, but currently fails (see
-[Implementation notes and caveats](@ref)). Use [`Entropy`](@ref) instead.
+``-(N_L S_q^L + N_R S_q^R)``. At ``Q = 1``, where the formula is singular,
+`noderisk` returns the Shannon entropy of [`Entropy`](@ref), the ``q \to 1``
+limit, so `Tsallis{1}` grows the same tree as `Entropy`.
 
 **Parameters.** `Q`, default `2.5`. ``S_q`` is concave for every ``q > 0``, so
-any ``q > 0`` is a valid impurity. Values ``q \le 0`` are accepted but aren't
-meaningful impurities.
+any ``q > 0`` is a valid impurity. `DecisionTreeSetup` throws an
+`ArgumentError` for ``q \le 0``, where ``S_q`` isn't a proper impurity, and
+for a non-finite ``q``.
 
 **Pros.**
 - One knob that covers Gini, entropy and everything between and beyond, which
@@ -517,10 +570,12 @@ care about the dominant one.
 **Implementation.** `noderisk(Renyi{Q}, …)` sums ``(n_k/N)^Q`` over non-empty
 classes and returns ``\log(\sum)/(1-Q)`` (natural log). Skipping empty classes
 gives the right ``q = 0`` limit. The split score is
-``-(N_L H_q^L + N_R H_q^R)``. As with Tsallis, the ``Q = 1`` fallback to
-Shannon entropy currently fails. `Renyi` has no docstring yet.
+``-(N_L H_q^L + N_R H_q^R)``. As with Tsallis, ``Q = 1`` falls back to the
+Shannon entropy of [`Entropy`](@ref). `Renyi` has no docstring yet.
 
-**Parameters.** `Q`, default `2.5`.
+**Parameters.** `Q`, default `2.5`. Any finite ``q \ge 0`` is accepted;
+``q = 0`` gives the Hartley entropy described above. `DecisionTreeSetup`
+throws an `ArgumentError` for a negative or non-finite ``q``.
 
 !!! warning "Rényi entropy is not concave for every q"
     ``H_q`` is concave for ``0 < q \le 1`` but not in general for ``q > 1``,
@@ -578,7 +633,9 @@ variance, and is the `anova` method of R's `rpart` (Therneau & Atkinson).
 
 **Implementation.** `riskterm` is ``y_i^2``. `noderisk` is
 ``\max(0, \sum y^2 - S^2/n)``, and `splitscore` is ``\Delta(s)`` exactly as
-written above.
+written above. All three see the node's targets centred on the node mean (see
+[Regression: sufficient statistics](@ref)), which leaves every formula
+unchanged in exact arithmetic but keeps the sums small.
 
 **Parameters.** None. `Anova` is the default regression loss.
 
@@ -590,9 +647,10 @@ written above.
 **Cons.**
 - Sensitive to outliers and dominated by the upper tail of skewed targets,
   since one large error counts quadratically.
-- Both ``\sum y^2`` and ``\Delta(s)`` are differences of large, nearly equal
-  numbers. When the target's mean is large relative to its spread they lose
-  precision, which matters with the default `Float32` (see
+- On raw sums, both ``\sum y^2 - S^2/n`` and ``\Delta(s)`` are differences of
+  large, nearly equal numbers that lose precision when the target's mean is
+  large relative to its spread. The tree avoids this by centring the targets
+  first; calling `splitscore` yourself on raw sums does not (see
   [Numerical precision: FriedmanMSE vs Anova](@ref)).
 - The improvement is in the squared units of the target, so
   `min_purity_increase` depends on the target scale.
@@ -611,34 +669,34 @@ vignette); Hastie, Tibshirani & Friedman (2009), §9.2.
 **Intuition.** Friedman (2001) used this as the improvement criterion for the
 regression trees inside gradient boosting. It is algebraically **identical** to
 the least-squares reduction ``\Delta(s)`` of `Anova`, so the two choose the
-same splits in exact arithmetic. The difference is numerical: it is written in
-terms of the difference of the two group means, not as a difference of large
-squared sums, so it doesn't cancel catastrophically when the target is large
-and tightly clustered.
+same splits in exact arithmetic. The formula is written in terms of the
+difference of the two group means, not as a difference of large squared sums,
+so on its own it doesn't cancel catastrophically when the target is large and
+tightly clustered.
 
 **Implementation.** `splitscore(FriedmanMSE, …)` computes the formula
 directly. Its `nodescore` is zero, so nothing is subtracted. `riskterm` and
-`noderisk` are shared with `Anova`. That means the node impurity, and the leaf
-test that compares it with ``n \cdot \text{eps}(T)``, still use
-``\sum y^2 - S^2/n``. For very large-mean targets in `Float32` the node
-impurity can therefore cancel to zero and turn the node into a leaf before the
-better-conditioned split score is consulted (see
-[Implementation notes and caveats](@ref)).
+`noderisk` are shared with `Anova`. Like `Anova`, it sees the node's targets
+centred on the node mean, so the node impurity, the leaf test that compares it
+with ``n \cdot \text{eps}(T)``, and the running sums of the scan stay accurate
+in `Float32` even for large-mean targets. Inside the tree the two criteria
+therefore grow the same tree up to rounding.
 
 **Parameters.** None.
 
 **Pros.**
-- Same splits as least squares, with a numerically stable split score.
+- Same splits as least squares, with a split score that is stable even on raw
+  sums.
 - Matches the criterion used by gradient boosting and scikit-learn's
   `criterion="friedman_mse"`.
 
 **Cons.**
 - All the statistical limitations of least squares (outliers, skew).
-- The stability gain is partial, because the node-level impurity is shared with
-  `Anova`.
+- Inside the tree it has no numerical advantage over `Anova`, since both see
+  centred targets.
 
-**Typical use.** Least squares on targets with a large mean and a small spread
-(prices, timestamps, populations), especially in `Float32`.
+**Typical use.** Parity with gradient-boosting or scikit-learn code that uses
+`friedman_mse`; otherwise interchangeable with `Anova`.
 
 **References.** Friedman (2001); scikit-learn user guide, *Decision
 Trees — Mathematical formulation*.
@@ -663,9 +721,12 @@ costs as much as predicting 200 for a true 100. That suits strictly positive,
 right-skewed quantities whose spread grows with their level (variance
 ``\propto \mu^2``): claim sizes, durations, concentrations.
 
-**Implementation.** `riskterm` is ``\log y_i``. `noderisk` is
-``\max(0, 2(n\log(S/n) - \sum\log y))``, and `splitscore` is ``\Delta(s)``.
-Fitting checks that every target is strictly positive.
+**Implementation.** On the normalised targets ``y_i = m(1 + z_i)`` (see
+[Regression: sufficient statistics](@ref)), `riskterm` is ``\log(1 + z_i)``,
+`noderisk` is ``\max(0, 2(n\log(1 + \bar z) - \sum\log(1 + z_i)))``, and
+`splitscore` is ``\Delta(s)`` with ``\log \bar y`` replaced by
+``\log(1 + \bar z)``: the ``\log m`` terms cancel. Fitting checks that every
+target is strictly positive.
 
 **Scale invariance.** Multiplying every target by ``c > 0`` leaves every
 deviance unchanged, because the ``\log c`` terms cancel. So the whole fitted
@@ -705,7 +766,8 @@ D_p = 2\left[\frac{\sum_i y_i^{2-p}}{(1-p)(2-p)} + c_p\, n\,\bar y^{\,2-p}\right
 ```
 
 with ``c_p = \frac{1}{2-p} - \frac{1}{1-p} = \frac{1}{(2-p)(p-1)}``, which is
-positive for ``1 < p < 2``. The reduction is
+positive for ``1 < p < 2`` and infinite at ``p = 1`` and ``p = 2``. The
+reduction is
 
 ```math
 \Delta(s) = 2c_p\bigl(n\,\bar y^{\,2-p} - n_L\,\bar y_L^{\,2-p} - n_R\,\bar y_R^{\,2-p}\bigr).
@@ -721,21 +783,34 @@ mass at exactly zero and a continuous positive part, which makes it the
 standard model for quantities that are often exactly zero and otherwise
 positive and skewed.
 
-**Implementation.** `riskterm` is ``y_i^{2-p}`` (zero for ``y_i = 0``),
-`noderisk` is ``\max(0, D_p)``, and `splitscore` is ``\Delta(s)`` as above.
-`tweedie_c(p)` computes ``c_p``. Fitting checks that every target is
-non-negative. The formula is the general Tweedie deviance, so `Tweedie{0.0}`
-reproduces `Anova` exactly. The parameter isn't range-checked, though: see
-[Implementation notes and caveats](@ref) for what happens at and outside the
-documented ``1 < p < 2``.
+**Implementation.** On the normalised targets ``y_i = m(1 + z_i)`` (see
+[Regression: sufficient statistics](@ref)), `riskterm` is
+``(1 + z_i)^{2-p} - 1`` (``-1`` for ``y_i = 0``), computed as
+`expm1((2-p) * log1p(z))`. `noderisk` is ``\max(0, D_p)`` and `splitscore`
+is ``\Delta(s)`` with every power written the same way. The constant parts
+cancel because ``\frac{1}{(1-p)(2-p)} + c_p = 0``, and the factor
+``m^{2-p}`` is applied afterwards. `tweedie_c(p)` computes ``c_p``. For ``1 < p < 2`` a child whose targets are
+all zero has ``\bar y = 0`` and zero deviance, so it contributes nothing to
+``\Delta(s)`` and the split that isolates a zero-only region is scored like any
+other. For ``p > 2`` the deviance of a zero target diverges, so fitting
+requires every target to be strictly positive; for ``1 < p < 2`` it requires
+them to be non-negative.
+
+`DecisionTreeSetup` validates the power. ``p = 0``, ``1`` and ``2``, where
+``c_p`` is singular or the formula would assume non-negative targets, are
+replaced by their exact limits `Anova`, `Poisson` and `Gamma`, so
+`DecisionTreeSetup(Regressor, Tweedie{1})` is a `Poisson` setup. Powers in
+``(0, 1)``, where no Tweedie distribution exists, negative powers and
+non-finite ones throw an `ArgumentError`.
 
 **Scale behaviour.** Scaling the target by ``c`` multiplies every deviance by
 ``c^{2-p}``. So, like least squares and unlike gamma, the stopping rule is
 unit-dependent.
 
-**Parameters.** `P`, default `1.5`, intended range ``1 < p < 2``. Values near
-1 behave like a Poisson count model (mostly a frequency effect). Values near 2
-behave like a gamma severity model.
+**Parameters.** `P`, default `1.5`, usual range ``1 < p < 2``; ``p > 2`` is
+accepted for strictly positive targets. Values near 1 behave like a Poisson
+count model (mostly a frequency effect). Values near 2 behave like a gamma
+severity model.
 
 **Pros.**
 - One criterion for zero-inflated, positive, skewed targets, with no need for
@@ -745,10 +820,6 @@ behave like a gamma severity model.
 
 **Cons.**
 - `P` must be chosen, usually by profile likelihood or cross-validation.
-- A split whose child has only zero targets is rejected (its score is set to
-  `-Inf`), although its deviance is well defined. On very sparse targets this
-  hides exactly the splits that isolate zero-only regions (see
-  [Implementation notes and caveats](@ref)).
 - Depends on target units through the stopping rule.
 
 **Typical use.** Insurance pure premium (total claim cost per policy), rainfall
@@ -761,30 +832,53 @@ premiums.
 
 ### Poisson
 
-!!! warning "Not implemented yet"
-    `Poisson` is exported and documented, and fitting accepts it after checking
-    that the targets are non-negative, but its `noderisk` and `splitscore`
-    methods are not implemented. Fitting a tree with it currently fails with a
-    `MethodError`. The design below describes the intended criterion, based on
-    its docstring and the commented-out code in `src/loss/regression.jl`.
-
 ```math
 d(y,\mu) = 2\Bigl[y\log\frac{y}{\mu} - (y - \mu)\Bigr],
 \qquad
-\hat\lambda = \frac{\sum_i y_i}{\sum_i t_i}, \quad \mu_i = \hat\lambda\, t_i ,
+D_{\text{Pois}} = \sum_i d(y_i, \bar y) = 2\Bigl(\sum_i y_i\log y_i - S\log\bar y\Bigr),
 ```
 
-where ``t_i`` is an optional *exposure* (observation time, population at
-risk). Without exposure, ``t_i = 1`` and ``\hat\lambda = \bar y``.
+with ``0 \log 0 = 0``. The second form holds because
+``\sum_i (y_i - \bar y) = 0``. The reduction is
 
-**Intuition.** The deviance of a Poisson model for counts, where variance
-equals the mean. With exposure, the node's fitted value is a *rate*, so the
-tree splits on differences in event rates, not raw counts. This is rpart's
-`poisson` method.
+```math
+\Delta(s) = 2\bigl(S_L\log\bar y_L + S_R\log\bar y_R - S\log\bar y\bigr).
+```
 
-**Typical use (once implemented).** Event counts, claim frequencies, and rates
-per unit of exposure. Until then, `Tweedie{p}` with ``p`` slightly above 1 is
-the closest available criterion for count-like targets.
+**Intuition.** The deviance of a Poisson model for counts, where the variance
+equals the mean (McCullagh & Nelder, 1989). A difference between counts is
+weighed by the size of the counts rather than squared, so splits among small
+counts matter as much as splits among large ones. It is the ``p \to 1`` limit
+of [`Tweedie`](@ref), and the `poisson` method of rpart without exposure.
+
+**Implementation.** On the normalised targets ``y_i = m(1 + z_i)`` (see
+[Regression: sufficient statistics](@ref)), `riskterm` is
+``(1 + z_i)\log(1 + z_i)`` (zero for ``y_i = 0``), `noderisk` is
+``\max(0, 2(\sum (1 + z)\log(1 + z) - (n + \sum z)\log(1 + \bar z)))``, and
+`splitscore` is ``\Delta(s)`` written the same way, where a child with
+``S_c = 0`` contributes nothing: an all-zero child has zero deviance and is a
+valid split. Both are multiplied by ``m`` to get back to the units of the
+target. Like `Gamma` and `Tweedie`, this
+is the full deviance (factor 2). Fitting checks that every target is
+non-negative.
+
+There is no exposure (offset) column: every observation counts with exposure
+one. To model rates, such as events per unit of time or population, divide the
+counts by their exposure before fitting, or use a dedicated GLM.
+
+**Parameters.** None.
+
+**Pros.**
+- Matches the variance structure of counts, so a few large counts don't
+  dominate the split search.
+- Handles zeros, including children whose counts are all zero.
+
+**Cons.**
+- No exposure column, so rates need preprocessing.
+- The improvement scales linearly with the target, so `min_purity_increase`
+  depends on its units.
+
+**Typical use.** Event counts, claim frequencies, numbers of visits or defects.
 
 **References.** McCullagh & Nelder (1989); Therneau & Atkinson (rpart
 vignette); Chaudhuri et al. (1995).
@@ -798,13 +892,13 @@ vignette); Chaudhuri et al. (1995).
 | [`DKM`](@ref) | binary classification | additive impurity, square root | — | best boosting-style size bound; ranking invariant to class weights | two classes only; guarantee is worst case only | binary problem, compact trees |
 | [`Twoing`](@ref) | classification | class separation, superclass | — | finds group-of-classes splits; balanced trees | not an impurity (stops on Gini); = Gini for 2 classes | many classes with natural groups |
 | [`Hellinger`](@ref) | binary classification | distance between class distributions | — | skew-insensitive; invariant to class weights | two classes only; stops on Gini | heavy imbalance, raw frequencies |
-| [`Tsallis`](@ref) | classification | additive impurity, power family | `q > 0` (default 2.5) | spans Gini (q=2) and entropy (q→1); always concave | one more hyperparameter; `q = 1` currently errors | tuning emphasis on rare vs dominant classes |
-| `Renyi` | classification | additive impurity, log-power family | `q ≥ 0` (default 2.5) | spans Hartley, Shannon, collision, min-entropy | not concave for q > 1 (negative gains); `q = 1` errors; slowest | experiments, preferably q ≤ 1 |
-| [`Anova`](@ref) | regression | squared error (Gaussian) | — | simple, fast, standard | outliers, skew; cancellation in Float32; unit-dependent stopping | symmetric targets, constant noise (package default) |
-| [`FriedmanMSE`](@ref) | regression | squared error, mean-difference form | — | same splits as Anova, stable score | node impurity still shared with Anova | large-mean, small-spread targets |
+| [`Tsallis`](@ref) | classification | additive impurity, power family | `q > 0` (default 2.5) | spans Gini (q=2) and entropy (q→1, used at q = 1); always concave | one more hyperparameter | tuning emphasis on rare vs dominant classes |
+| `Renyi` | classification | additive impurity, log-power family | `q ≥ 0` (default 2.5) | spans Hartley, Shannon, collision, min-entropy | not concave for q > 1 (negative gains); slowest | experiments, preferably q ≤ 1 |
+| [`Anova`](@ref) | regression | squared error (Gaussian) | — | simple, fast, standard | outliers, skew; unit-dependent stopping | symmetric targets, constant noise (package default) |
+| [`FriedmanMSE`](@ref) | regression | squared error, mean-difference form | — | same splits as Anova, stable score even on raw sums | no advantage over Anova inside the tree | parity with gradient boosting / scikit-learn |
 | [`Gamma`](@ref) | regression | gamma deviance | — | ratio scale; fully scale-free | needs y > 0; sensitive near 0 | positive skewed targets, variance ∝ mean² |
-| [`Tweedie`](@ref) | regression | Tweedie deviance | `1 < p < 2` (default 1.5) | zero-inflated positive targets in one model | p to tune; rejects all-zero children; unit-dependent | pure premium, totals with many zeros |
-| [`Poisson`](@ref) | regression | Poisson deviance with exposure | — | (planned) rates with exposure | not implemented yet | — (use `Tweedie{p≈1}` meanwhile) |
+| [`Tweedie`](@ref) | regression | Tweedie deviance | `1 < p < 2` (default 1.5), or `p > 2` | zero-inflated positive targets in one model | p to tune; unit-dependent | pure premium, totals with many zeros |
+| [`Poisson`](@ref) | regression | Poisson deviance | — | variance ∝ mean; handles zeros | no exposure column; unit-dependent | counts, claim frequencies |
 
 ## Worked examples
 
@@ -1011,7 +1105,8 @@ target.
 A target with a step of 0.5 at ``x_1 = 0.5`` plus a little noise, shifted to
 larger and larger means. The step, the noise and so the exact score of the
 split at 0.5 are the same in every row. Here is that score as computed by both
-criteria in the default `Float32`:
+`splitscore` methods in the default `Float32`, called directly on the raw
+target sums:
 
 ```@example losses
 x1 = X[:, 1]
@@ -1027,13 +1122,28 @@ for m in (1e2, 1e3, 1e4, 1e5)
 end
 ```
 
-`Anova`'s score is a difference of numbers around ``n\bar y^2``, and in
-`Float32` it becomes noise once the mean reaches the thousands. It can even go
-negative. `FriedmanMSE` stays close to the exact value. Note, though, that the
-node impurity both criteria share has the same cancellation problem: at the
-larger means a whole tree fit stops at the root (see
-[Implementation notes and caveats](@ref)). With `float_resolution=Float64`
-both criteria are accurate here.
+On raw sums, `Anova`'s score is a difference of numbers around ``n\bar y^2``,
+and in `Float32` it becomes noise once the mean reaches the thousands. It can
+even go negative. `FriedmanMSE` stays close to the exact value.
+
+The tree never passes raw sums, though: it centres the node's targets on the
+node mean first (see [Regression: sufficient statistics](@ref)), so the node
+impurity, the running sums and both scores stay accurate. Fitted in `Float32`,
+both criteria find the step at every mean, even ``10^6``, where the raw sum of
+squares cancels to exactly zero:
+
+```@example losses
+for m in (1e2, 1e4, 1e6)
+    yp = m .+ [0.5 * (x1[i] > 0.5) + 0.1 * sin(13.0 * i) for i in 1:n]
+    roots = map((Anova, FriedmanMSE)) do L
+        setup = DecisionTreeSetup(Regressor, L; max_depth=1)
+        root = SoleDecisionTree(setup, X[:, 1:1], yp).graph.graph[1]
+        round(root.threshold; digits=3)
+    end
+    println(rpad("mean ≈ $(Int(m))", 15),
+            "Anova splits at ", rpad(roots[1], 8), "FriedmanMSE splits at ", roots[2])
+end
+```
 
 ## Writing a custom loss
 
@@ -1068,21 +1178,31 @@ nnodes(tree), accuracy(tree, X, y3)
 ### Regression
 
 You need `riskterm`, `noderisk` and `splitscore`, with the signatures shown in
-[Regression: sufficient statistics](@ref). The split scan only tracks the
-sample count and the target sum on each side, so the split score must be
-computable from ``(S_L, n_L, S_R, n_R)`` and the parent's ``(S, n)``. In
+[Regression: sufficient statistics](@ref). A custom loss sees its raw targets:
+the default `targetshift` is zero and the default `targetscale` and
+`riskscale` are one. The split scan only tracks the sample count and the
+target sum on each side, so the split score must be computable from
+``(S_L, n_L, S_R, n_R)`` and the parent's ``(S, n)``. In
 practice that means a deviance of the form
 ``\sum_i a(y_i) + n\,h(\bar y)``. Criteria that need order statistics (absolute
 error, quantile losses) don't fit this interface.
 
 ### Things to keep in mind
 
-- `DecisionTreeSetup` accepts any subtype of `AbstractLoss`. Parametric custom
-  losses are passed through unchanged; only `Tsallis`, `Renyi` and `Tweedie`
-  get their parameter converted to the floating-point type.
+- `DecisionTreeSetup` accepts any subtype of `ClassificationLoss` or
+  `RegressionLoss` that matches the task. Parametric custom losses are passed
+  through unchanged; only `Tsallis`, `Renyi` and `Tweedie` get their parameter
+  converted to the floating-point type and validated.
+- A custom regression loss sees the raw targets. If it is invariant to a shift
+  of the target, as least squares is, you can add a `targetshift` method
+  returning the node mean `m` to get the same numerical protection as `Anova`.
+  If it also scales like a deviance of power ``p``, a `targetscale` returning
+  `m` and a `riskscale` returning ``s^{2-p}`` give the protection of the
+  deviance losses, provided its formulas are written in terms of ``1 + z``.
 - Higher scores are better, and an invalid candidate should score `typemin(T)`.
-- Scores are compared with an absolute tolerance of `eps(T)`, so keep them on a
-  scale where meaningful differences are much larger than that.
+- Scores are compared with an absolute tolerance of `eps(T)` (a regression
+  loss can change it with a `splittol` method), so keep them on a scale where
+  meaningful differences are much larger than that.
 - Fit-time checks such as "two classes only" or "positive targets" live in
   `check_data` and don't extend to new types automatically.
 
@@ -1091,26 +1211,14 @@ error, quantile losses) don't fit this interface.
 The following points were found while writing this page. They describe the
 current behaviour of the code; they are not design guarantees.
 
-- **`Tsallis{1}` and `Renyi{1}` fail.** The ``Q = 1`` branch of `noderisk`
-  calls a function `entropy` that isn't defined in the package, so fitting
-  throws an `UndefVarError`. Use `Entropy` for the ``q \to 1`` limit.
-- **`Poisson` is not implemented.** Fitting fails with a `MethodError` (see
-  [Poisson](@ref)).
-- **`Tweedie` power isn't validated.** At `P = 1` or `P = 2` the constant
-  ``c_p`` is infinite, and fitting silently returns a single-leaf tree. Outside
-  ``1 < p < 2`` the general formula is still evaluated (`Tweedie{0}` equals
-  `Anova`), but for ``p \ge 2`` targets equal to zero are treated as
-  contributing zero, although the deviance isn't defined there, and the
-  non-negativity check doesn't require strictly positive targets.
-- **`Tweedie` rejects zero-only children.** `splitscore` returns `-Inf` when a
-  child's target sum is zero. The Tweedie deviance of an all-zero child is well
-  defined (it is zero), so splits that isolate zero-only regions, often the
-  most informative ones for zero-inflated data, are never chosen.
-- **`FriedmanMSE` shares `Anova`'s node impurity.** The node-level impurity
-  ``\sum y^2 - S^2/n`` is cancellation-prone. In `Float32`, once the target's
-  mean is large enough (about ``10^4`` for a spread of order 1), it rounds to
-  zero and the node becomes a leaf, so `FriedmanMSE` can't use its stable split
-  score there. `float_resolution=Float64` avoids this.
+- **`Tweedie{1}` is a `Poisson` setup.** `DecisionTreeSetup` replaces the
+  boundary powers 0, 1 and 2 with `Anova`, `Poisson` and `Gamma`, so the setup's
+  loss type isn't always the `Tweedie{P}` you passed (see [Tweedie](@ref)).
+- **Normalised targets are relative to the node mean.** The deviance losses
+  divide each node's targets by its mean, so a node's precision depends on its
+  relative spread, not on the magnitude of the target. `Float32` resolves a
+  relative spread down to about ``10^{-7}``. Below that, use
+  `float_resolution=Float64`.
 - **Rényi with q > 1 is not concave** (see [Rényi](@ref)), so impurity
   decreases can be negative. The default ``q = 2.5`` is in that range.
 - **Balanced class weights by default.** Gini, entropy, twoing, Tsallis and

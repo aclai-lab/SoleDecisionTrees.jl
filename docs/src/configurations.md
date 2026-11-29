@@ -24,7 +24,11 @@ DecisionTreeSetup{loss}(; kwargs...)
 
 - `method`: `Classifier` or `Regressor`.
 - `loss`: one of the [loss types](@ref "Losses") below. Defaults to `Entropy` for
-  `Classifier` and `Anova` for `Regressor`.
+  `Classifier` and `Anova` for `Regressor`. It must belong to the task: a
+  `ClassificationLoss` for `Classifier` and a `RegressionLoss` for
+  `Regressor`. Anything else, such as `DecisionTreeSetup(Classifier, Tweedie)`,
+  throws an `ArgumentError`. The `DecisionTreeSetup{loss}` form has no task
+  argument, and the task follows from the loss.
 
 The result is a `DecisionTreeSetup{L,T}`, where `L` is the loss and `T` the
 floating-point type. Both are type parameters, so the split search is compiled
@@ -64,6 +68,19 @@ DecisionTreeSetup(Regressor,  Tweedie)       # p = 1.5 (default)
 The parameter is converted to `float_resolution`, so `Tsallis{2}` becomes
 `Tsallis{2.0f0}` with the default `Float32`.
 
+The parameters are checked here, and an invalid one throws an
+`ArgumentError`:
+
+- the `Tsallis` order must be finite and positive;
+- the `Renyi` order must be finite and non-negative (`Renyi{0}` is the Hartley
+  entropy);
+- `Tweedie{0}`, `Tweedie{1}` and `Tweedie{2}` become their exact limits
+  `Anova`, `Poisson` and `Gamma`, and a power in `(0, 1)`, a negative or a
+  non-finite one is rejected.
+
+`Tsallis{1}` and `Renyi{1}` are accepted and use the Shannon entropy, their
+limit at that order.
+
 ## Losses
 
 ### Classification
@@ -95,16 +112,12 @@ Tsallis
 | Loss | Notes | Target requirement |
 |---|---|---|
 | [`Anova`](@ref) | Default. Least squares. | none |
-| [`FriedmanMSE`](@ref) | Same splits as `Anova`, more stable numerically. | none |
+| [`FriedmanMSE`](@ref) | Same splits as `Anova`, mean-difference formula. | none |
 | [`Gamma`](@ref) | Gamma deviance. | `y > 0` |
-| [`Tweedie`](@ref) | Tweedie deviance with power `p`, default `1.5`. | `y ≥ 0` |
-| [`Poisson`](@ref) | Not implemented yet (see below). | `y ≥ 0` |
+| [`Tweedie`](@ref) | Tweedie deviance with power `p`, default `1.5`. | `y ≥ 0` (`y > 0` if `p > 2`) |
+| [`Poisson`](@ref) | Poisson deviance, for counts. | `y ≥ 0` |
 
 Target requirements are checked at fit time.
-
-!!! warning "Poisson"
-    `Poisson` is exported and has a docstring, but its node risk and split
-    score aren't implemented yet, so fitting a tree with it fails.
 
 ```@docs
 Anova

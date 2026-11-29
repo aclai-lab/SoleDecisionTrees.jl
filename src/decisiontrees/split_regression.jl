@@ -11,16 +11,22 @@ function split!(
     y::Vector{T}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     nsamples = length(node.region)
-    tsum, tssq = summarize!(buffer, node, y, nsamples)
+    shift, scale, tsum, tssq, tabs = summarize!(buffer, node, y, nsamples)
 
-    prediction = tsum / nsamples
-    impurity = noderisk(L, tsum, tssq, nsamples)
+    # the sums are over the normalised targets z = (y - shift) / scale (see
+    # `targetshift`); risks and scores are on the scale of z, and `rscale`
+    # converts them back to the units of the target
+    prediction = shift + scale * (tsum / nsamples)
+    risk = noderisk(L, tsum, tssq, nsamples)
+    rscale = riskscale(L, scale)
+    impurity = rscale * risk
+    tol = splittol(L, tabs)
 
     if (
         config.min_samples_leaf * 2 > nsamples ||
         config.min_samples_split > nsamples ||
         config.max_depth ≤ node.depth ||
-        impurity < nsamples * eps(T) ||
+        risk < nsamples * riskfloor(L, T) ||
         isconstant(buffer.yf, nsamples)
     )
         nodes[id] = Node(prediction, node.depth, impurity)
@@ -36,7 +42,7 @@ function split!(
         q_bi_sort!(buffer.Xf, buffer.idxs, 1, nsamples, node.region.start - 1)
 
         @inbounds for (i, r) in enumerate(node.region)
-            buffer.yf[i] = y[buffer.idxs[r]]
+            buffer.yf[i] = (y[buffer.idxs[r]] - shift) / scale
         end
 
         rsum = tsum
@@ -67,7 +73,7 @@ function split!(
             if nl ≥ config.min_samples_leaf && nr ≥ config.min_samples_leaf
                 purity = splitscore(L, lsum, rsum, nl, nr, tsum, nsamples)
 
-                if purity > best_purity + eps(T)
+                if purity > best_purity + tol
                     threshold_lo = last_f
                     threshold_hi = curr_f
                     best_purity = purity
@@ -91,7 +97,7 @@ function split!(
         end
     end
 
-    @inbounds if (best_purity < config.min_purity_increase * nsamples)
+    @inbounds if (rscale * best_purity < config.min_purity_increase * nsamples)
         nodes[id] = Node(prediction, node.depth, impurity)
         return 0
     else
@@ -123,9 +129,9 @@ end
 #                                         utils                                            #
 # ---------------------------------------------------------------------------------------- #
 # true when the first `n` targets are all equal, i.e. the node is pure. this is
-# checked exactly rather than through `impurity`, because `tssq - tsum²/n` carries
-# a rounding error that grows with the targets' magnitude (three samples of 21.9
-# give 2.3e-13, not 0), so no fixed tolerance can tell a pure node apart.
+# checked exactly rather than through the risk, because the risk is built from
+# rounded sums and need not be exactly zero for a pure node, so no fixed
+# tolerance can tell a pure node apart. equal targets normalise to equal z.
 @inline function isconstant(yf::Vector{T}, n::Int) where {T<:AbstractFloat}
     y1 = yf[1]
     @inbounds for i in 2:n
@@ -134,6 +140,9 @@ end
     return true
 end
 
+# copy the node's targets into `buffer.yf`, normalised to z = (y - shift) / scale
+# (`targetshift` and `targetscale` of the node mean), and return the shift and
+# scale with the sums of the z, of their risk terms and of their magnitudes
 function summarize!(
     buffer::RegressionBuffer{L,T},
     node::BufferNode,
@@ -144,12 +153,17 @@ function summarize!(
         buffer.yf[i] = y[buffer.idxs[r]]
     end
 
-    tsum = zero(T)
-    tssq = zero(T)
+    m = sum(view(buffer.yf, 1:nsamples)) / nsamples
+    shift = targetshift(L, m)
+    scale = targetscale(L, m)
+    tsum = tssq = tabs = zero(T)
     @inbounds for i in 1:nsamples
-        tsum += buffer.yf[i]
-        tssq += riskterm(L, buffer, i)
+        z = (buffer.yf[i] - shift) / scale
+        buffer.yf[i] = z
+        tsum += z
+        tssq += riskterm(L, z)
+        tabs += abs(z)
     end
 
-    return tsum, tssq
+    return shift, scale, tsum, tssq, tabs
 end

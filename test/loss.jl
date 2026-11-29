@@ -160,10 +160,77 @@ end
     @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Renyi(1.0)) isa
         SDT.DecisionTreeSetup{SDT.Renyi{1.0f0}}
 
-    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tweedie) isa
+    @test SDT.DecisionTreeSetup(SDT.Regressor, SDT.Tweedie) isa
         SDT.DecisionTreeSetup{SDT.Tweedie{1.5f0}}
-    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tweedie(1.0)) isa
-        SDT.DecisionTreeSetup{SDT.Tweedie{1.0f0}}
+    @test SDT.DecisionTreeSetup(SDT.Regressor, SDT.Tweedie(1.2)) isa
+        SDT.DecisionTreeSetup{SDT.Tweedie{1.2f0}}
+end
+
+@testset "Tsallis and Renyi order validation" begin
+    # Tsallis needs q > 0, Rényi q ≥ 0; both need a finite real order
+    for q in (0, 0.0, -0.5, -2, Inf, -Inf, NaN)
+        @test_throws ArgumentError SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tsallis(q))
+    end
+    for q in (-1e-3, -0.5, -2, Inf, -Inf, NaN)
+        @test_throws ArgumentError SDT.DecisionTreeSetup(SDT.Classifier, SDT.Renyi(q))
+    end
+    @test_throws ArgumentError SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tsallis{:a})
+    @test_throws ArgumentError SDT.DecisionTreeSetup(SDT.Classifier, SDT.Renyi{:a})
+    # an order the floating-point type rounds to zero or to infinity
+    @test_throws ArgumentError SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tsallis(1e-60))
+    @test_throws ArgumentError SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tsallis(1e60))
+    @test_throws ArgumentError SDT.DecisionTreeSetup(SDT.Classifier, SDT.Renyi(1e60))
+    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tsallis(1e60); float_resolution=Float64) isa
+        SDT.DecisionTreeSetup{SDT.Tsallis{1e60}}
+
+    msg(f) = try f(); "" catch e; sprint(showerror, e) end
+    @test occursin("Tsallis order must be positive, got Q = 0",
+        msg(() -> SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tsallis(0))))
+    @test occursin("Renyi order must be non-negative, got Q = -1",
+        msg(() -> SDT.DecisionTreeSetup(SDT.Classifier, SDT.Renyi(-1))))
+
+    # the accepted boundaries: any q > 0 for Tsallis, q = 0 (Hartley) for Rényi,
+    # and q = 1 (the Shannon limit) for both
+    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tsallis(1e-3)) isa
+        SDT.DecisionTreeSetup{SDT.Tsallis{1.0f-3}}
+    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Renyi(0)) isa
+        SDT.DecisionTreeSetup{SDT.Renyi{0.0f0}}
+    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tsallis(1)) isa
+        SDT.DecisionTreeSetup{SDT.Tsallis{1.0f0}}
+    @test SDT.DecisionTreeSetup(SDT.Classifier, SDT.Renyi(1)) isa
+        SDT.DecisionTreeSetup{SDT.Renyi{1.0f0}}
+    @test (@inferred SDT.check_loss(SDT.Tsallis{2}, Float32)) === SDT.Tsallis{2.0f0}
+    @test (@inferred SDT.check_loss(SDT.Renyi{0}, Float64)) === SDT.Renyi{0.0}
+
+    # Rényi of order 0 is the Hartley entropy: the log of the classes present
+    for T in (Float32, Float64)
+        @test SDT.noderisk(SDT.Renyi{zero(T)}, T[3, 0, 5, 2], T(10)) ≈ log(T(3))
+        @test SDT.noderisk(SDT.Renyi{zero(T)}, T[4, 0], T(4)) == 0
+    end
+end
+
+@testset "loss must match the task" begin
+    for L in (SDT.Anova, SDT.FriedmanMSE, SDT.Poisson, SDT.Gamma, SDT.Tweedie, SDT.Tweedie(1.2))
+        @test_throws ArgumentError SDT.DecisionTreeSetup(SDT.Classifier, L)
+        @test SDT.DecisionTreeSetup(SDT.Regressor, L) isa SDT.DecisionTreeSetup
+    end
+    for L in (SDT.Gini, SDT.Entropy, SDT.DKM, SDT.Twoing, SDT.Hellinger, SDT.Tsallis, SDT.Renyi(0.5))
+        @test_throws ArgumentError SDT.DecisionTreeSetup(SDT.Regressor, L)
+        @test SDT.DecisionTreeSetup(SDT.Classifier, L) isa SDT.DecisionTreeSetup
+    end
+
+    # the message names the task and the loss
+    msg(f) = try f(); "" catch e; sprint(showerror, e) end
+    @test msg(() -> SDT.DecisionTreeSetup(SDT.Classifier, SDT.Tweedie(1.2))) ==
+        "ArgumentError: Classifier needs a ClassificationLoss, got the regression loss Tweedie{1.2}."
+    @test msg(() -> SDT.DecisionTreeSetup(SDT.Regressor, SDT.Gini)) ==
+        "ArgumentError: Regressor needs a RegressionLoss, got the classification loss Gini."
+
+    # matching pairs still build without overhead
+    @test (@inferred SDT.DecisionTreeSetup(SDT.Regressor, SDT.Gamma)) isa
+        SDT.DecisionTreeSetup{SDT.Gamma,Float32}
+    SDT.DecisionTreeSetup(SDT.Regressor, SDT.Gamma)
+    @test (@allocated SDT.DecisionTreeSetup(SDT.Regressor, SDT.Gamma)) == 0
 end
 
 # ---------------------------------------------------------------------------------------- #
@@ -296,5 +363,30 @@ end
         )
         sdt = SDT.SoleDecisionTree(d, X, y)
         @test nv(sdt.graph.graph) == 1
+    end
+end
+
+# ---------------------------------------------------------------------------------------- #
+#                            Tsallis and Rényi at q = 1                                    #
+# ---------------------------------------------------------------------------------------- #
+# both families tend to Shannon entropy as q → 1, so q = 1 must behave as Entropy
+@testset "Tsallis{1} and Renyi{1} fall back to Entropy" begin
+    for T in (Float32, Float64), nc in (T[3, 1], T[2, 2, 5], T[7, 0, 0])
+        nt = sum(nc)
+        h = SDT.noderisk(SDT.Entropy, nc, nt)
+        @test SDT.noderisk(SDT.Tsallis{one(T)}, nc, nt) == h
+        @test SDT.noderisk(SDT.Renyi{one(T)}, nc, nt) == h
+        # and the general formula converges to the same value
+        @test SDT.noderisk(SDT.Tsallis{T(1.001)}, nc, nt) ≈ h rtol = 1e-2
+        @test SDT.noderisk(SDT.Renyi{T(1.001)}, nc, nt) ≈ h rtol = 1e-2
+    end
+
+    X, y, vnames = load("Iris")
+    entropy_tree = SDT.SoleDecisionTree(
+        SDT.DecisionTreeSetup(SDT.Classifier, SDT.Entropy), X, y; vnames
+    )
+    for L in (SDT.Tsallis(1), SDT.Renyi(1.0))
+        sdt = SDT.SoleDecisionTree(SDT.DecisionTreeSetup(SDT.Classifier, L), X, y; vnames)
+        @test SDT.apply(sdt, X) == SDT.apply(entropy_tree, X)
     end
 end

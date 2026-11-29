@@ -76,7 +76,9 @@ end
 #   dataset). Sorted together with `idxs` while candidate thresholds are scanned.
 #   Has length `nobs`, but only the first `length(region)` entries are used.
 # - `yf::Vector{T}`: target values of those same samples, in the same order as
-#   `Xf` after sorting. Same length and indexing as `Xf`.
+#   `Xf` after sorting, normalised to `(y - targetshift(L, m)) / targetscale(L, m)`
+#   with `m` the node mean: centred for the squared-error losses, relative to
+#   the mean for the deviances. Same length and indexing as `Xf`.
 # - `idxs::Vector{Int}`: a permutation of `1:nobs` that maps positions to rows of
 #   `X`. It is reordered in place as the tree grows so that each node's samples
 #   sit contiguously at `idxs[node.region]`. Initialised to `1:nobs`.
