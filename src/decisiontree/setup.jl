@@ -9,11 +9,6 @@ struct DecisionTreeSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
 
     function DecisionTreeSetup{L}(;
         max_depth::Int=30,
-        # decisiontree.jl defaults
-        # min_samples_leaf::Int=M === Classifier ? 1 : 5,
-        # min_samples_split::Int=2,
-        # min_purity_increase::Real=0.0,
-        # rpart defaults
         min_samples_leaf::Int=5,
         min_samples_split::Int=20,
         min_purity_increase::Real=0.01,

@@ -5,22 +5,19 @@ struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
     dtsetup::DecisionTreeSetup{L,T}
     ntrees::Int
     fraction::Real
+    balance_weights::Bool
     seed::Int
 
     function RandomForestSetup{L}(;
         # decision tree related
         max_depth::Int=30,
-        # decisiontree.jl defaults
-        # min_samples_leaf::Int=M == Classifier ? 1 : 5,
-        # min_samples_split::Int=2,
-        # min_purity_increase::Real=0.0,
-        # rpart defaults
         min_samples_leaf::Int=5,
         min_samples_split::Int=20,
         min_purity_increase::Real=0.01,
         # random forest related
-        ntrees::Int=100,
+        ntrees::Int=20,
         fraction::Real=0.7,
+        balance_weights::Bool=true,
         seed::Int=42,
         float_resolution::Type=Float32
     ) where{L<:AbstractLoss}
@@ -39,6 +36,7 @@ struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
             ),
             ntrees,
             fraction,
+            balance_weights,
             seed
         )
     end

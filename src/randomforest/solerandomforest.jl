@@ -28,7 +28,7 @@ function SoleRandomForest(
     BLAS.set_num_threads(1) # one BLAS thread per Julia thread
     Threads.@threads for i in eachindex(forest)
         idxs = rand(rng, 1:nobs, nsamples)
-        w = balance_weights(T, y[idxs])
+        w = setup.balance_weights ? balance_weights(T, y[idxs]) : ones(T, y[idxs])
         forest[i] = _SoleDecisionTree(
             setup.dtsetup,
             X[idxs,:],
