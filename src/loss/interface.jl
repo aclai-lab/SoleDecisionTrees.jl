@@ -96,8 +96,7 @@ the node's mean, and a split is worth the error it removes. The default
 regression rule, and the `anova` method of R's `rpart`.
 
 Appropriate whenever the target is unbounded and roughly symmetric. For skewed,
-strictly positive targets prefer [`Gamma`](@ref); for counts, [`Poisson`](@ref);
-for targets with outliers, [`MAE`](@ref) or [`Huber`](@ref).
+strictly positive targets prefer [`Gamma`](@ref); for counts, [`Poisson`](@ref).
 """
 struct Anova <: RegressionLoss end
 

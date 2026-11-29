@@ -1,6 +1,29 @@
 # ---------------------------------------------------------------------------------------- #
 #                              decision tree, graph version                                #
 # ---------------------------------------------------------------------------------------- #
+#     DecisionGraph{L<:AbstractLoss,T<:AbstractFloat}
+
+# A fitted decision tree, stored as a graph. `L` is the loss it was fitted with
+# and `T` the floating-point type of its thresholds and impurities.
+
+# The model is kept in a general `MetaGraph` rather than a dedicated tree type on
+# purpose: this is the groundwork for more expressive models (e.g. modal trees)
+# whose structure won't fit a fixed binary left/right layout. Today the graph
+# always holds a binary tree.
+
+# Fields
+# - `graph::MetaGraph`: built by `make_tree_graph`. Vertices are labelled with
+#   `Int` ids assigned in pre-order and store a `Node{T}`; edges store `:left`,
+#   `:right`, or `:root` (a self-loop on vertex 1).
+# - `featurenames::Vector{String}`: names of the columns of `X`, indexed by
+#   `Node.feature`.
+# - `classlabels::Vector{String}`: class names, indexed by a classification
+#   leaf's `outcome`. Empty for regression.
+
+# `apply` walks the graph by the order of its adjacency lists, which is
+# `[parent, left, right]` because of how ids are assigned. Changing the way the
+# graph is built may require changing `apply`. See docs/src/graph.md for the
+# full description.
 struct DecisionGraph{L,T} <: AbstractSoleStruct
     graph::MetaGraph
     featurenames::Vector{String}
