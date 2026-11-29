@@ -1,7 +1,7 @@
 # ---------------------------------------------------------------------------------------- #
 #                              decision tree, graph version                                #
 # ---------------------------------------------------------------------------------------- #
-mutable struct DecisionGraph{L,T} <: AbstractSoleStruct
+struct DecisionGraph{L,T} <: AbstractSoleStruct
     graph::MetaGraph
     featurenames::Vector{String}
     classlabels::Vector{String}
