@@ -22,6 +22,7 @@ makedocs(;
     pages=[
         "Home" => "index.md",
         "Configurations" => "configurations.md",
+        "Split criteria" => "losses.md",
         "Decision graph" => "graph.md",
     ],
 )

@@ -64,7 +64,8 @@ which are pulled towards the majority class.
 
 Two-class problems only — the distance is defined between a pair of
 distributions and has no canonical multiclass form. Fitting it to more than two
-classes throws an `ArgumentError` rather than returning a meaningless tree.
+classes fails a check at fit time (an `AssertionError`) rather than returning a
+meaningless tree.
 
 As with [`Twoing`](@ref), the score is not an impurity, so the improvement used
 for the `min_purity_increase` stopping rule is measured on the Gini scale.
@@ -91,8 +92,8 @@ Renyi(q::Real) = Renyi{q}
 """
     Anova <: RegressionLoss
 
-Least-squares regression: node risk is the weighted sum of squared error about
-the node's mean, and a split is worth the error it removes. The default
+Least-squares regression: node risk is the sum of squared error about the
+node's mean, and a split is worth the error it removes. The default
 regression rule, and the `anova` method of R's `rpart`.
 
 Appropriate whenever the target is unbounded and roughly symmetric. For skewed,
