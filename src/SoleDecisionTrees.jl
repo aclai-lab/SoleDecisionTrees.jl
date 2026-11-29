@@ -3,8 +3,6 @@ module SoleDecisionTrees
 using SoleModels: Label, CLabel, RLabel, Atom, ConstantModel,
     VariableValue, ScalarCondition, outcome
 
-using LinearAlgebra: BLAS
-
 using Graphs
 using MetaGraphsNext
 
