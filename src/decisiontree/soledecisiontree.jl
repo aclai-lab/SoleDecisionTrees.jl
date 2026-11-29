@@ -11,7 +11,7 @@ struct SoleDecisionTree{L<:AbstractLoss,T<:AbstractFloat} <: AbstractSoleModel
     ) where {L<:AbstractLoss,T<:AbstractFloat} = new{L,T}(setup, graph)
 end
 
-function SoleDecisionTree(
+function _SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
     X::Matrix{T},
     y::Vector{Int},
@@ -39,13 +39,10 @@ function SoleDecisionTree(
         end
     end
 
-    return SoleDecisionTree(
-        setup,
-        DecisionGraph{L,T}(nodes, vnames, classlabels)
-    )
+    return DecisionGraph{L,T}(nodes, vnames, classlabels)
 end
 
-function SoleDecisionTree(
+function _SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
     X::Matrix{T},
     y::Vector{T},
@@ -69,9 +66,32 @@ function SoleDecisionTree(
         end
     end
 
+    return DecisionGraph{L,T}(nodes, vnames)
+end
+
+function SoleDecisionTree(
+    setup::DecisionTreeSetup{L,T},
+    X::Matrix{T},
+    y::Vector{Int},
+    w::Vector{T},
+    vnames::Vector{String},
+    classlabels::Vector{String}
+) where {L<:ClassificationLoss,T<:AbstractFloat}
     return SoleDecisionTree(
         setup,
-        DecisionGraph{L,T}(nodes, vnames)
+        _SoleDecisionTree(setup, X, y, w, vnames, classlabels)
+    )
+end
+
+function SoleDecisionTree(
+    setup::DecisionTreeSetup{L,T},
+    X::Matrix{T},
+    y::Vector{T},
+    vnames::Vector{String}
+) where {L<:RegressionLoss,T<:AbstractFloat}
+    return SoleDecisionTree(
+        setup,
+        _SoleDecisionTree(setup, X, y, vnames)
     )
 end
 

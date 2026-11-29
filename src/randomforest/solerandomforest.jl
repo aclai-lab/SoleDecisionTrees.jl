@@ -29,7 +29,7 @@ function SoleRandomForest(
     Threads.@threads for i in eachindex(forest)
         idxs = rand(rng, 1:nobs, nsamples)
         w = balance_weights(T, y[idxs])
-        decisiontree = SoleDecisionTree(
+        forest[i] = _SoleDecisionTree(
             setup.dtsetup,
             X[idxs,:],
             y[idxs],
@@ -37,7 +37,6 @@ function SoleRandomForest(
             vnames,
             classlabels
         )
-        forest[i] = decisiontree.graph
     end
     BLAS.set_num_threads(nb) # restore
 
@@ -50,7 +49,26 @@ function SoleRandomForest(
     y::Vector{T},
     vnames::Vector{String}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
+    nobs = length(y)
+    nsamples = floor(Int, setup.fraction * nobs)
+    rng = Random.Xoshiro(setup.seed)
 
+    forest = Vector{DecisionGraph{L,T}}(undef, setup.ntrees)
+
+    nb = BLAS.get_num_threads()
+    BLAS.set_num_threads(1) # one BLAS thread per Julia thread
+    Threads.@threads for i in eachindex(forest)
+        idxs = rand(rng, 1:nobs, nsamples)
+        forest[i] = _SoleDecisionTree(
+            setup.dtsetup,
+            X[idxs,:],
+            y[idxs],
+            vnames
+        )
+    end
+    BLAS.set_num_threads(nb) # restore
+
+    return SoleRandomForest(setup, forest)
 end
 
 # ---------------------------------------------------------------------------------------- #

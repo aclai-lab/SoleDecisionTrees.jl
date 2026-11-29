@@ -59,10 +59,12 @@ export SoleDecisionTree, apply
 include("decisiontree/split_classification.jl")
 include("decisiontree/split_regression.jl")
 include("decisiontree/soledecisiontree.jl")
-include("decisiontree/apply.jl")
 
 export RandomForestSetup, SoleRandomForest
 include("randomforest/setup.jl")
 include("randomforest/solerandomforest.jl")
+
+export apply
+include("utils/apply.jl")
 
 end

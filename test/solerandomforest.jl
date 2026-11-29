@@ -2,6 +2,9 @@ using Test
 using SoleDecisionTrees
 const SDT = SoleDecisionTrees
 
+using DecisionTree
+const DT = DecisionTree
+
 using BenchmarkTools
 using RDatasets
 using CategoricalArrays
@@ -62,6 +65,9 @@ InteractiveUtils.@code_warntype SDT.SoleRandomForest(r_setup32, Xr, yr);
 @btime SDT.SoleRandomForest(c_setup32, Xdf, y);
 # 593.229 μs (6726 allocations: 1.06 MiB)
 
+@btime DT.build_forest(y, Matrix(Xdf), -1, 100);
+# 455.935 μs (25664 allocations: 2.35 MiB)
+
 @btime SDT.SoleRandomForest(r_setup32, Xr, yr);
 # 931.456 μs (402 allocations: 88.23 KiB)
 # 945.330 μs (402 allocations: 88.22 KiB)
@@ -69,3 +75,7 @@ InteractiveUtils.@code_warntype SDT.SoleRandomForest(r_setup32, Xr, yr);
 # 946.915 μs (314 allocations: 81.88 KiB)
 # 934.826 μs (314 allocations: 81.88 KiB)
 # 940.995 μs (313 allocations: 81.86 KiB)
+
+sdt = SDT.SoleRandomForest(c_setup32, Xdf, y);
+dt = DT.build_forest(y, Matrix(Xdf), -1, 100);
+

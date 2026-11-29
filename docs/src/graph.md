@@ -184,7 +184,7 @@ Edges: `(1,1) => :root`, `(1,2) => :left`, `(1,3) => :right`,
 
 ## Invariants
 
-Prediction (`apply` in `src/decisiontrees/apply.jl`) doesn't read the edge
+Prediction (`apply` in `src/utils/apply.jl`) doesn't read the edge
 labels. It walks the graph using the order of the adjacency lists, which is
 fast but depends on how the graph was built. These properties hold for every
 graph produced by the current fitting code:
