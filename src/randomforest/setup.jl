@@ -1,44 +1,39 @@
 # ---------------------------------------------------------------------------- #
 #                        random forest setup struct                            #
 # ---------------------------------------------------------------------------- #
-struct RandomForestSetup{
-    L<:AbstractLoss,
-    R<:Unsigned,
-    T<:AbstractFloat
-} <: AbstractConfig
-    max_depth::R
-    min_samples_leaf::R
-    min_samples_split::R
+struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
+    max_depth::Int
+    min_samples_leaf::Int
+    min_samples_split::Int
     min_purity_increase::T
 
     function RandomForestSetup{L}(;
-        max_depth::Integer=30,
+        max_depth::Int=30,
         # decisiontree.jl defaults
-        # min_samples_leaf::Integer=M == Classifier ? 1 : 5,
-        # min_samples_split::Integer=2,
-        # min_purity_increase::Float64=0.0,
+        # min_samples_leaf::Int=M == Classifier ? 1 : 5,
+        # min_samples_split::Int=2,
+        # min_purity_increase::Real=0.0,
         # rpart defaults
-        min_samples_leaf::Integer=5,
-        min_samples_split::Integer=20,
-        min_purity_increase::Float64=0.01,
+        min_samples_leaf::Int=5,
+        min_samples_split::Int=20,
+        min_purity_increase::Real=0.01,
 
-        ntrees::Integer=100,
+        ntrees::Int=100,
         sampling::Sampling=Subsample(),
         fraction::Real=0.7,
         subfeatures::Union{Nothing,Real}=nothing,
         oob::Bool=true,
         balanced::Bool=true,
-        rng::AbstractRNG=Random.default_rng(),
-        nthreads::Integer=Threads.nthreads(),
+        seed::Int,
+
         check::Bool=true,
 
-        internal_resolution::Type=UInt32,
         float_resolution::Type=Float32
     ) where{L<:AbstractLoss}
         @assert 1 ≤ max_depth ≤ 30 "maxdepth must be between 1 and 30."
         loss = check_loss(L, float_resolution)
 
-        new{loss,internal_resolution,float_resolution}(
+        new{loss,float_resolution}(
             max_depth,
             min_samples_leaf,
             min_samples_split,
@@ -47,12 +42,14 @@ struct RandomForestSetup{
     end
 end
 
-@inline RandomForestSetup(
+function RandomForestSetup(
     ::Type{M},
-    ::Type{L}=M == Classifier ? Entropy : Anova;
+    ::Type{L}=M === Classifier ? Entropy : Anova;
     kwargs...
-) where{M<:AbstractMethod,L<:AbstractLoss} =
-    RandomForestSetup{L}(; kwargs...)
+) where{M<:AbstractMethod,L<:AbstractLoss}
+    check_task(M, L)
+    return RandomForestSetup{L}(; kwargs...)
+end
 
 # ---------------------------------------------------------------------------- #
 #                                 Base.show                                    #

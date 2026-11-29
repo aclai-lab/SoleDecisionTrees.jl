@@ -26,8 +26,6 @@ abstract type RegressionLoss <: AbstractLoss end
 abstract type AbstractSoleStruct end
 abstract type AbstractSoleModel end
 
-include("utils/sort.jl")
-
 # ---------------------------------------------------------------------------------------- #
 #                                    data structures                                       #
 # ---------------------------------------------------------------------------------------- #
@@ -37,6 +35,9 @@ include("graph.jl")
 export Gini, Entropy, DKM, Twoing, Hellinger, Tsallis, Renyi,
     Anova, FriedmanMSE, Poisson, Gamma, Tweedie
 include("loss/interface.jl")
+
+include("utils/check_args.jl")
+include("utils/sort.jl")
 
 export DecisionTreeSetup, Classifier, Regressor
 include("decisiontree/setup.jl")
