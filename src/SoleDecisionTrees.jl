@@ -42,9 +42,9 @@ export Gini, Entropy, DKM, Twoing, Hellinger, Tsallis, Renyi,
 include("loss/interface.jl")
 
 export DecisionTreeSetup, Classifier, Regressor
-include("decisiontrees/setup.jl")
-include("decisiontrees/node.jl")
-include("decisiontrees/buffer.jl")
+include("decisiontree/setup.jl")
+include("decisiontree/node.jl")
+include("decisiontree/buffer.jl")
 
 include("loss/classification.jl")
 include("loss/regression.jl")
@@ -53,9 +53,9 @@ include("loss/regression.jl")
 #                                        includes                                          #
 # ---------------------------------------------------------------------------------------- #
 export SoleDecisionTree, apply
-include("decisiontrees/split_classification.jl")
-include("decisiontrees/split_regression.jl")
-include("decisiontrees/soledecisiontree.jl")
-include("decisiontrees/apply.jl")
+include("decisiontree/split_classification.jl")
+include("decisiontree/split_regression.jl")
+include("decisiontree/soledecisiontree.jl")
+include("decisiontree/apply.jl")
 
 end
