@@ -1,18 +1,47 @@
+# ---------------------------------------------------------------------------------------- #
+#                                 SoleRandomForest struct                                  #
+# ---------------------------------------------------------------------------------------- #
+struct SoleRandomForest{L<:AbstractLoss,T<:AbstractFloat} <: AbstractSoleModel
+    setup::RandomForestSetup{L,T}
+    forest::Vector{DecisionGraph{L,T}}
+
+    @inline SoleRandomForest(
+        setup::RandomForestSetup{L,T},
+        forest::Vector{DecisionGraph{L,T}}  
+    ) where {L<:AbstractLoss,T<:AbstractFloat} = new{L,T}(setup, forest)
+end
+
 function SoleRandomForest(
     setup::RandomForestSetup{L,T},
     X::Matrix{T},
     y::Vector{Int},
-    w::Vector{T},
     vnames::Vector{String},
     classlabels::Vector{String}
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
-    nobs, nfeats = check_data(L, X, y, vnames, classlabels)
+    nobs = length(y)
     nsamples = floor(Int, setup.fraction * nobs)
+    rng = Random.Xoshiro(setup.seed)
 
     forest = Vector{DecisionGraph{L,T}}(undef, setup.ntrees)
 
-    entropy_terms = compute_entropy_terms(T, nsamples)
-    loss = (ns, n) -> util.entropy(ns, n, entropy_terms)
+    nb = BLAS.get_num_threads()
+    BLAS.set_num_threads(1) # one BLAS thread per Julia thread
+    Threads.@threads for i in eachindex(forest)
+        idxs = rand(rng, 1:nobs, nsamples)
+        w = balance_weights(T, y[idxs])
+        decisiontree = SoleDecisionTree(
+            setup.dtsetup,
+            X[idxs,:],
+            y[idxs],
+            w,
+            vnames,
+            classlabels
+        )
+        forest[i] = decisiontree.graph
+    end
+    BLAS.set_num_threads(nb) # restore
+
+    return SoleRandomForest(setup, forest)
 end
 
 function SoleRandomForest(
@@ -31,11 +60,10 @@ end
     setup::RandomForestSetup{L,T},
     X::Matrix{T},
     y::Vector{Int};
-    w::Vector{T}=balance_weights(T, y),
     vnames::Vector{String}=defaultnames(size(X, 2)),
     classlabels::Vector{String}=string.(sort!(unique(y)))
 ) where {L<:ClassificationLoss,T<:AbstractFloat} =
-    SoleRandomForest(setup, X, y, w, vnames, classlabels)
+    SoleRandomForest(setup, X, y, vnames, classlabels)
 
 @inline SoleRandomForest(
     setup::RandomForestSetup{L,T},
@@ -65,7 +93,6 @@ function SoleRandomForest(
     setup::RandomForestSetup{L,T},
     X::AbstractMatrix,
     y::AbstractVector;
-    w::Vector{T}=balance_weights(T, y),
     vnames::Vector{String}=defaultnames(size(X, 2)),
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     classlabels, y_coded = assign(y)
@@ -73,7 +100,6 @@ function SoleRandomForest(
         setup,
         X isa Matrix{T} ? X : Matrix{T}(X),
         y_coded,
-        w,
         vnames,
         classlabels
     )
@@ -83,11 +109,10 @@ function SoleRandomForest(
     setup::RandomForestSetup{L,T},
     Xdf::AbstractDataFrame,
     y::AbstractVector;
-    w::Vector{T}=balance_weights(T, y),
     vnames=names(Xdf)
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     classlabels, y_coded = assign(y)
-    SoleRandomForest(setup, Matrix{T}(Xdf), y_coded, w, vnames, classlabels)
+    SoleRandomForest(setup, Matrix{T}(Xdf), y_coded, vnames, classlabels)
 end
 
 @inline SoleRandomForest(

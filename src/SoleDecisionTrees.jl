@@ -4,9 +4,11 @@ using Graphs
 using MetaGraphsNext
 
 using StatsBase: countmap
+using LinearAlgebra: BLAS
 
 using CategoricalArrays
 using DataFrames
+using Random
 
 # ---------------------------------------------------------------------------------------- #
 #                                         types                                            #

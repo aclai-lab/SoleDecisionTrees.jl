@@ -2,7 +2,7 @@
 #                        random forest setup struct                            #
 # ---------------------------------------------------------------------------- #
 struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
-    treesetup::DecisionTreeSetup{L,T}
+    dtsetup::DecisionTreeSetup{L,T}
     ntrees::Int
     fraction::Real
     seed::Int
@@ -64,7 +64,7 @@ function Base.show(
     ::MIME"text/plain",
     config::RandomForestSetup{L,T}
 ) where {L,T}
-    tree = config.treesetup
+    tree = config.dtsetup
     println(io, "RandomForestSetup{$L,$T}")
     println(io, "  loss               : ", L)
     println(io, "  ntrees             : ", config.ntrees)
