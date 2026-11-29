@@ -5,7 +5,7 @@
 # where both formulas are singular, is kept: `noderisk` returns its limit, the
 # Shannon entropy. the bound is checked after the conversion to T, so an order
 # that T rounds to zero or to infinity is rejected too.
-@inline check_loss(::Type{Tsallis}, ::Type{T}) where {T} = Tsallis(T(2.5))
+@inline check_loss(::Type{Tsallis}, ::Type{T}) where T = Tsallis(T(2.5))
 
 # the Tsallis entropy is concave, hence a proper impurity, exactly for q > 0
 @inline function check_loss(::Type{Tsallis{Q}}, ::Type{T}) where {Q,T}
@@ -19,7 +19,7 @@
     return Tsallis{q}
 end
 
-@inline check_loss(::Type{Renyi}, ::Type{T}) where {T} = Renyi(T(2.5))
+@inline check_loss(::Type{Renyi}, ::Type{T}) where T = Renyi(T(2.5))
 
 # the Rényi entropy is defined for q ≥ 0; q = 0 is the Hartley entropy, the log
 # of the number of classes present, which `noderisk` computes as it stands
@@ -39,15 +39,15 @@ end
 # the boundary powers are delegated to the dedicated losses, which are the
 # exact limits of the family and avoid the singular constant of the general
 # formula: P = 0 is least squares, P = 1 Poisson and P = 2 Gamma.
-@inline check_loss(::Type{Tweedie}, ::Type{T}) where {T} = Tweedie(T(1.5))
+@inline check_loss(::Type{Tweedie}, ::Type{T}) where T = Tweedie(T(1.5))
 
 @inline function check_loss(::Type{Tweedie{P}}, ::Type{T}) where {P,T}
     (P isa Real && isfinite(P)) ||
         throw(ArgumentError("Tweedie power must be a finite real number, got P = $P."))
     p = T(P)
-    p == zero(T) && return Anova
-    p == one(T) && return Poisson
-    p == T(2) && return Gamma
+    p === zero(T) && return Anova
+    p === one(T) && return Poisson
+    p === T(2) && return Gamma
     p < one(T) && throw(ArgumentError(
         "Tweedie power must be 0 or at least 1, got P = $P: no Tweedie " *
         "distribution exists for 0 < P < 1, and P < 0 is not supported."
@@ -83,7 +83,7 @@ struct DecisionTreeSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
     function DecisionTreeSetup{L}(;
         max_depth::Int=30,
         # decisiontree.jl defaults
-        # min_samples_leaf::Int=M == Classifier ? 1 : 5,
+        # min_samples_leaf::Int=M === Classifier ? 1 : 5,
         # min_samples_split::Int=2,
         # min_purity_increase::Float64=0.0,
         # rpart defaults
@@ -106,7 +106,7 @@ end
 
 @inline function DecisionTreeSetup(
     ::Type{M},
-    ::Type{L}=M == Classifier ? Entropy : Anova;
+    ::Type{L}=M === Classifier ? Entropy : Anova;
     kwargs...
 ) where{M<:AbstractMethod,L<:AbstractLoss}
     check_task(M, L)

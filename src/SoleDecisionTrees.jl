@@ -1,8 +1,5 @@
 module SoleDecisionTrees
 
-using SoleModels: Label, CLabel, RLabel, Atom, ConstantModel,
-    VariableValue, ScalarCondition, outcome
-
 using Graphs
 using MetaGraphsNext
 
