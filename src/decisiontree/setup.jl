@@ -38,6 +38,8 @@ function DecisionTreeSetup(
     return DecisionTreeSetup{L}(; kwargs...)
 end
 
+@inline floattype(::DecisionTreeSetup{L,T}) where {L,T} = T
+
 # ---------------------------------------------------------------------------------------- #
 #                                       Base.show                                          #
 # ---------------------------------------------------------------------------------------- #
