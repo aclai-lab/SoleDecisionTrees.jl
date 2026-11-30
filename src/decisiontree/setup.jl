@@ -7,6 +7,7 @@ struct DecisionTreeSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
     min_samples_leaf::Int
     min_samples_split::Int
     min_purity_increase::T
+    rng::AbstractRNG
 
     function DecisionTreeSetup{L}(;
         max_depth::Int=30,
@@ -14,6 +15,7 @@ struct DecisionTreeSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
         min_samples_leaf::Int=5,
         min_samples_split::Int=20,
         min_purity_increase::Real=0.01,
+        rng::AbstractRNG=Xoshiro(42),
         float_resolution::Type=Float32
     ) where{L<:AbstractLoss,F<:AbstractFeatsMethod}
         1 ≤ max_depth ≤ 30 || throw(ArgumentError("maxdepth must be between 1 and 30."))
@@ -25,6 +27,7 @@ struct DecisionTreeSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
             min_samples_leaf,
             min_samples_split,
             min_purity_increase,
+            rng
         )
     end
 end
@@ -58,4 +61,5 @@ function Base.show(
     println(io, "  min_samples_leaf   :", config.min_samples_leaf)
     println(io, "  min_samples_split  :", config.min_samples_split)
     println(io, "  min_purity_increase:", config.min_purity_increase)
+    println(io, "  rng                :", typeof(config.rng))
 end

@@ -36,7 +36,7 @@ function _SoleDecisionTree(
     classlabels::Vector{String}
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     nobs, nfeats = check_data(L, X, y, vnames, classlabels)
-    fs = FeatureSampler(nfeats, encode_max_feats(setup.max_features, nfeats))
+    fs = encode_max_feats(setup.max_features, nfeats)
 
     buffer = ClassificationBuffer{L,T}(nobs, length(classlabels))
     node = BufferNode(0, 1:nobs, trues(nfeats))
@@ -46,7 +46,8 @@ function _SoleDecisionTree(
         node, parent, side = pop!(stack)
         id += 1
 
-        split_at = split!(nodes, setup, buffer, node, id, X, y, w, classlabels)
+        split_at = split!(
+            nodes, setup, buffer, node, id, X, y, w, classlabels, nfeats, fs, setup.rng)
 
         nodes[parent, id] = side
 

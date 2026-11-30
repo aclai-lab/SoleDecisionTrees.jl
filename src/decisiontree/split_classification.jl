@@ -10,8 +10,11 @@ function split!(
     X::Matrix{T},
     y::Vector{Int},
     w::Vector{T},
-    classlabels::Vector{String}
-) where {L<:ClassificationLoss,T<:AbstractFloat}
+    classlabels::Vector{String},
+    nfeats::Int,
+    fs::Int,
+    rng::AbstractRNG
+)::Int where {L<:ClassificationLoss,T<:AbstractFloat}
     nsamples = length(node.region)
     nt = summarize!(buffer, node, y, w)
     
@@ -26,7 +29,6 @@ function split!(
         buffer.nc[prediction] == nt
     )
         nodes[id] = Node(prediction, node.depth, impurity)
-
         return 0
     end
 
@@ -37,7 +39,9 @@ function split!(
     best_feature = 0
     threshold_lo = threshold_hi = first(X)
 
-    for feature in eachindex(node.features)
+    features = sample(rng, 1:nfeats, fs; replace=false)
+
+    for feature in features
         gatherfeature!(buffer, X, node.region, feature)
         q_bi_sort!(buffer.Xf, buffer.idxs, 1, nsamples, node.region.start - 1)
 
@@ -134,32 +138,6 @@ end
 # ---------------------------------------------------------------------------------------- #
 #                                         utils                                            #
 # ---------------------------------------------------------------------------------------- #
-@inline function gatherfeature!(
-    buffer::ClassificationBuffer{L,T},
-    X::Matrix{T},
-    region::UnitRange{Int},
-    feature::Integer
-) where {L,T<:AbstractFloat}
-    fill!(buffer.ncl, zero(T))
-    buffer.ncr[:] = buffer.nc
-    @inbounds for (i,r) in enumerate(region)
-        buffer.Xf[i] = X[buffer.idxs[r], feature]
-    end
-    return nothing
-end
-
-@inline function gatherfeature!(
-    buffer::RegressionBuffer{L,T},
-    X::Matrix{T},
-    region::UnitRange{Int},
-    feature::Integer
-) where {L,T<:AbstractFloat}
-    @inbounds for (i,r) in enumerate(region)
-        buffer.Xf[i] = X[buffer.idxs[r], feature]
-    end
-    return nothing
-end
-
 @inline function partition!(
     Xf::Vector{T},
     idxs::Vector{Int},

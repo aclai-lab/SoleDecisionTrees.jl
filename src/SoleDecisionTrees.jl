@@ -3,7 +3,7 @@ module SoleDecisionTrees
 using Graphs
 using MetaGraphsNext
 
-using StatsBase: countmap
+using StatsBase: countmap, sample
 using LinearAlgebra: Symmetric, eigen, BLAS
 
 using CategoricalArrays
@@ -42,13 +42,14 @@ include("loss/interface.jl")
 include("utils/check_args.jl")
 include("utils/sort.jl")
 
+include("decisiontree/node.jl")
+include("decisiontree/buffer.jl")
+
 export AllFeats, SqrtFeats, Log2Feats, ThirdFeats, FracFeats, NFeats
 include("utils/features.jl")
 
 export DecisionTreeSetup, Classifier, Regressor
 include("decisiontree/setup.jl")
-include("decisiontree/node.jl")
-include("decisiontree/buffer.jl")
 
 @inline init(::Type{T}, root::BufferNode) where {T<:AbstractFloat} =
     make_tree_graph(T), Tuple{BufferNode,Int,Symbol}[(root, 1, :root)], 0
