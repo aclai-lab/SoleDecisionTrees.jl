@@ -4,7 +4,7 @@ using Graphs
 using MetaGraphsNext
 
 using StatsBase: countmap
-using LinearAlgebra: BLAS
+using LinearAlgebra: Symmetric, eigen, BLAS
 
 using CategoricalArrays
 using DataFrames
@@ -16,6 +16,7 @@ using Random
 const TestOperator = (<)
 
 abstract type AbstractConfig end
+abstract type AbstractFeaturesMethod end
 
 abstract type AbstractMethod end
 abstract type Classifier <: AbstractMethod end
@@ -41,6 +42,9 @@ include("loss/interface.jl")
 include("utils/check_args.jl")
 include("utils/sort.jl")
 
+export AllFeats, SqrtFeats, Log2Feats, ThirdFeats, FracFeats, NFeats
+include("utils/features.jl")
+
 export DecisionTreeSetup, Classifier, Regressor
 include("decisiontree/setup.jl")
 include("decisiontree/node.jl")
@@ -63,6 +67,23 @@ include("decisiontree/soledecisiontree.jl")
 export RandomForestSetup, SoleRandomForest
 include("randomforest/setup.jl")
 include("randomforest/solerandomforest.jl")
+
+# export predict_proba
+# include("utils/apply.jl")
+
+# export RandomForestSetup, SoleRandomForest, OOBClassification, OOBRegression
+# export classlabels, featurenames
+# include("randomforest/setup.jl")
+# include("randomforest/solerandomforest.jl")
+
+# export predict_trees, predict_std, leaves, oob_predict
+# include("randomforest/predict.jl")
+
+# export impurity_importance, permutation_importance
+# include("randomforest/importance.jl")
+
+# export proximity, outlyingness, prototypes, mds, roughfix, rfimpute, synthetic_class
+# include("randomforest/proximity.jl")
 
 export apply
 include("utils/apply.jl")
