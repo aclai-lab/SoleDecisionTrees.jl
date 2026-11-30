@@ -8,7 +8,10 @@ function split!(
     node::BufferNode,
     id::Int,
     X::Matrix{T},
-    y::Vector{T}
+    y::Vector{T},
+    nfeats::Int,
+    fs::Int,
+    rng::AbstractRNG
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     nsamples = length(node.region)
     shift, scale, tsum, tssq, tabs = summarize!(buffer, node, y, nsamples)
@@ -37,7 +40,10 @@ function split!(
     best_feature = 0
     threshold_lo = threshold_hi = first(X) # zero(T)
 
-    for feature in eachindex(node.features)
+    # setup max_features and pick up indexes
+    features = sample(rng, 1:nfeats, fs; replace=false)
+
+    for feature in features
         gatherfeature!(buffer, X, node.region, feature)
         q_bi_sort!(buffer.Xf, buffer.idxs, 1, nsamples, node.region.start - 1)
 

@@ -68,6 +68,8 @@ function _SoleDecisionTree(
     vnames::Vector{String}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     nobs, nfeats = check_data(L, X, y, vnames)
+    fs = encode_max_feats(setup.max_features, nfeats)
+
     buffer = RegressionBuffer{L,T}(nobs)
     node = BufferNode(0, 1:nobs, trues(nfeats))
     nodes, stack, id = init(T, node)
@@ -75,7 +77,7 @@ function _SoleDecisionTree(
     @inbounds while !isempty(stack)
         node, parent, side = pop!(stack)
         id += 1
-        split_at = split!(nodes, setup, buffer, node, id, X, y)
+        split_at = split!(nodes, setup, buffer, node, id, X, y, nfeats, fs, setup.rng)
         nodes[parent, id] = side
 
         if split_at > 0

@@ -39,6 +39,7 @@ function split!(
     best_feature = 0
     threshold_lo = threshold_hi = first(X)
 
+    # setup max_features and pick up indexes
     features = sample(rng, 1:nfeats, fs; replace=false)
 
     for feature in features

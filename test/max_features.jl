@@ -33,3 +33,26 @@ for mf in (nothing, AllFeats, SqrtFeats, Log2Feats, ThirdFeats, FracFeats(0.24),
         "default" : string(mf), 20), " accuracy: ", round(accuracy; digits=4))
 end
 
+boston = dataset("MASS", "Boston")
+yr = boston.MedV
+Xr = select(boston, Not(:MedV))
+
+X = Matrix{Float32}(Xr)
+
+for mf in (nothing, AllFeats, SqrtFeats, Log2Feats, ThirdFeats, FracFeats(0.24), NFeats(3))
+    sdt = isnothing(mf) ?
+        SDT.SoleDecisionTree(Regressor, Xr, yr) :
+        SDT.SoleDecisionTree(Regressor, Xr, yr; max_features=mf)
+
+    # apply / predict: for regression `apply` already returns the predicted targets
+    preds = SDT.apply(sdt, X)
+    @test length(preds) == length(yr)
+    @test all(isfinite, preds)
+
+    # RMSE in the target's units, R² as the share of variance explained
+    resid = preds .- yr
+    rmse = sqrt(sum(abs2, resid) / length(yr))
+    r2 = 1 - sum(abs2, resid) / sum(abs2, yr .- sum(yr) / length(yr))
+    println(rpad(isnothing(mf) ? "default" : string(mf), 20),
+        " rmse: ", round(rmse; digits=4), "  r2: ", round(r2; digits=4))
+end
