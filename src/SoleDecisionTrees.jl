@@ -16,7 +16,7 @@ using Random
 const TestOperator = (<)
 
 abstract type AbstractConfig end
-abstract type AbstractFeaturesMethod end
+abstract type AbstractFeatsMethod end
 
 abstract type AbstractMethod end
 abstract type Classifier <: AbstractMethod end

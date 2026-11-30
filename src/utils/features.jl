@@ -4,7 +4,7 @@
 # The number of features tried at each split (Breiman's `mtry`, scikit-learn's
 # `max_features`) is given by the user as a rule that can only be resolved once the
 # number of features is known, at fit time. Each rule is a subtype of
-# `AbstractFeaturesMethod`, and the setups store the rule's type, not an instance. The
+# `AbstractFeatsMethod`, and the setups store the rule's type, not an instance. The
 # value of a parametric rule (`FracFeats{f}`, `NFeats{k}`) is carried as a type
 # parameter, so the setups stay `isbits`, building one never allocates, and
 # `max_features` resolves the rule by dispatch at compile time:
@@ -23,7 +23,7 @@
 # accepted by scikit-learn.
 
 """
-    AllFeats <: AbstractFeaturesMethod
+    AllFeats <: AbstractFeatsMethod
 
 Try every feature at each split: `p` features at a node of `p` features. This is a
 plain decision tree, with no feature subsampling. It corresponds to `:all` or
@@ -32,10 +32,10 @@ plain decision tree, with no feature subsampling. It corresponds to `:all` or
 See also [`SqrtFeats`](@ref), [`Log2Feats`](@ref), [`ThirdFeats`](@ref),
 [`FracFeats`](@ref), [`NFeats`](@ref).
 """
-struct AllFeats <: AbstractFeaturesMethod end
+struct AllFeats <: AbstractFeatsMethod end
 
 """
-    SqrtFeats <: AbstractFeaturesMethod
+    SqrtFeats <: AbstractFeatsMethod
 
 Try `max(1, floor(√p))` features at each split, drawn at random from the `p`
 available. It corresponds to `:sqrt` as user input and is Breiman's default for
@@ -44,10 +44,10 @@ classification forests.
 See also [`AllFeats`](@ref), [`Log2Feats`](@ref), [`ThirdFeats`](@ref),
 [`FracFeats`](@ref), [`NFeats`](@ref).
 """
-struct SqrtFeats <: AbstractFeaturesMethod end
+struct SqrtFeats <: AbstractFeatsMethod end
 
 """
-    Log2Feats <: AbstractFeaturesMethod
+    Log2Feats <: AbstractFeatsMethod
 
 Try `max(1, floor(log2(p)))` features at each split, drawn at random from the `p`
 available. It corresponds to `:log2` as user input, as accepted by scikit-learn.
@@ -55,10 +55,10 @@ available. It corresponds to `:log2` as user input, as accepted by scikit-learn.
 See also [`AllFeats`](@ref), [`SqrtFeats`](@ref), [`ThirdFeats`](@ref),
 [`FracFeats`](@ref), [`NFeats`](@ref).
 """
-struct Log2Feats <: AbstractFeaturesMethod end
+struct Log2Feats <: AbstractFeatsMethod end
 
 """
-    ThirdFeats <: AbstractFeaturesMethod
+    ThirdFeats <: AbstractFeatsMethod
 
 Try `max(1, floor(p / 3))` features at each split, drawn at random from the `p`
 available. It corresponds to `:third` as user input and is the default of R's
@@ -67,10 +67,10 @@ available. It corresponds to `:third` as user input and is the default of R's
 See also [`AllFeats`](@ref), [`SqrtFeats`](@ref), [`Log2Feats`](@ref),
 [`FracFeats`](@ref), [`NFeats`](@ref).
 """
-struct ThirdFeats <: AbstractFeaturesMethod end
+struct ThirdFeats <: AbstractFeatsMethod end
 
 """
-    FracFeats{f} <: AbstractFeaturesMethod
+    FracFeats{f} <: AbstractFeatsMethod
     FracFeats(f::Real) -> Type{FracFeats{f}}
 
 Try a fraction `f` of the features at each split: `max(1, floor(f * p))` features,
@@ -88,7 +88,7 @@ FracFeats{0.3}
 
 See also [`NFeats`](@ref), [`AllFeats`](@ref), [`SqrtFeats`](@ref).
 """
-struct FracFeats{v} <: AbstractFeaturesMethod end
+struct FracFeats{v} <: AbstractFeatsMethod end
 function FracFeats(v::Real)
     0 < v ≤ 1 || throw(ArgumentError("a fractional max_features must lie in " *
         "(0, 1], got $v."))
@@ -96,7 +96,7 @@ function FracFeats(v::Real)
 end
 
 """
-    NFeats{k} <: AbstractFeaturesMethod
+    NFeats{k} <: AbstractFeatsMethod
     NFeats(k::Int) -> Type{NFeats{k}}
 
 Try a fixed number `k` of features at each split: `min(k, p)` features, drawn at
@@ -114,16 +114,16 @@ NFeats{5}
 
 See also [`FracFeats`](@ref), [`AllFeats`](@ref), [`SqrtFeats`](@ref).
 """
-struct NFeats{v} <: AbstractFeaturesMethod end
+struct NFeats{v} <: AbstractFeatsMethod end
 function NFeats(v::Int)
     v ≥ 1 || throw(ArgumentError("max_features must be at least 1, got $v."))
     return NFeats{v}
 end
 
-@inline max_features(::Type{AllFeats}, nfeats::Int) = nfeats
-@inline max_features(::Type{SqrtFeats}, nfeats::Int) = floor(Int, sqrt(nfeats))
-@inline max_features(::Type{Log2Feats}, nfeats::Int) = floor(Int, log2(nfeats))
-@inline max_features(::Type{ThirdFeats}, nfeats::Int) = nfeats ÷ 3
+@inline encode_max_feats(::Type{AllFeats}, nfeats::Int) = nfeats
+@inline encode_max_feats(::Type{SqrtFeats}, nfeats::Int) = floor(Int, sqrt(nfeats))
+@inline encode_max_feats(::Type{Log2Feats}, nfeats::Int) = floor(Int, log2(nfeats))
+@inline encode_max_feats(::Type{ThirdFeats}, nfeats::Int) = nfeats ÷ 3
 
-@inline max_features(::Type{AllFeats{V}}, nfeats::Int) where V = floor(Int, V * nfeats)
-@inline max_features(::Type{AllFeats{v}}, ::Int) where V = V
+@inline encode_max_feats(::Type{FracFeats{V}}, nfeats::Int) where V = floor(Int, V * nfeats)
+@inline encode_max_feats(::Type{NFeats{V}}, ::Int) where V = V
