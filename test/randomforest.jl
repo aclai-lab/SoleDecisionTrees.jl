@@ -46,7 +46,8 @@ record!(loss, data, metric, sdt, dt) = push!(RF_RESULTS, (;
 rf_std(v) = sqrt(sum(abs2, v .- rf_mean(v)) / (length(v) - 1))
 
 function print_table(header, rows)
-    widths = [maximum(length(row[i]) for row in (header, rows...)) for i in eachindex(header)]
+    widths = [
+        maximum(length(row[i]) for row in (header, rows...)) for i in eachindex(header)]
     line(row) = join((rpad(c, w) for (c, w) in zip(row, widths)), "  ")
     println(line(header))
     println(join(("-"^w for w in widths), "  "))
@@ -85,7 +86,8 @@ function print_results(results)
         # accuracy: higher is better; rmse: lower is better
         sdt_wins = r.metric == "accuracy" ? Δ > 0 : Δ < 0
         better = isapprox(r.sdt, r.dt; atol=1e-12) ? "tie" : sdt_wins ? "SoleRF" : "DT"
-        (r.loss, r.data, r.metric, fmt(r.sdt), fmt(r.dt), (Δ ≥ 0 ? "+" : "") * fmt(Δ), better)
+        (r.loss, r.data, r.metric, fmt(r.sdt), fmt(r.dt), (Δ ≥ 0 ? "+" : "") * fmt(Δ),
+            better)
     end
     println()
     print_table(header, rows)

@@ -69,12 +69,6 @@ InteractiveUtils.@code_warntype SDT.SoleRandomForest(r_setup32, Xr, yr);
 # 455.935 μs (25664 allocations: 2.35 MiB)
 
 @btime SDT.SoleRandomForest(r_setup32, Xr, yr);
-# 931.456 μs (402 allocations: 88.23 KiB)
-# 945.330 μs (402 allocations: 88.22 KiB)
-# 931.942 μs (401 allocations: 88.19 KiB)
-# 946.915 μs (314 allocations: 81.88 KiB)
-# 934.826 μs (314 allocations: 81.88 KiB)
-# 940.995 μs (313 allocations: 81.86 KiB)
 
 sdt = SDT.SoleRandomForest(c_setup32, Xdf, y);
 dt = DT.build_forest(y, Matrix(Xdf), -1, 100);
