@@ -37,7 +37,7 @@ function _SoleDecisionTree(
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     nobs, nfeats = check_data(L, X, y, vnames, classlabels)
     fs = FeatureSampler(nfeats, encode_max_feats(setup.max_features, nfeats))
-    @show fs
+
     buffer = ClassificationBuffer{L,T}(nobs, length(classlabels))
     node = BufferNode(0, 1:nobs, trues(nfeats))
     nodes, stack, id = init(T, node)
