@@ -7,8 +7,8 @@ function split!(
     buffer::ClassificationBuffer{L,T},
     node::BufferNode,
     id::Int,
-    X::Matrix{T},
-    y::Vector{Int},
+    X::AbstractMatrix{T},
+    y::AbstractVector{Int},
     w::Vector{T},
     classlabels::Vector{String},
     nfeats::Int,
@@ -168,7 +168,7 @@ end
 function summarize!(
     buffer::ClassificationBuffer{L,T},
     node::BufferNode,
-    y::Vector{Int},
+    y::AbstractVector{Int},
     w::Vector{T}
 ) where {L,T<:AbstractFloat}
     fill!(buffer.nc, zero(T))

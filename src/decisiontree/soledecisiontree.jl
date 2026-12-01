@@ -29,13 +29,12 @@ end
 #   `false` for its trees.
 function _SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
-    X::Matrix{T},
-    y::Vector{Int},
+    X::AbstractMatrix{T},
+    y::AbstractVector{Int},
     w::Vector{T},
     vnames::Vector{String},
     classlabels::Vector{String}
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
-    @show w
     nobs, nfeats = check_data(L, X, y, vnames, classlabels)
     fs = encode_max_feats(setup.max_features, nfeats)
 

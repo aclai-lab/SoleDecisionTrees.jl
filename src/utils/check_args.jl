@@ -90,8 +90,8 @@ end
 
 function check_data(
     ::Type{L},
-    X::Matrix{T},
-    y::Vector{Int},
+    X::AbstractMatrix{T},
+    y::AbstractVector{Int},
     vnames::Vector{String},
     classlabels::Vector{String}
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
@@ -132,7 +132,10 @@ function check_data(
     return nobs, nfeats
 end
 
-function check_missing(X::Matrix{T}, y::Vector{<:Union{Int,T}}) where {T<:AbstractFloat}
+function check_missing(
+    X::AbstractMatrix{T},
+    y::AbstractVector{<:Union{Int,T}}
+) where {T<:AbstractFloat}
     isinvalid(v) =
         ismissing(v) || isnothing(v) || (v isa AbstractFloat && isnan(v))
 

@@ -3,7 +3,7 @@
 # ---------------------------------------------------------------------------------------- #
 function split!(
     nodes::MetaGraph,
-    config::DecisionTreeSetup{L,T},
+    setup::DecisionTreeSetup{L,T},
     buffer::RegressionBuffer,
     node::BufferNode,
     id::Int,
@@ -26,9 +26,9 @@ function split!(
     tol = splittol(L, tabs)
 
     if (
-        config.min_samples_leaf * 2 > nsamples ||
-        config.min_samples_split > nsamples ||
-        config.max_depth ≤ node.depth ||
+        setup.min_samples_leaf * 2 > nsamples ||
+        setup.min_samples_split > nsamples ||
+        setup.max_depth ≤ node.depth ||
         risk < nsamples * riskfloor(L, T) ||
         isconstant(buffer.yf, nsamples)
     )
@@ -76,7 +76,7 @@ function split!(
             nl = lo - 1
             nr = nsamples - nl
 
-            if nl ≥ config.min_samples_leaf && nr ≥ config.min_samples_leaf
+            if nl ≥ setup.min_samples_leaf && nr ≥ setup.min_samples_leaf
                 purity = splitscore(L, lsum, rsum, nl, nr, tsum, nsamples)
 
                 if purity > best_purity + tol
@@ -103,7 +103,7 @@ function split!(
         end
     end
 
-    @inbounds if (rscale * best_purity < config.min_purity_increase * nsamples)
+    @inbounds if (rscale * best_purity < setup.min_purity_increase * nsamples)
         nodes[id] = Node(prediction, node.depth, impurity)
         return 0
     else

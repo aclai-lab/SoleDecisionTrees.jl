@@ -12,7 +12,7 @@ struct DecisionTreeSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
 
     function DecisionTreeSetup{L}(;
         max_depth::Int=30,
-        max_features::Type{F}=AllFeats,
+        max_features::Type{F}=All,
         balance_weights::Type{B}=None,
         min_samples_leaf::Int=5,
         min_samples_split::Int=20,
