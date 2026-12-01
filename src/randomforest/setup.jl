@@ -38,8 +38,7 @@ struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
                 float_resolution
             ),
             ntrees,
-            frac_samples,
-            balance_weights
+            frac_samples
         )
     end
 end
@@ -69,11 +68,11 @@ function Base.show(
     println(io, "  loss               :", L)
     println(io, "  ntrees             :", config.ntrees)
     println(io, "  frac_samples       :", config.frac_samples)
-    println(io, "  max_features       :", config.max_features)
     println(io, "  max_depth          :", tree.max_depth)
+    println(io, "  max_features       :", tree.max_features)
     println(io, "  min_samples_leaf   :", tree.min_samples_leaf)
     println(io, "  min_samples_split  :", tree.min_samples_split)
     println(io, "  min_purity_increase:", tree.min_purity_increase)
     println(io, "  balance_weights    :", tree.balance_weights)
-    println(io, "  rng                :", typeof(config.rng))
+    println(io, "  rng                :", typeof(tree.rng))
 end
