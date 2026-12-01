@@ -123,7 +123,7 @@ end
     setup::DecisionTreeSetup{L,T},
     X::Matrix{T},
     y::Vector{Int};
-    w::Vector{T}=balance_weights(T, y),
+    w::Vector{T}=setup.balance_weights ? balance_weights(T, y) : ones(T, length(y)),
     vnames::Vector{String}=defaultnames(size(X, 2)),
     classlabels::Vector{String}=string.(sort!(unique(y)))
 ) where {L<:ClassificationLoss,T<:AbstractFloat} =
@@ -157,7 +157,7 @@ function SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
     X::AbstractMatrix,
     y::AbstractVector;
-    w::Vector{T}=balance_weights(T, y),
+    w::Vector{T}=setup.balance_weights ? balance_weights(T, y) : ones(T, length(y)),
     vnames::Vector{String}=defaultnames(size(X, 2)),
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     classlabels, y_coded = assign(y)
@@ -175,7 +175,7 @@ function SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
     Xdf::AbstractDataFrame,
     y::AbstractVector;
-    w::Vector{T}=balance_weights(T, y),
+    w::Vector{T}=setup.balance_weights ? balance_weights(T, y) : ones(T, length(y)),
     vnames=names(Xdf)
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     classlabels, y_coded = assign(y)
@@ -252,19 +252,26 @@ Forwarded to the setup (see [`DecisionTreeSetup`](@ref)):
   a node.
 - `min_purity_increase::Real=0.01`: the minimum decrease in impurity for a split
   to be kept.
+- `balance_weights::Bool=true`: classification only. If `true`, the default class
+  weights are computed from the classes in `y` so that every class carries the
+  same total weight; if `false`, every class gets weight 1 (raw frequencies).
+  Ignored when `w` is passed explicitly.
 - `float_resolution::Type=Float32`: the float type `T` used for the data and the
   fitted tree.
 
 Forwarded to the fit:
 - `vnames`: the feature names. Defaults to the column names of a DataFrame, or to
   generated names for a matrix.
-- `w`: classification only, the observation weights. Defaults to weights that
-  balance the classes.
+- `w`: classification only, the class weights, one entry per class (`w[k]` is the
+  weight of class `k`). When omitted, it depends on the setup's `balance_weights`:
+  balanced weights computed from `y` if `true`, unit weights if `false`. An explicit
+  `w` always takes precedence.
 
 # Examples
 ```julia
 tree = SoleDecisionTree(Classifier, X, y)
 tree = SoleDecisionTree(Classifier, df, labels; loss=Gini, max_features=SqrtFeats)
+tree = SoleDecisionTree(Classifier, X, y; balance_weights=false)  # raw class frequencies
 tree = SoleDecisionTree(Regressor, X, y; loss=Poisson, max_depth=8,
                         float_resolution=Float64)
 ```

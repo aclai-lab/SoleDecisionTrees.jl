@@ -42,6 +42,7 @@ specifically for the chosen loss and precision.
 | `min_samples_leaf` | `5` | Minimum number of samples in each child. Candidate splits that leave fewer samples on either side are skipped. |
 | `min_samples_split` | `20` | A node with fewer samples than this becomes a leaf. |
 | `min_purity_increase` | `0.01` | Minimum improvement a split must achieve, per unit of (weighted) node size. If the best split improves impurity by less than `min_purity_increase × node size`, the node becomes a leaf. |
+| `balance_weights` | `true` | Classification only. If `true`, the default class weights are computed from the classes in `y` so that every class carries the same total weight (`w_k = n / (K c_k)`). If `false`, every class gets weight 1, so the tree sees the raw class frequencies. Ignored when `w` is passed to `SoleDecisionTree`. |
 | `float_resolution` | `Float32` | Floating-point type `T` used for the features, thresholds, weights and impurities. |
 
 The defaults for `min_samples_leaf`, `min_samples_split` and

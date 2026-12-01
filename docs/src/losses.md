@@ -97,13 +97,15 @@ and updates them as the threshold moves, so scoring one candidate costs
 
 !!! note "Class weights default to balanced"
     The weights are **per class**, not per sample, and unless you pass `w`
-    they default to *balanced* weights: ``w_k = n / (K\,c_k)``, where ``c_k`` is
+    or set `balance_weights=false` in the setup, they default to *balanced*
+    weights: ``w_k = n / (K\,c_k)``, where ``c_k`` is
     the number of training samples of class ``k``. Every class then carries the
     same total weight ``n/K``, as with scikit-learn's
     `class_weight="balanced"`. So, by default, every criterion on this page
     sees balanced proportions at the root, not the raw class frequencies. To
-    get the textbook behaviour on raw frequencies, pass unit weights:
-    `SoleDecisionTree(setup, X, y; w=ones(Float32, nclasses))`.
+    get the textbook behaviour on raw frequencies, turn balancing off in the
+    setup, `DecisionTreeSetup(Classifier; balance_weights=false)`, or pass unit
+    weights explicitly: `SoleDecisionTree(setup, X, y; w=ones(Float32, nclasses))`.
 
 ### Scoring a classification split
 
@@ -966,9 +968,9 @@ recall(t, X, y) = begin
     sum((pred .== "pos") .& (y .== "pos")) / count(==("pos"), y)
 end
 
-for L in (Gini, Entropy, DKM, Hellinger), (wname, w) in (("balanced", nothing), ("unit", ones(Float32, 2)))
-    setup = DecisionTreeSetup(Classifier, L; max_depth=3)
-    tree  = w === nothing ? SoleDecisionTree(setup, X, yb) : SoleDecisionTree(setup, X, yb; w=w)
+for L in (Gini, Entropy, DKM, Hellinger), (wname, bal) in (("balanced", true), ("unit", false))
+    setup = DecisionTreeSetup(Classifier, L; max_depth=3, balance_weights=bal)
+    tree  = SoleDecisionTree(setup, X, yb)
     println(rpad(string(L), 10), rpad(wname, 9),
             "nodes = ", lpad(nnodes(tree), 2),
             "   acc = ", round(accuracy(tree, X, yb); digits=3),
@@ -1221,8 +1223,8 @@ current behaviour of the code; they are not design guarantees.
   `float_resolution=Float64`.
 - **Rényi with q > 1 is not concave** (see [Rényi](@ref)), so impurity
   decreases can be negative. The default ``q = 2.5`` is in that range.
-- **Balanced class weights by default.** Gini, entropy, twoing, Tsallis and
-  Rényi rank splits differently depending on `w`; DKM and Hellinger rank them
+- **Balanced class weights by default** (`balance_weights=true` in the setup).
+  Gini, entropy, twoing, Tsallis and Rényi rank splits differently depending on `w`; DKM and Hellinger rank them
   the same. For all criteria, `w` affects leaf labels and the stopping rule. See
   [Classification: weighted class counts](@ref).
 
