@@ -10,16 +10,16 @@ struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
         # decision tree related
         max_depth::Int=30,
         max_features::Type{F}=AllFeats,
+        balance_weights::Type{B}=None,
         min_samples_leaf::Int=1, # default (Breiman, R) it was 5
         min_samples_split::Int=10, # from experiments, it was 20
         min_purity_increase::Real=0.01,
-        balance_weights::Bool=true,
         # random forest related
         ntrees::Int=20,
         frac_samples::Real=0.7,
         rng::AbstractRNG=Xoshiro(42),
         float_resolution::Type=Float32
-    ) where{L<:AbstractLoss,F<:AbstractFeatsMethod}
+    ) where{L<:AbstractLoss,F<:AbstractFeatsMethod,B<:AbstractWeightsMethod}
         1 ≤ max_depth ≤ 30 || throw(ArgumentError("maxdepth must be between 1 and 30."))
         0.0 < frac_samples ≤ 1.0  || throw(ArgumentError("faction must be in " *
             "the range (0,1]."))
@@ -30,10 +30,10 @@ struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
             DecisionTreeSetup{loss}(;
                 max_depth,
                 max_features,
+                balance_weights,
                 min_samples_leaf,
                 min_samples_split,
                 min_purity_increase,
-                balance_weights,
                 rng,
                 float_resolution
             ),

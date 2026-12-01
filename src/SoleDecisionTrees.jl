@@ -17,6 +17,7 @@ const TestOperator = (<)
 
 abstract type AbstractConfig end
 abstract type AbstractFeatsMethod end
+abstract type AbstractWeightsMethod end
 
 abstract type AbstractMethod end
 abstract type Classifier <: AbstractMethod end
@@ -45,8 +46,10 @@ include("utils/sort.jl")
 include("decisiontree/node.jl")
 include("decisiontree/buffer.jl")
 
-export AllFeats, SqrtFeats, Log2Feats, ThirdFeats, FracFeats, NFeats
+export All, Sqrt, Log2, Third, Frac, NFeats
 include("utils/features.jl")
+export None, Classes, SubSamples
+include("utils/weights.jl")
 
 export DecisionTreeSetup, Classifier, Regressor
 include("decisiontree/setup.jl")

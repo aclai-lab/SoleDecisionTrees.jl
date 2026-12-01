@@ -3,7 +3,7 @@
 # ---------------------------------------------------------------------------------------- #
 function split!(
     nodes::MetaGraph,
-    config::DecisionTreeSetup{L,T},
+    setup::DecisionTreeSetup{L,T},
     buffer::ClassificationBuffer{L,T},
     node::BufferNode,
     id::Int,
@@ -12,8 +12,7 @@ function split!(
     w::Vector{T},
     classlabels::Vector{String},
     nfeats::Int,
-    fs::Int,
-    rng::AbstractRNG
+    fs::Int
 )::Int where {L<:ClassificationLoss,T<:AbstractFloat}
     nsamples = length(node.region)
     nt = summarize!(buffer, node, y, w)
@@ -23,9 +22,9 @@ function split!(
 
     # leaf conditions
     if (
-        config.min_samples_leaf * 2 > nsamples ||
-        config.min_samples_split > nsamples ||
-        config.max_depth ≤ node.depth ||
+        setup.min_samples_leaf * 2 > nsamples ||
+        setup.min_samples_split > nsamples ||
+        setup.max_depth ≤ node.depth ||
         buffer.nc[prediction] == nt
     )
         nodes[id] = Node(prediction, node.depth, impurity)
@@ -40,7 +39,7 @@ function split!(
     threshold_lo = threshold_hi = first(X)
 
     # setup max_features and pick up indexes
-    features = sample(rng, 1:nfeats, fs; replace=false)
+    features = sample(setup.rng, 1:nfeats, fs; replace=false)
 
     for feature in features
         gatherfeature!(buffer, X, node.region, feature)
@@ -71,8 +70,8 @@ function split!(
                 end
             )
 
-            if lo - 1 ≥ config.min_samples_leaf &&
-                    nsamples - (lo - 1) ≥ config.min_samples_leaf
+            if lo - 1 ≥ setup.min_samples_leaf &&
+                    nsamples - (lo - 1) ≥ setup.min_samples_leaf
                 purity = nodescore(L, buffer.ncl, buffer.ncr, nl, nr)
                 if purity > best_purity + eps(T)
                     threshold_lo = last_f
@@ -107,7 +106,7 @@ function split!(
         end
     end
 
-    @inbounds if (best_gain + impurity < config.min_purity_increase * nt)
+    @inbounds if (best_gain + impurity < setup.min_purity_increase * nt)
         nodes[id] = Node(prediction, node.depth, impurity)
 
         return 0

@@ -35,6 +35,7 @@ function _SoleDecisionTree(
     vnames::Vector{String},
     classlabels::Vector{String}
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
+    @show w
     nobs, nfeats = check_data(L, X, y, vnames, classlabels)
     fs = encode_max_feats(setup.max_features, nfeats)
 
@@ -47,7 +48,7 @@ function _SoleDecisionTree(
         id += 1
 
         split_at = split!(
-            nodes, setup, buffer, node, id, X, y, w, classlabels, nfeats, fs, setup.rng)
+            nodes, setup, buffer, node, id, X, y, w, classlabels, nfeats, fs)
 
         nodes[parent, id] = side
 
@@ -123,7 +124,7 @@ end
     setup::DecisionTreeSetup{L,T},
     X::Matrix{T},
     y::Vector{Int};
-    w::Vector{T}=setup.balance_weights ? balance_weights(T, y) : ones(T, length(y)),
+    w::Vector{T}=balance_weights(setup.balance_weights, T, y),
     vnames::Vector{String}=defaultnames(size(X, 2)),
     classlabels::Vector{String}=string.(sort!(unique(y)))
 ) where {L<:ClassificationLoss,T<:AbstractFloat} =
@@ -157,10 +158,10 @@ function SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
     X::AbstractMatrix,
     y::AbstractVector;
-    w::Vector{T}=setup.balance_weights ? balance_weights(T, y) : ones(T, length(y)),
     vnames::Vector{String}=defaultnames(size(X, 2)),
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     classlabels, y_coded = assign(y)
+    w = balance_weights(setup.balance_weights, T, y_coded)
     SoleDecisionTree(
         setup,
         X isa Matrix{T} ? X : Matrix{T}(X),
@@ -175,10 +176,10 @@ function SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
     Xdf::AbstractDataFrame,
     y::AbstractVector;
-    w::Vector{T}=setup.balance_weights ? balance_weights(T, y) : ones(T, length(y)),
     vnames=names(Xdf)
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     classlabels, y_coded = assign(y)
+    w = balance_weights(setup.balance_weights, T, y_coded)
     SoleDecisionTree(setup, Matrix{T}(Xdf), y_coded, w, vnames, classlabels)
 end
 

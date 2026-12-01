@@ -79,25 +79,6 @@ function assign(y::AbstractVector{S}) where {S}
     return string.(classlabels), [dict[t] for t in y]
 end
 
-# compute class-balancing weights for the encoded labels `y`, which must take
-# values in `1:nclasses`: `w[c]` is the weight of class `c`, chosen so that every
-# class carries the same total weight `n / nclasses`.
-function balance_weights(::Type{T}, y::Vector{Int}) where {T<:AbstractFloat}
-    counts = zeros(Int, maximum(y))
-    @inbounds for c in y
-        counts[c] += 1
-    end
-    nclasses = count(>(0), counts)
-    target = T(length(y) / nclasses)
-
-    return [target / k for k in counts]
-end
-
-function balance_weights(::Type{T}, y::AbstractVector{S}) where {S,T<:AbstractFloat}
-    _, y_coded = assign(y)
-    return balance_weights(T, y_coded)
-end
-
 # choose the right data structure depending on loss function abstract supertype
 # TODO add output eltype(X) for catching Modal
 # TODO add methods for evotrees and Perrotta's solvers 

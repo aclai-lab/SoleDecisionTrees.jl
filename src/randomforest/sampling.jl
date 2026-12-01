@@ -13,7 +13,7 @@ struct SamplingPlan
 end
 
 function SamplingPlan(setup::RandomForestSetup, nobs::Int, y::AbstractVector)
-    ms = setup.max_samples
+    ms = setup.frac_samples
     m = ms == 0 ? nobs : ms ≥ 1 ? Int(ms) : max(1, floor(Int, ms * nobs))
     if setup.bootstrap && !setup.replace && isempty(setup.sampsize) && m > nobs
         throw(ArgumentError(
@@ -28,7 +28,8 @@ function SamplingPlan(setup::RandomForestSetup, nobs::Int, y::AbstractVector)
         length(setup.sampsize) == nclasses || throw(DimensionMismatch(
             "sampsize has $(length(setup.sampsize)) entries for $nclasses classes."
         ))
-        byclass = [Int[] for _ in 1:nclasses]
+        y=y.refs
+        byclass = [Any[] for _ in 1:nclasses]
         for (i, c) in enumerate(y)
             push!(byclass[c], i)
         end
