@@ -1,32 +1,47 @@
 # ---------------------------------------------------------------------------------------- #
 #                                 SoleDecisionTree struct                                  #
 # ---------------------------------------------------------------------------------------- #
+"""
+    SoleDecisionTree{L,T}
+
+A fitted decision tree: the [`DecisionTreeSetup`](@ref) it was grown with, in `setup`,
+and the tree itself, in `graph`, as a [`DecisionGraph`](@ref). `L` is the loss and `T`
+the float type of the data and the predictions.
+
+Build it with [`SoleDecisionTree(setup, X, y)`](@ref SoleDecisionTree)
+or, in one call, with [`SoleDecisionTree(Classifier, X, y; kwargs...)`](@ref SoleDecisionTree).
+"""
 struct SoleDecisionTree{L<:AbstractLoss,T<:AbstractFloat} <: AbstractSoleModel
     setup::DecisionTreeSetup{L,T}
     graph::DecisionGraph{L,T}
 
     @inline SoleDecisionTree(
         setup::DecisionTreeSetup{L,T},
-        graph::DecisionGraph{L,T}  
+        graph::DecisionGraph{L,T}
     ) where {L<:AbstractLoss,T<:AbstractFloat} = new{L,T}(setup, graph)
 end
 
-#     _SoleDecisionTree(setup, X, y, w, vnames, classlabels; rows, sw, rng, check)
-#     _SoleDecisionTree(setup, X, y, vnames; rows, sw, rng, check)
+#     _SoleDecisionTree(setup, X, y, w, vnames, classlabels)
+#     _SoleDecisionTree(setup, X, y, vnames)
 
 # Grow one tree and return its `DecisionGraph`. This is the core every public
-# constructor, and every tree of a forest, ends in.
+# constructor, and every tree of a forest, ends in. `X` and `y` can be views: a forest
+# passes the rows of each tree as views of the whole data, so it is never copied.
 
-# Keywords
-# - `rows::Vector{Int}`: the rows of `X` the tree is grown on, repetitions allowed;
-#   a forest passes its bootstrap sample here, so `X` is never copied. Taken over
-#   and reordered by the fit. Defaults to every row once.
-# - `sw::AbstractVector{T}`: one weight per row of `X` (not per entry of `rows`);
-#   `UnitWeights` (the default) for an unweighted fit.
-# - `rng::AbstractRNG`: drives the choice of features at each node when
-#   `setup.max_features` is below the number of features; unused otherwise.
-# - `check::Bool`: validate the data first. A forest validates once and passes
-#   `false` for its trees.
+# The tree is grown depth-first from an explicit stack, not by recursion. Each node
+# popped from the stack gets the next id, so ids follow a pre-order visit; `split!`
+# either stores the node as a leaf, or stores its split and returns where its rows
+# divide, and the two children are pushed right first so that the left one is grown
+# next. `apply` relies on this order, see `DecisionGraph`.
+
+# The `fs` features the tree may split on, as resolved from `setup.max_features`, are
+# drawn once from `setup.rng`, without replacement, before growing: every node tries
+# the same subset. The returned graph keeps only the names of the drawn features.
+# NOTE the nodes store `feature` as a column of `X`, while `featurenames` lists only
+# the drawn features: the two agree only when `max_features=All`.
+
+# Classification: `w` holds one weight per class, `classlabels` the class names in
+# coded order.
 function _SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
     X::AbstractMatrix{T},
@@ -41,7 +56,8 @@ function _SoleDecisionTree(
     buffer = ClassificationBuffer{L,T}(nobs, length(classlabels))
     node = BufferNode(0, 1:nobs, trues(nfeats))
     nodes, stack, id = init(T, node)
-    # draw the `fs` features tried at this node (all of them when `max_features=All`)
+    # draw the `fs` features the whole tree may split on (all of them, in random
+    # order, when `max_features=All`)
     features = sample(setup.rng, 1:nfeats, fs; replace=false)
 
     @inbounds while !isempty(stack)
@@ -63,6 +79,7 @@ function _SoleDecisionTree(
     return DecisionGraph{L,T}(nodes, vnames[features], classlabels)
 end
 
+# Regression: no class weights nor labels, the leaves predict the mean target.
 function _SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
     X::AbstractMatrix{T},
@@ -75,7 +92,8 @@ function _SoleDecisionTree(
     buffer = RegressionBuffer{L,T}(nobs)
     node = BufferNode(0, 1:nobs, trues(nfeats))
     nodes, stack, id = init(T, node)
-    # draw the `fs` features tried at this node (all of them when `max_features=All`)
+    # draw the `fs` features the whole tree may split on (all of them, in random
+    # order, when `max_features=All`)
     features = sample(setup.rng, 1:nfeats, fs; replace=false)
 
     @inbounds while !isempty(stack)
@@ -94,6 +112,13 @@ function _SoleDecisionTree(
     return DecisionGraph{L,T}(nodes, vnames[features])
 end
 
+#     SoleDecisionTree(setup, X, y, w, vnames, classlabels)
+#     SoleDecisionTree(setup, X, y, vnames)
+
+# Fit a tree. Every public constructor ends in one of these two methods, once the data
+# is a `Matrix{T}`, the class labels are coded as `1:nclasses` and the weights and
+# names are known. They grow the graph with `_SoleDecisionTree` and pair it with the
+# setup.
 function SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
     X::Matrix{T},
@@ -123,6 +148,17 @@ end
 # ---------------------------------------------------------------------------------------- #
 #                                         methods                                          #
 # ---------------------------------------------------------------------------------------- #
+# Public constructors from a setup. They bring the data to the form the core methods
+# above expect, in this order:
+# - `Matrix{T}` and coded `Vector{Int}` labels: fill in the default weights, names and
+#   class labels from keywords, and fit;
+# - a matrix of another float type: convert it (and a regression target) to `T`;
+# - any `AbstractMatrix` or `AbstractDataFrame` and any labels: code the labels with
+#   `assign`, compute the weights from `setup.balance_weights`, convert `X` to
+#   `Matrix{T}`, and fit. For a DataFrame the feature names default to its column
+#   names.
+
+# already coded labels: `w`, `vnames` and `classlabels` can be passed explicitly
 @inline SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
     X::Matrix{T},
@@ -141,6 +177,7 @@ end
 ) where {L<:RegressionLoss,T<:AbstractFloat} =
     SoleDecisionTree(setup, X, y, vnames)
 
+# a float matrix of another type than `T`: convert it, keep the coded labels
 @inline SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
     X::Matrix{<:AbstractFloat},
@@ -157,14 +194,53 @@ end
 ) where {L<:RegressionLoss,T<:AbstractFloat} =
     SoleDecisionTree(setup, T.(X), T.(y); kwargs...)
 
+"""
+    SoleDecisionTree(setup::DecisionTreeSetup, X, y; vnames)
+    SoleDecisionTree(setup::DecisionTreeSetup, X, y; w, vnames, classlabels)
+
+Fit a decision tree configured by `setup` on the data `X`, `y`. Build the setup
+explicitly, with [`DecisionTreeSetup`](@ref), when you want to reuse the same
+configuration across several fits; otherwise see the one-call
+[`SoleDecisionTree(Classifier, X, y; kwargs...)`](@ref SoleDecisionTree).
+
+# Arguments
+- `setup`: the tree configuration. Its loss decides the task: a classification loss
+  grows a classification tree, a regression loss a regression tree.
+- `X`: the features, an `AbstractMatrix` with one row per observation, or an
+  `AbstractDataFrame`. It is converted to `Matrix{T}`, where `T` is the setup's
+  `float_resolution`.
+- `y`: the targets. For classification any labels are accepted (strings, integers,
+  symbols, ...) and are coded internally as `1:nclasses`, in sorted order. For
+  regression they are converted to `Vector{T}`.
+
+# Keywords
+- `vnames::Vector{String}`: the feature names, one per column of `X`. Defaults to the
+  column names of a DataFrame, or to `"V1"`, `"V2"`, ... for a matrix.
+
+When `X` is a `Matrix` and `y` a `Vector{Int}` of labels already coded as
+`1:nclasses` (classification only), two more keywords are accepted:
+- `w::Vector{T}`: the class weights, `w[k]` being the weight of class `k`. Defaults to
+  the weights given by the setup's `balance_weights`.
+- `classlabels::Vector{String}`: the names of the classes, in coded order. Defaults to
+  the sorted distinct values of `y`, as strings.
+
+# Examples
+```julia
+setup = DecisionTreeSetup(Classifier, Gini; max_depth=10)
+tree = SoleDecisionTree(setup, X, y)
+tree = SoleDecisionTree(setup, df, labels) # names from the DataFrame
+tree = SoleDecisionTree(setup, X, y; vnames=["a", "b", "c"])
+```
+"""
 function SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
     X::AbstractMatrix,
     y::AbstractVector;
+    w::AbstractVector=T[],
     vnames::Vector{String}=defaultnames(size(X, 2)),
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     classlabels, y_coded = assign(y)
-    w = balance_weights(setup.balance_weights, T, y_coded)
+    isempty(w) && (w = balance_weights(setup.balance_weights, T, y_coded))
     SoleDecisionTree(
         setup,
         X isa Matrix{T} ? X : Matrix{T}(X),
@@ -175,6 +251,7 @@ function SoleDecisionTree(
     )
 end
 
+# a DataFrame: the feature names default to its column names
 function SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
     Xdf::AbstractDataFrame,
@@ -186,6 +263,7 @@ function SoleDecisionTree(
     SoleDecisionTree(setup, Matrix{T}(Xdf), y_coded, w, vnames, classlabels)
 end
 
+# regression: no labels to code and no weights, only conversions to `T`
 @inline SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
     X::AbstractMatrix,
@@ -246,38 +324,46 @@ Loss:
     `Tsallis`, `Renyi`.
   - Regression: `Anova` (default), `FriedmanMSE`, `Poisson`, `Gamma`, `Tweedie`.
 
-Forwarded to the setup (see [`DecisionTreeSetup`](@ref)):
+Forwarded to the setup (see [`DecisionTreeSetup`](@ref) for the details):
 - `max_depth::Int=30`: the maximum depth of the tree, between 1 and 30.
-- `max_features=AllFeats`: how many features to try at each split, see
-  [`AllFeats`](@ref), [`SqrtFeats`](@ref), [`Log2Feats`](@ref),
-  [`ThirdFeats`](@ref), [`FracFeats`](@ref), [`NFeats`](@ref).
+- `max_features=All`: how many features the tree may split on, see [`All`](@ref),
+  [`Sqrt`](@ref), [`Log2`](@ref), [`Third`](@ref), [`Frac`](@ref), [`NFeats`](@ref).
+- `balance_weights=None`: classification only. `None` (unit class weights),
+  `Classes` (balanced on `y`) or `SubSamples` (the same as `Classes` for a single
+  tree).
 - `min_samples_leaf::Int=5`: the minimum number of observations in a leaf.
 - `min_samples_split::Int=20`: the minimum number of observations needed to split
   a node.
 - `min_purity_increase::Real=0.01`: the minimum decrease in impurity for a split
   to be kept.
-- `balance_weights::Bool=true`: classification only. If `true`, the default class
-  weights are computed from the classes in `y` so that every class carries the
-  same total weight; if `false`, every class gets weight 1 (raw frequencies).
-  Ignored when `w` is passed explicitly.
+- `rng::AbstractRNG=Xoshiro(42)`: the generator for the features the tree may split
+  on.
 - `float_resolution::Type=Float32`: the float type `T` used for the data and the
   fitted tree.
 
-Forwarded to the fit:
+Forwarded to the fit (see
+[`SoleDecisionTree(setup, X, y)`](@ref SoleDecisionTree)):
 - `vnames`: the feature names. Defaults to the column names of a DataFrame, or to
   generated names for a matrix.
-- `w`: classification only, the class weights, one entry per class (`w[k]` is the
-  weight of class `k`). When omitted, it depends on the setup's `balance_weights`:
-  balanced weights computed from `y` if `true`, unit weights if `false`. An explicit
-  `w` always takes precedence.
+- `w`: classification only, the class weights, one per class. Accepted only when
+  `y` is a `Vector{Int}` already coded as `1:nclasses` and `X` a `Matrix`. When
+  omitted, the weights follow `balance_weights`.
 
 # Examples
 ```julia
 tree = SoleDecisionTree(Classifier, X, y)
-tree = SoleDecisionTree(Classifier, df, labels; loss=Gini, max_features=SqrtFeats)
-tree = SoleDecisionTree(Classifier, X, y; balance_weights=false)  # raw class frequencies
-tree = SoleDecisionTree(Regressor, X, y; loss=Poisson, max_depth=8,
-                        float_resolution=Float64)
+tree = SoleDecisionTree(
+    Classifier, df, labels;
+    loss=Gini,
+    max_features=Sqrt,
+    balance_weights=Classes
+)
+tree = SoleDecisionTree(
+    Regressor, X, y;
+    loss=Poisson,
+    max_depth=8,
+    float_resolution=Float64
+)
 ```
 """
 function SoleDecisionTree(

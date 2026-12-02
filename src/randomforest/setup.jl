@@ -37,10 +37,12 @@ Forest:
 - `ntrees::Int=20`: the number of trees in the forest, at least 1, otherwise an
   `ArgumentError` is thrown. More trees lower the variance of the predictions; fit
   time grows linearly with it. The trees are grown in parallel on Julia threads.
-- `frac_samples::Real=0.7`: the fraction of the rows each tree is grown on, in
-  `(0, 1]`, otherwise an `ArgumentError` is thrown. For classification each tree
-  draws `floor(frac_samples * n)` rows without replacement (subsampling, not the
-  bootstrap); with `1.0` every tree sees all the rows, so the trees differ only
+- `bootstrap::Real=0.7`: the size of each tree's bootstrap sample, as a fraction of
+  the rows, in `(0, 1]`, otherwise an `ArgumentError` is thrown. For both
+  classification and regression each tree draws `floor(bootstrap * n)` rows with
+  replacement, so some rows appear more than once and others are left out of the
+  tree: those out-of-bag rows are the basis of an out-of-bag (OOB) error estimate.
+  With `1.0` every tree sees all the rows, without resampling, so the trees differ only
   through `max_features`.
 
 Trees (forwarded to [`DecisionTreeSetup`](@ref)):
@@ -80,7 +82,7 @@ setup = RandomForestSetup(Classifier)                       # Entropy, 20 trees
 setup = RandomForestSetup(Classifier, Gini; ntrees=200, max_features=Sqrt,
                           balance_weights=SubSamples)
 setup = RandomForestSetup(Regressor; ntrees=100, max_features=Third,
-                          frac_samples=1.0, min_samples_leaf=5)
+                          bootstrap=1.0, min_samples_leaf=5)
 
 forest = SoleRandomForest(setup, X, y)
 ```
@@ -90,25 +92,24 @@ See also [`SoleRandomForest`](@ref), [`DecisionTreeSetup`](@ref).
 struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
     dtsetup::DecisionTreeSetup{L,T}
     ntrees::Int
-    frac_samples::Real
+    bootstrap::T
 
     function RandomForestSetup{L}(;
         # decision tree related
         max_depth::Int=30,
-        max_features::Type{F}=All,
-        balance_weights::Type{B}=SubSamples,
         min_samples_leaf::Int=1, # default (Breiman, R) it was 5
         min_samples_split::Int=10, # from experiments, it was 20
         min_purity_increase::Real=0.01,
-        replace::Bool=true,
         # random forest related
         ntrees::Int=20,
-        frac_samples::Real=0.7,
+        bootstrap::Real=0.7,
+        max_features::Type{F}=All,
+        balance_weights::Type{B}=SubSamples,
         rng::AbstractRNG=Xoshiro(42),
         float_resolution::Type=Float32
     ) where{L<:AbstractLoss,F<:AbstractFeatsMethod,B<:AbstractWeightsMethod}
         1 ≤ max_depth ≤ 30 || throw(ArgumentError("maxdepth must be between 1 and 30."))
-        0.0 < frac_samples ≤ 1.0  || throw(ArgumentError("faction must be in " *
+        0.0 < bootstrap ≤ 1.0  || throw(ArgumentError("faction must be in " *
             "the range (0,1]."))
         ntrees ≥ 1 || throw(ArgumentError("at least 1 tree."))
         loss = check_loss(L, float_resolution)
@@ -116,17 +117,16 @@ struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
         new{loss,float_resolution}(
             DecisionTreeSetup{loss}(;
                 max_depth,
-                max_features,
-                balance_weights,
                 min_samples_leaf,
                 min_samples_split,
                 min_purity_increase,
-                replace,
+                max_features,
+                balance_weights,
                 rng,
                 float_resolution
             ),
             ntrees,
-            frac_samples
+            bootstrap
         )
     end
 end
@@ -155,7 +155,7 @@ function Base.show(
     println(io, "RandomForestSetup{$L,$T}")
     println(io, "  loss               :", L)
     println(io, "  ntrees             :", config.ntrees)
-    println(io, "  frac_samples       :", config.frac_samples)
+    println(io, "  bootstrap       :", config.bootstrap)
     println(io, "  max_depth          :", tree.max_depth)
     println(io, "  max_features       :", tree.max_features)
     println(io, "  min_samples_leaf   :", tree.min_samples_leaf)

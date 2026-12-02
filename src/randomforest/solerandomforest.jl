@@ -8,8 +8,8 @@ A fitted random forest: the [`RandomForestSetup`](@ref) it was grown with, in `s
 and its trees, in `forest`, one [`DecisionGraph`](@ref) per tree. `L` is the loss and
 `T` the float type of the data and the predictions.
 
-Build it with [`SoleRandomForest(setup, X, y)`](@ref SoleRandomForest)
-or, in one call, with [`SoleRandomForest(Classifier, X, y; kwargs...)`](@ref SoleRandomForest).
+Build it with [`SoleRandomForest(setup, X, y)`](@ref SoleRandomForest) or, in one call,
+with [`SoleRandomForest(Classifier, X, y; kwargs...)`](@ref SoleRandomForest).
 """
 struct SoleRandomForest{L<:AbstractLoss,T<:AbstractFloat} <: AbstractSoleModel
     setup::RandomForestSetup{L,T}
@@ -33,8 +33,10 @@ end
 # so it does not compete with them, and restored at the end. Each tree is grown by
 # `_SoleDecisionTree` on views of `X` and `y`, so the data is never copied.
 
-# Classification: each tree draws `floor(frac_samples * nobs)` distinct rows (without
-# replacement), or uses every row when `frac_samples == 1.0`. With
+# Classification: each tree draws `floor(bootstrap * nobs)` rows with replacement (a
+# bootstrap sample), or uses every row when `bootstrap == 1.0`. Sampling with
+# replacement leaves some rows out of each tree's sample: those out-of-bag rows are
+# what an out-of-bag (OOB) error estimate is computed on. With
 # `balance_weights=SubSamples` the class weights are recomputed on each tree's rows,
 # overriding `w`; otherwise every tree uses `w`.
 function SoleRandomForest(
@@ -46,19 +48,20 @@ function SoleRandomForest(
     classlabels::Vector{String}
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     nobs = length(y)
-    nsamples = floor(Int, setup.frac_samples * nobs)
+    nsamples = floor(Int, setup.bootstrap * nobs)
 
     forest = Vector{DecisionGraph{L,T}}(undef, setup.ntrees)
 
     nb = BLAS.get_num_threads()
     BLAS.set_num_threads(1) # one BLAS thread per Julia thread
     Threads.@threads for i in eachindex(forest)
-        # the rows this tree is grown on: all of them when `frac_samples` is 1.0,
-        # otherwise a random subsample of `nsamples` distinct rows
+        # the rows this tree is grown on: all of them when `bootstrap` is 1.0,
+        # otherwise a bootstrap sample of `nsamples` rows, drawn with replacement so
+        # that the rows left out are out-of-bag for this tree
         # NOTE every thread draws from the same `setup.dtsetup.rng`, which is not
         # thread safe: with more than one thread the draws are not reproducible
-        idxs = setup.frac_samples === 1.0 ?
-            (1:nobs) : sample(setup.dtsetup.rng, 1:nobs, nsamples; replace=false)
+        idxs = isone(setup.bootstrap) ?
+            (1:nobs) : sample(setup.dtsetup.rng, 1:nobs, nsamples; replace=true)
 
         # with `SubSamples`, balance the classes on this tree's rows only
         w_tree = setup.dtsetup.balance_weights === SubSamples ?
@@ -78,11 +81,8 @@ function SoleRandomForest(
     return SoleRandomForest(setup, forest)
 end
 
-# Regression: each tree draws `floor(frac_samples * nobs)` rows with replacement (a
+# Regression: each tree draws `floor(bootstrap * nobs)` rows with replacement (a
 # bootstrap sample), from a generator seeded once for the whole forest.
-# FIXME this method reads `setup.frac_samples` and `setup.seed`, which `RandomForestSetup`
-# does not have (they are `frac_samples` and the `rng` of `setup.dtsetup`), so it
-# throws as it stands.
 function SoleRandomForest(
     setup::RandomForestSetup{L,T},
     X::Matrix{T},
@@ -90,8 +90,7 @@ function SoleRandomForest(
     vnames::Vector{String}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     nobs = length(y)
-    nsamples = floor(Int, setup.frac_samples * nobs)
-    rng = setup.dtsetup.rng
+    nsamples = floor(Int, setup.bootstrap * nobs)
 
     forest = Vector{DecisionGraph{L,T}}(undef, setup.ntrees)
 
@@ -99,7 +98,8 @@ function SoleRandomForest(
     BLAS.set_num_threads(1) # one BLAS thread per Julia thread
     Threads.@threads for i in eachindex(forest)
         # bootstrap sample of the rows for this tree
-        idxs = rand(rng, 1:nobs, nsamples)
+        idxs = isone(setup.bootstrap) ?
+            (1:nobs) : sample(setup.dtsetup.rng, 1:nobs, nsamples; replace=true)
         forest[i] = _SoleDecisionTree(
             setup.dtsetup,
             view(X, idxs, :),
@@ -196,7 +196,7 @@ When `X` is a `Matrix` and `y` a `Vector{Int}` of labels already coded as
 ```julia
 setup  = RandomForestSetup(Classifier, Gini; ntrees=100, max_features=Sqrt)
 forest = SoleRandomForest(setup, X, y)
-forest = SoleRandomForest(setup, df, labels)             # names from the DataFrame
+forest = SoleRandomForest(setup, df, labels) # names from the DataFrame
 forest = SoleRandomForest(setup, X, y; vnames=["a", "b", "c"])
 ```
 """
@@ -204,10 +204,11 @@ function SoleRandomForest(
     setup::RandomForestSetup{L,T},
     X::AbstractMatrix,
     y::AbstractVector;
+    w::AbstractVector=T[],
     vnames::Vector{String}=defaultnames(size(X, 2)),
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     classlabels, y_coded = assign(y)
-    w = balance_weights(setup.dtsetup.balance_weights, T, y_coded)
+    isempty(w) && (w = balance_weights(setup.dtsetup.balance_weights, T, y_coded))
     SoleRandomForest(
         setup,
         X isa Matrix{T} ? X : Matrix{T}(X),
@@ -293,8 +294,8 @@ Loss:
 
 Forwarded to the setup (see [`RandomForestSetup`](@ref) for the details):
 - `ntrees::Int=20`: the number of trees, at least 1.
-- `frac_samples::Real=0.7`: the frac_samples of the rows each tree is grown on, in
-  `(0, 1]`.
+- `bootstrap::Real=0.7`: the size of each tree's bootstrap sample, as a fraction of
+  the rows, in `(0, 1]`. The rows are drawn with replacement; `1.0` uses every row.
 - `max_depth::Int=30`: the maximum depth of each tree, between 1 and 30.
 - `max_features=All`: how many features to try at each split, see [`All`](@ref),
   [`Sqrt`](@ref), [`Log2`](@ref), [`Third`](@ref), [`Frac`](@ref), [`NFeats`](@ref).
@@ -323,10 +324,19 @@ Forwarded to the fit (see
 # Examples
 ```julia
 forest = SoleRandomForest(Classifier, X, y)
-forest = SoleRandomForest(Classifier, df, labels; loss=Gini, ntrees=200,
-                          max_features=Sqrt, balance_weights=SubSamples)
-forest = SoleRandomForest(Regressor, X, y; ntrees=100, max_features=Third,
-                          float_resolution=Float64)
+forest = SoleRandomForest(
+    Classifier, df, labels;
+    loss=Gini,
+    ntrees=25,
+    max_features=Sqrt,
+    balance_weights=SubSamples
+)
+forest = SoleRandomForest(
+    Regressor, X, y;
+    ntrees=50,
+    max_features=Third,
+    float_resolution=Float64
+)
 ```
 """
 function SoleRandomForest(

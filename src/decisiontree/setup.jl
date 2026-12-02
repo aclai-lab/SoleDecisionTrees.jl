@@ -25,7 +25,9 @@ used for the data and the fitted tree.
 
   The parametric losses can be given with or without their parameter: `Tsallis` and
   `Renyi` default to order `2.5`, `Tweedie` to power `1.5`. The parameter is checked
-  and converted to `T` here; `Tweedie(0)`, `Tweedie(1)` and `Tweedie(2)` are replaced
+  and converted to `T` here, and an invalid one throws an `ArgumentError`: the
+  `Tsallis` order must be positive, the `Renyi` order non-negative, and the `Tweedie`
+  power `0` or at least `1`. `Tweedie(0)`, `Tweedie(1)` and `Tweedie(2)` are replaced
   by `Anova`, `Poisson` and `Gamma`.
 
 The form `DecisionTreeSetup{L}(; kwargs...)` takes the loss as a type parameter and
@@ -36,7 +38,7 @@ skips the task check.
   `ArgumentError` is thrown. The root is at depth 0, so this is the maximum number of
   splits on any path from the root to a leaf. A node at depth `max_depth` becomes a
   leaf.
-- `max_features=All`: how many features are tried at each split. The value is a type,
+- `max_features=All`: how many features the tree may split on. The value is a type,
   not a number, because it is resolved only at fit time, once the number of features
   `p` is known:
   - [`All`](@ref): all `p` features (a plain CART tree, deterministic).
@@ -44,16 +46,19 @@ skips the task check.
   - [`Log2`](@ref): `floor(log2(p))`.
   - [`Third`](@ref): `p ÷ 3`.
   - [`Frac(f)`](@ref Frac): `floor(f * p)`, with `0 < f ≤ 1`.
-  - [`NFeats(k)`](@ref NFeats): exactly `k` features, with `k ≥ 1`.
+  - [`NFeats(k)`](@ref NFeats): exactly `k` features, with `1 ≤ k ≤ p`.
 
-  The features are drawn at random, without replacement, at every node, using `rng`.
+  The features are drawn at random, without replacement, once per fit, using `rng`:
+  every node of the tree tries the same subset (a random subspace, not a new draw at
+  each split). The fitted tree's `featurenames` lists only the drawn features.
 - `balance_weights=None`: classification only, ignored for regression. How the class
   weights are computed when they are not passed explicitly to the fit:
-  - `None`: every class has weight 1, so classes count with their raw frequencies.
-  - `Classes`: each class `c` gets weight `n / (nclasses * n_c)`, so that every class
-    carries the same total weight `n / nclasses`. Use it on imbalanced data.
-  - `SubSamples`: the same as `Classes` for a single tree. It only differs in a random
-    forest, where the weights are recomputed on each tree's subsample.
+  - [`None`](@ref): every class has weight 1, so classes count with their raw
+    frequencies.
+  - [`Classes`](@ref): each class `c` gets weight `n / (nclasses * n_c)`, so that every
+    class carries the same total weight `n / nclasses`. Use it on imbalanced data.
+  - [`SubSamples`](@ref): the same as `Classes` for a single tree. It only differs in
+    a random forest, where the weights are recomputed on each tree's subsample.
 
   The weights enter the impurity and the leaf predictions. They do not affect
   `min_samples_leaf` and `min_samples_split`, which count observations.
@@ -76,21 +81,28 @@ skips the task check.
     target.
 
   The value is stored as `T`. Set it to `0` to split as long as any split is allowed.
+
+  Independently of these keywords, a node also becomes a leaf when it is pure
+  (classification) or when its targets are constant (regression).
 - `rng::AbstractRNG=Xoshiro(42)`: the random number generator used to draw the
-  features at each split when `max_features` is not `All`. The default has a fixed
-  seed, so fits are reproducible. The generator is stored in the setup and advanced by
-  every fit, so two fits with the same setup can differ unless you pass a fresh `rng`.
+  features the tree may split on. With `max_features=All` it only sets the order in
+  which the features are tried. The default has a fixed seed, so fits are
+  reproducible. The generator is stored in the setup and advanced by every fit, so two
+  fits with the same setup can differ unless you pass a fresh `rng`.
 - `float_resolution::Type=Float32`: the float type `T` used for the data, the weights,
   the thresholds and the predictions of the fitted tree. Use `Float64` for more
   precision at the cost of memory and speed.
 
 # Examples
 ```julia
-setup = DecisionTreeSetup(Classifier)                     # Entropy, all defaults
+setup = DecisionTreeSetup(Classifier) # Entropy, all defaults
 setup = DecisionTreeSetup(Classifier, Gini; max_depth=10, balance_weights=Classes)
 setup = DecisionTreeSetup(Classifier, Tsallis(1.5); max_features=Sqrt)
-setup = DecisionTreeSetup(Regressor, Poisson; min_samples_leaf=10,
-                          float_resolution=Float64)
+setup = DecisionTreeSetup(
+    Regressor, Poisson;
+    min_samples_leaf=10,
+    float_resolution=Float64
+)
 
 tree = SoleDecisionTree(setup, X, y)
 ```
@@ -99,22 +111,20 @@ See also [`SoleDecisionTree`](@ref), [`RandomForestSetup`](@ref).
 """
 struct DecisionTreeSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
     max_depth::Int
-    max_features::Type{<:AbstractFeatsMethod}
-    balance_weights::Type{<:AbstractWeightsMethod}
     min_samples_leaf::Int
     min_samples_split::Int
     min_purity_increase::T
-    replace::Bool
+    max_features::Type{<:AbstractFeatsMethod}
+    balance_weights::Type{<:AbstractWeightsMethod}
     rng::AbstractRNG
 
     function DecisionTreeSetup{L}(;
         max_depth::Int=30,
-        max_features::Type{F}=All,
-        balance_weights::Type{B}=None,
         min_samples_leaf::Int=5,
         min_samples_split::Int=20,
         min_purity_increase::Real=0.01,
-        replace::Bool=true,
+        max_features::Type{F}=All,
+        balance_weights::Type{B}=None,
         rng::AbstractRNG=Xoshiro(42),
         float_resolution::Type=Float32
     ) where{L<:AbstractLoss,F<:AbstractFeatsMethod,B<:AbstractWeightsMethod}
@@ -123,12 +133,11 @@ struct DecisionTreeSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
 
         new{loss,float_resolution}(
             max_depth,
-            max_features,
-            balance_weights,
             min_samples_leaf,
             min_samples_split,
             min_purity_increase,
-            replace,
+            max_features,
+            balance_weights,
             rng
         )
     end
@@ -143,8 +152,6 @@ function DecisionTreeSetup(
     return DecisionTreeSetup{L}(; kwargs...)
 end
 
-@inline floattype(::DecisionTreeSetup{L,T}) where {L,T} = T
-
 # ---------------------------------------------------------------------------------------- #
 #                                       Base.show                                          #
 # ---------------------------------------------------------------------------------------- #
@@ -158,11 +165,11 @@ function Base.show(
 ) where {L,T}
     println(io, "DecisionTreeSetup{$L,$T}")
     println(io, "  loss:              :", L)
-    println(io, "  max_features       :", config.max_features)
-    println(io, "  balance_weights    :", config.balance_weights)
     println(io, "  max depth          :", config.max_depth)
     println(io, "  min_samples_leaf   :", config.min_samples_leaf)
     println(io, "  min_samples_split  :", config.min_samples_split)
     println(io, "  min_purity_increase:", config.min_purity_increase)
+    println(io, "  max_features       :", config.max_features)
+    println(io, "  balance_weights    :", config.balance_weights)
     println(io, "  rng                :", typeof(config.rng))
 end

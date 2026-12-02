@@ -9,7 +9,7 @@
 #              Deterministic; it is what scikit-learn's `argmax` over votes does.
 # - `:random`: a tied class is drawn uniformly at random, as in R's `randomForest`
 #              and Weka. Reproducible through the `rng` keyword.
-const TIEBREAKS = (:first, :random)
+const TieBreakers = (:first, :random)
 
 @inline tiebreak(::Val{:first}, votes::AbstractVector{Int}, ::AbstractRNG) = argmax(votes)
 
@@ -178,9 +178,8 @@ function apply(
     tiebreak::Symbol=:first,
     rng::AbstractRNG=rf.setup.dtsetup.rng
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
-    tiebreak in TIEBREAKS || throw(ArgumentError(
-        "unknown tiebreak :$tiebreak, choose one of $(join(repr.(TIEBREAKS), ", "))."
-    ))
+    tiebreak in TieBreakers || throw(ArgumentError("unknown tiebreak :$tiebreak, " *
+        "choose one of $(join(repr.(TieBreakers), ", "))."))
 
     nclass = length(first(rf.forest).classlabels)
     votes = zeros(Int, nclass, size(X, 1))
