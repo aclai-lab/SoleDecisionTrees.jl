@@ -80,7 +80,7 @@ end
 
 # Regression: each tree draws `floor(frac_samples * nobs)` rows with replacement (a
 # bootstrap sample), from a generator seeded once for the whole forest.
-# FIXME this method reads `setup.fraction` and `setup.seed`, which `RandomForestSetup`
+# FIXME this method reads `setup.frac_samples` and `setup.seed`, which `RandomForestSetup`
 # does not have (they are `frac_samples` and the `rng` of `setup.dtsetup`), so it
 # throws as it stands.
 function SoleRandomForest(
@@ -90,8 +90,8 @@ function SoleRandomForest(
     vnames::Vector{String}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     nobs = length(y)
-    nsamples = floor(Int, setup.fraction * nobs)
-    rng = Random.Xoshiro(setup.seed)
+    nsamples = floor(Int, setup.frac_samples * nobs)
+    rng = setup.dtsetup.rng
 
     forest = Vector{DecisionGraph{L,T}}(undef, setup.ntrees)
 
@@ -293,7 +293,7 @@ Loss:
 
 Forwarded to the setup (see [`RandomForestSetup`](@ref) for the details):
 - `ntrees::Int=20`: the number of trees, at least 1.
-- `frac_samples::Real=0.7`: the fraction of the rows each tree is grown on, in
+- `frac_samples::Real=0.7`: the frac_samples of the rows each tree is grown on, in
   `(0, 1]`.
 - `max_depth::Int=30`: the maximum depth of each tree, between 1 and 30.
 - `max_features=All`: how many features to try at each split, see [`All`](@ref),

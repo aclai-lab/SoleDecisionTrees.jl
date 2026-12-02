@@ -109,8 +109,8 @@ end
 
 function check_data(
     ::Type{L},
-    X::Matrix{T},
-    y::Vector{T},
+    X::AbstractMatrix{T},
+    y::AbstractVector{T},
     vnames::Vector{String}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     nobs, nfeats = size(X)

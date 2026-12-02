@@ -9,8 +9,11 @@
 Configuration for growing a random forest. A setup holds no data: build it once, then
 pass it to [`SoleRandomForest`](@ref) to fit forests on as many datasets as you want.
 
-A forest is `ntrees` decision trees, each grown on a random subsample of the rows. The
-tree-level keywords are forwarded to a [`DecisionTreeSetup`](@ref), stored in the
+In Random Forest, each decision tree is trained on a random subset of the data using
+a process called bootstrapping.
+Bootstrapping involves sampling from the training data with replacement,
+meaning some data points may be selected multiple times, while others are left out.
+The tree-level keywords are forwarded to a [`DecisionTreeSetup`](@ref), stored in the
 `dtsetup` field and shared by every tree. The type parameters are the loss `L` and the
 float type `T` (see `float_resolution`).
 
@@ -93,7 +96,8 @@ struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
         # decision tree related
         max_depth::Int=30,
         max_features::Type{F}=All,
-        balance_weights::Type{B}=None,
+        balance_weights::Type{B}=SubSamples,
+        replace=true,
         min_samples_leaf::Int=1, # default (Breiman, R) it was 5
         min_samples_split::Int=10, # from experiments, it was 20
         min_purity_increase::Real=0.01,

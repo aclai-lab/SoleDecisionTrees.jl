@@ -147,7 +147,7 @@ end
 
 @inline function gatherfeature!(
     buffer::RegressionBuffer{L,T},
-    X::Matrix{T},
+    X::AbstractMatrix{T},
     region::UnitRange{Int},
     feature::Integer
 ) where {L,T<:AbstractFloat}
