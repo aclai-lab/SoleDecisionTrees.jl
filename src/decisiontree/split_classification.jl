@@ -1,6 +1,20 @@
 # ---------------------------------------------------------------------------------------- #
 #                                split decision classifier                                 #
 # ---------------------------------------------------------------------------------------- #
+# Decide what node `id` becomes: a leaf, or a split on one feature.
+#
+# 1. Weigh the node's classes (`summarize!`). The majority class is the leaf
+#    prediction, and `impurity` is the weighted impurity of the node.
+# 2. If a stopping rule fires (too few samples, `max_depth` reached, node already
+#    pure), store a leaf and return 0.
+# 3. For each of `fs` features drawn at random, sort the node's rows by that
+#    feature and sweep the thresholds from left to right. Rows move from the right
+#    class counts (`ncr`) to the left ones (`ncl`) one block of equal values at a
+#    time, so every candidate split is scored in O(nclasses) without recounting.
+# 4. If the best split decreases the impurity by less than `min_purity_increase`
+#    per unit of weight, store a leaf and return 0. Otherwise reorder the node's
+#    rows so the left ones come first (`partition!`), store the split, and return
+#    the number of rows that go left.
 function split!(
     nodes::MetaGraph,
     setup::DecisionTreeSetup{L,T},
@@ -38,10 +52,12 @@ function split!(
     best_feature = 0
     threshold_lo = threshold_hi = first(X)
 
-    # setup max_features and pick up indexes
+    # draw the `fs` features tried at this node (all of them when `max_features=All`)
     features = sample(setup.rng, 1:nfeats, fs; replace=false)
 
     for feature in features
+        # copy the feature's values into `Xf` and reset the counts: all rows start
+        # on the right. then sort `Xf`, and the node's row indices with it
         gatherfeature!(buffer, X, node.region, feature)
         q_bi_sort!(buffer.Xf, buffer.idxs, 1, nsamples, node.region.start - 1)
 
@@ -53,6 +69,9 @@ function split!(
         nl, nr = zero(T), nt
         last_f = first(buffer.Xf)
 
+        # sweep the sorted values. `lo:hi` is the next block of equal values: a
+        # threshold can only fall between two distinct values, so rows `1:lo-1`
+        # are on the left and the block, with everything after it, on the right
         while hi < nsamples
             lo = hi + 1
             curr_f = buffer.Xf[lo]
@@ -70,6 +89,8 @@ function split!(
                 end
             )
 
+            # score the split before the block, if both sides are large enough.
+            # the threshold lies between `last_f` (left) and `curr_f` (right)
             if lo - 1 ≥ setup.min_samples_leaf &&
                     nsamples - (lo - 1) ≥ setup.min_samples_leaf
                 purity = nodescore(L, buffer.ncl, buffer.ncr, nl, nr)
@@ -82,6 +103,10 @@ function split!(
                 end
             end
 
+            # move the block to the left: subtract it from the right counts or,
+            # when the block is larger than what stays on the right, recount the
+            # right from scratch, which is cheaper. the left counts follow as
+            # node counts minus right counts
             if (hi << 1) < nsamples + lo
                 @inbounds for i in lo:hi
                     idx = buffer.yf[i]
@@ -106,11 +131,17 @@ function split!(
         end
     end
 
+    # keep the split only if it removes enough impurity (`best_gain` is minus the
+    # children's impurity, so `best_gain + impurity` is the decrease). no valid split
+    # leaves `best_gain` at `typemin`, which also makes the node a leaf
     @inbounds if (best_gain + impurity < setup.min_purity_increase * nt)
         nodes[id] = Node(prediction, node.depth, impurity)
 
         return 0
     else
+        # `Xf` holds the last feature swept: reload the best one, in the current
+        # order of the rows, then move the rows with value ≤ `threshold_lo` first.
+        # the stored threshold is the midpoint between the two values around it
         @inbounds for i in 1:nsamples
             buffer.Xf[i] = X[buffer.idxs[i + node.region.start - 1], best_feature]
         end
@@ -138,6 +169,10 @@ end
 # ---------------------------------------------------------------------------------------- #
 #                                         utils                                            #
 # ---------------------------------------------------------------------------------------- #
+# Hoare partition of the node's rows around `pivot`: rows whose value in `Xf` is
+# ≤ `pivot` are moved before the others, in `Xf` and in `idxs` together. Returns the
+# number of rows on the left. `pivot` is a value present in `Xf` with values above it,
+# so both inner loops stop inside the region.
 @inline function partition!(
     Xf::Vector{T},
     idxs::Vector{Int},
@@ -165,6 +200,8 @@ end
     end
 end
 
+# fill `buffer.nc` with the total weight of each class in the node, and return the
+# node's total weight
 function summarize!(
     buffer::ClassificationBuffer{L,T},
     node::BufferNode,

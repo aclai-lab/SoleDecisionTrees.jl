@@ -1,6 +1,21 @@
 # ---------------------------------------------------------------------------------------- #
 #                                split decision regressor                                  #
 # ---------------------------------------------------------------------------------------- #
+# Decide what node `id` becomes: a leaf, or a split on one feature. The same scheme
+# as the classification `split!`, with sums of targets in place of class counts.
+#
+# 1. Copy and normalise the node's targets (`summarize!`). Their mean is the leaf
+#    prediction, and `impurity` is the node's risk in the units of the target.
+# 2. If a stopping rule fires (too few samples, `max_depth` reached, risk
+#    negligible, or all targets equal), store a leaf and return 0.
+# 3. For each of `fs` features drawn at random, sort the node's rows by that
+#    feature and sweep the thresholds from left to right, keeping the running sums
+#    of the targets on each side (`lsum`, `rsum`). The loss scores every candidate
+#    from those sums alone (`splitscore`), so each one costs O(1).
+# 4. If the best split decreases the risk by less than `min_purity_increase` per
+#    observation, store a leaf and return 0. Otherwise reorder the node's rows so
+#    the left ones come first (`partition!`), store the split, and return the
+#    number of rows that go left.
 function split!(
     nodes::MetaGraph,
     setup::DecisionTreeSetup{L,T},
@@ -40,10 +55,12 @@ function split!(
     best_feature = 0
     threshold_lo = threshold_hi = first(X) # zero(T)
 
-    # setup max_features and pick up indexes
+    # draw the `fs` features tried at this node (all of them when `max_features=All`)
     features = sample(rng, 1:nfeats, fs; replace=false)
 
     for feature in features
+        # copy the feature's values into `Xf` and sort them, with the node's row
+        # indices, then reload the normalised targets in the sorted order
         gatherfeature!(buffer, X, node.region, feature)
         q_bi_sort!(buffer.Xf, buffer.idxs, 1, nsamples, node.region.start - 1)
 
@@ -56,6 +73,9 @@ function split!(
         hi = 0
         last_f = first(buffer.Xf)
 
+        # sweep the sorted values. `lo:hi` is the next block of equal values: a
+        # threshold can only fall between two distinct values, so rows `1:lo-1`
+        # are on the left and the block, with everything after it, on the right
         while hi < nsamples
             lo = hi + 1
             curr_f = buffer.Xf[lo]
@@ -76,6 +96,9 @@ function split!(
             nl = lo - 1
             nr = nsamples - nl
 
+            # score the split before the block, if both sides are large enough.
+            # the threshold lies between `last_f` (left) and `curr_f` (right);
+            # `tol` keeps rounding noise from replacing an equally good split
             if nl ≥ setup.min_samples_leaf && nr ≥ setup.min_samples_leaf
                 purity = splitscore(L, lsum, rsum, nl, nr, tsum, nsamples)
 
@@ -87,6 +110,9 @@ function split!(
                 end
             end
 
+            # move the block to the left: subtract it from `rsum` or, when the
+            # block is larger than what stays on the right, resum the right from
+            # scratch, which is cheaper and does not accumulate rounding error
             if (hi << 1) < nsamples + lo
                 @inbounds @simd for i in lo:hi
                     rsum -= buffer.yf[i]
@@ -103,10 +129,16 @@ function split!(
         end
     end
 
+    # keep the split only if the risk it removes, in the units of the target, is
+    # large enough. no valid split leaves `best_purity` at `typemin`, which also
+    # makes the node a leaf
     @inbounds if (rscale * best_purity < setup.min_purity_increase * nsamples)
         nodes[id] = Node(prediction, node.depth, impurity)
         return 0
     else
+        # `Xf` holds the last feature swept: reload the best one, in the current
+        # order of the rows, then move the rows with value ≤ `threshold_lo` first.
+        # the stored threshold is the midpoint between the two values around it
         @inbounds for i in 1:nsamples
             buffer.Xf[i] = X[buffer.idxs[i + node.region.start - 1], best_feature]
         end
