@@ -1,11 +1,62 @@
 # ---------------------------------------------------------------------------------------- #
 #                                  class weight methods                                    #
 # ---------------------------------------------------------------------------------------- #
+# How the class weights of a classification fit are computed when the user does not
+# pass them (`balance_weights` in the setups). Each rule is a subtype of
+# `AbstractWeightsMethod`, and the setups store the rule's type, not an instance, so
+# `balance_weights` picks the rule by dispatch. With `n` observations, `nclasses`
+# classes and `n_c` observations of class `c`:
+#
+#   rule              weight of class c          computed on
+#   ---------------   ------------------------   ---------------------------------------
+#   None              1                          -
+#   Classes           n / (nclasses * n_c)       the whole training set
+#   SubSamples        n / (nclasses * n_c)       each tree's rows (forest), else as Classes
+#
+# A balanced weight gives every class the same total weight `n / nclasses`, as
+# `class_weight="balanced"` in scikit-learn; `SubSamples` is its
+# `"balanced_subsample"`. The weights only matter for classification, and an explicit
+# `w` passed to the fit takes precedence over the rule (except `SubSamples` in a forest).
 
+"""
+    None <: AbstractWeightsMethod
+
+Give every class weight 1, so each observation counts once and the classes count with
+their raw frequencies. This is the default.
+
+See also [`Classes`](@ref), [`SubSamples`](@ref).
+"""
 struct None <: AbstractWeightsMethod end
 
+"""
+    Classes <: AbstractWeightsMethod
+
+Balance the classes: class `c` gets weight `n / (nclasses * n_c)`, where `n` is the
+number of observations and `n_c` the number of observations of class `c`, so that every
+class carries the same total weight `n / nclasses`. A rare class weighs more per
+observation, which keeps the splits and the leaf predictions from being dominated by
+the majority class. Use it on imbalanced data.
+
+The weights are computed once, on the whole training set. In a random forest every
+tree shares them, even though each tree sees a different subsample of the rows; to
+rebalance on each tree's rows, use [`SubSamples`](@ref).
+
+See also [`None`](@ref), [`SubSamples`](@ref).
+"""
 struct Classes <: AbstractWeightsMethod end
 
+"""
+    SubSamples <: AbstractWeightsMethod
+
+Balance the classes, as [`Classes`](@ref), but on the rows each tree is actually grown
+on: in a random forest the weights `n / (nclasses * n_c)` are recomputed on every
+tree's subsample, so each tree is balanced even when its subsample is not. An explicit
+`w` passed to the forest fit is ignored in this case.
+
+For a single decision tree, which is grown on every row, it is the same as `Classes`.
+
+See also [`None`](@ref), [`Classes`](@ref).
+"""
 struct SubSamples <: AbstractWeightsMethod end
 
 
