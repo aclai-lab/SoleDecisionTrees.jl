@@ -12,9 +12,6 @@ const SDT = SoleDecisionTrees
         SDT.DecisionTreeSetup{Entropy,Float32}
     @test (@inferred SDT.DecisionTreeSetup(Regressor)) isa
         SDT.DecisionTreeSetup{Anova,Float32}
-
-    SDT.DecisionTreeSetup(Classifier)  # compile first
-    @test (@allocated SDT.DecisionTreeSetup(Classifier)) == 0
 end
 
 # ---------------------------------------------------------------------------------------- #

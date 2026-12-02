@@ -34,9 +34,9 @@ load_df = Dict(
     "Boston" => (dataset("MASS", "Boston"), :MedV)
 )
 
-ntreenodes(sdt) = SDT.Graphs.nv(sdt.graph.graph.graph)
-
 results = NamedTuple[]
+
+ntreenodes(sdt) = SDT.Graphs.nv(sdt.graph.graph.graph)
 
 function record!(name, task, T, nrows, nodes, b_sdt, b_dt, b_walk)
     push!(results, (;
@@ -121,13 +121,13 @@ end
 # number of features tried at each split (round(√p), DecisionTree's default), so the
 # trees have comparable sizes and the comparison measures apply only.
 # DT.apply_forest runs single-threaded by default, like SDT.apply.
-const NTREES = 20
-const BOOTSTRAP = 0.7
-const MAX_DEPTH = 30
-
-nforestnodes(srf) = sum(tree -> SDT.Graphs.nv(tree.graph.graph), srf.forest)
+ntrees = 20
+bootstrap = 0.7
+max_depth = 30
 
 rf_results = NamedTuple[]
+
+nforestnodes(srf) = sum(tree -> SDT.Graphs.nv(tree.graph.graph), srf.forest)
 
 function record_rf!(name, task, T, nrows, nodes, b_sdt, b_dt)
     push!(rf_results, (;
@@ -151,9 +151,9 @@ for name in ("Iris", "Caravan", "Pima"), T in (Float32, Float64)
     s = SDT.RandomForestSetup(
         SDT.Classifier,
         SDT.Entropy;
-        ntrees=NTREES,
-        bootstrap=BOOTSTRAP,
-        max_depth=MAX_DEPTH,
+        ntrees,
+        bootstrap,
+        max_depth,
         max_features=SDT.NFeats(k),
         balance_weights=SDT.None,
         min_samples_leaf=1,
@@ -162,7 +162,7 @@ for name in ("Iris", "Caravan", "Pima"), T in (Float32, Float64)
         float_resolution=T
     )
     srf = SDT.SoleRandomForest(s, X_train, y_train)
-    drf = DT.build_forest(y_train, X_train, k, NTREES, BOOTSTRAP, MAX_DEPTH, 1, 2, 0.0;
+    drf = DT.build_forest(y_train, X_train, k, ntrees, bootstrap, max_depth, 1, 2, 0.0;
         rng=Xoshiro(42))
 
     Xq = T.(X_test)
@@ -187,9 +187,9 @@ for name in ("Boston",), T in (Float32, Float64)
 
     s = SDT.RandomForestSetup(
         SDT.Regressor;
-        ntrees=NTREES,
-        bootstrap=BOOTSTRAP,
-        max_depth=MAX_DEPTH,
+        ntrees,
+        bootstrap,
+        max_depth,
         max_features=SDT.NFeats(k),
         min_samples_leaf=5,
         min_samples_split=2,
@@ -197,7 +197,7 @@ for name in ("Boston",), T in (Float32, Float64)
         float_resolution=T
     )
     srf = SDT.SoleRandomForest(s, X_train, y_train)
-    drf = DT.build_forest(y_train, X_train, k, NTREES, BOOTSTRAP, MAX_DEPTH, 5, 2, 0.0;
+    drf = DT.build_forest(y_train, X_train, k, ntrees, bootstrap, max_depth, 5, 2, 0.0;
         rng=Xoshiro(42))
 
     Xq = T.(X_test)
@@ -231,14 +231,17 @@ println("\ndecision tree")
 println("-"^150)
 
 for r in results
-    @printf("%-8s %-5s %-7s %5d %5d | %10s %8.1f %6d %10s | %10s %8.1f %6d %10s | %6.2fx | %9s\n",
+    @printf("%-8s %-5s %-7s %5d %5d | \
+        %10s %8.1f %6d %10s | \
+        %10s %8.1f %6d %10s | \
+        %6.2fx | %9s\n",
         r.name, r.task, string(r.T), r.nrows, r.nodes,
         fmt_t(r.sdt_t), r.sdt_t / r.nrows, r.sdt_alloc, fmt_mem(r.sdt_mem),
         fmt_t(r.dt_t), r.dt_t / r.nrows, r.dt_alloc, fmt_mem(r.dt_mem),
         r.dt_t / r.sdt_t, fmt_t(r.walk_t))
 end
 
-println("\nrandom forest ($NTREES trees, nodes summed over all trees)")
+println("\nrandom forest ($ntrees trees, nodes summed over all trees)")
 @printf("%-8s %-5s %-7s %5s %6s | %10s %8s %6s %10s | %10s %8s %6s %10s | %7s\n",
     "dataset", "task", "eltype", "rows", "nodes",
     "SDT", "ns/row", "allocs", "mem",

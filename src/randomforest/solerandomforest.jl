@@ -25,8 +25,9 @@ end
 #     SoleRandomForest(setup, X, y, vnames)
 
 # Grow the forest. Every public constructor ends in one of these two methods, once the
-# data is a `Matrix{T}`, the class labels are coded as `1:nclasses` and the weights
-# and names are known.
+# data has eltype `T` and, for classification, the labels are coded as `1:nclasses`.
+# When omitted, `w` follows the setup's `balance_weights`, `vnames` are generated and
+# `classlabels` are the sorted distinct codes of `y`, as strings.
 
 # The trees are independent, so they are grown in parallel, one per Julia thread
 # (start Julia with `-t N` to use N threads). BLAS is limited to one thread meanwhile,
@@ -41,11 +42,11 @@ end
 # overriding `w`; otherwise every tree uses `w`.
 function SoleRandomForest(
     setup::RandomForestSetup{L,T},
-    X::Matrix{T},
-    y::Vector{Int},
-    w::Vector{T},
-    vnames::Vector{String},
-    classlabels::Vector{String}
+    X::AbstractMatrix{T},
+    y::AbstractVector{Int},
+    w::AbstractVector{T}=balance_weights(setup.dtsetup.balance_weights, T, y),
+    vnames::Vector{String}=defaultnames(size(X, 2)),
+    classlabels::Vector{String}=string.(sort!(unique(y)))
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     nobs = length(y)
     nsamples = floor(Int, setup.bootstrap * nobs)
@@ -85,8 +86,8 @@ end
 # bootstrap sample), from a generator seeded once for the whole forest.
 function SoleRandomForest(
     setup::RandomForestSetup{L,T},
-    X::Matrix{T},
-    y::Vector{T},
+    X::AbstractMatrix{T},
+    y::AbstractVector{T},
     vnames::Vector{String}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     nobs = length(y)
@@ -115,55 +116,9 @@ end
 # ---------------------------------------------------------------------------------------- #
 #                                         methods                                          #
 # ---------------------------------------------------------------------------------------- #
-# Public constructors from a setup. They bring the data to the form the core methods
-# above expect, in this order:
-# - `Matrix{T}` and coded `Vector{Int}` labels: fill in the default weights, names and
-#   class labels from keywords, and fit;
-# - a matrix of another float type: convert it (and a regression target) to `T`;
-# - any `AbstractMatrix` or `AbstractDataFrame` and any labels: code the labels with
-#   `assign`, compute the weights from `setup.dtsetup.balance_weights`, convert `X` to
-#   `Matrix{T}`, and fit. For a DataFrame the feature names default to its column
-#   names.
-
-# already coded labels: `w`, `vnames` and `classlabels` can be passed explicitly
-@inline SoleRandomForest(
-    setup::RandomForestSetup{L,T},
-    X::Matrix{T},
-    y::Vector{Int};
-    w::Vector{T}=balance_weights(setup.dtsetup.balance_weights, T, y),
-    vnames::Vector{String}=defaultnames(size(X, 2)),
-    classlabels::Vector{String}=string.(sort!(unique(y)))
-) where {L<:ClassificationLoss,T<:AbstractFloat} =
-    SoleRandomForest(setup, X, y, w, vnames, classlabels)
-
-@inline SoleRandomForest(
-    setup::RandomForestSetup{L,T},
-    X::Matrix{T},
-    y::Vector{T};
-    vnames::Vector{String}=defaultnames(size(X, 2))
-) where {L<:RegressionLoss,T<:AbstractFloat} =
-    SoleRandomForest(setup, X, y, vnames)
-
-# a float matrix of another type than `T`: convert it, keep the coded labels
-@inline SoleRandomForest(
-    setup::RandomForestSetup{L,T},
-    X::Matrix{<:AbstractFloat},
-    y::Vector{Int};
-    kwargs...
-) where {L<:ClassificationLoss,T<:AbstractFloat} =
-    SoleRandomForest(setup, T.(X), y; kwargs...)
-
-@inline SoleRandomForest(
-    setup::RandomForestSetup{L,T},
-    X::Matrix{<:AbstractFloat},
-    y::Vector{<:AbstractFloat};
-    kwargs...
-) where {L<:RegressionLoss,T<:AbstractFloat} =
-    SoleRandomForest(setup, T.(X), T.(y); kwargs...)
-
 """
     SoleRandomForest(setup::RandomForestSetup, X, y; vnames)
-    SoleRandomForest(setup::RandomForestSetup, X, y; w, vnames, classlabels)
+    SoleRandomForest(setup::RandomForestSetup, X, y; w, vnames)
 
 Fit a random forest configured by `setup` on the data `X`, `y`. Build the setup
 explicitly, with [`RandomForestSetup`](@ref), when you want to reuse the same
@@ -175,7 +130,7 @@ configuration across several fits; otherwise see the one-call
   grows a classification forest, a regression loss a regression forest.
 - `X`: the features, an `AbstractMatrix` with one row per observation, or an
   `AbstractDataFrame`. It is converted to `Matrix{T}`, where `T` is the setup's
-  `float_resolution`.
+  `float_resolution`; a matrix whose eltype is already `T` is used as is.
 - `y`: the targets. For classification any labels are accepted (strings, integers,
   symbols, ...) and are coded internally as `1:nclasses`, in sorted order. For
   regression they are converted to `Vector{T}`.
@@ -183,14 +138,10 @@ configuration across several fits; otherwise see the one-call
 # Keywords
 - `vnames::Vector{String}`: the feature names, one per column of `X`. Defaults to the
   column names of a DataFrame, or to `"V1"`, `"V2"`, ... for a matrix.
-
-When `X` is a `Matrix` and `y` a `Vector{Int}` of labels already coded as
-`1:nclasses` (classification only), two more keywords are accepted:
-- `w::Vector{T}`: the class weights, `w[k]` being the weight of class `k`. Defaults to
-  the weights given by the setup's `balance_weights`. With
-  `balance_weights=SubSamples` it is ignored, since each tree recomputes its own.
-- `classlabels::Vector{String}`: the names of the classes, in coded order. Defaults to
-  the sorted distinct values of `y`, as strings.
+- `w::AbstractVector`: classification only, the class weights, `w[k]` being the weight
+  of the `k`-th class in sorted order. Defaults to the weights given by the setup's
+  `balance_weights`. With `balance_weights=SubSamples` it is ignored, since each tree
+  recomputes its own.
 
 # Examples
 ```julia
@@ -204,7 +155,7 @@ function SoleRandomForest(
     setup::RandomForestSetup{L,T},
     X::AbstractMatrix,
     y::AbstractVector;
-    w::AbstractVector=T[],
+    w::AbstractVector=[],
     vnames::Vector{String}=defaultnames(size(X, 2)),
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     classlabels, y_coded = assign(y)
@@ -213,7 +164,7 @@ function SoleRandomForest(
         setup,
         X isa Matrix{T} ? X : Matrix{T}(X),
         y_coded,
-        w,
+        w isa Vector{T} ? w : T.(w),
         vnames,
         classlabels
     )
@@ -223,12 +174,11 @@ end
 function SoleRandomForest(
     setup::RandomForestSetup{L,T},
     Xdf::AbstractDataFrame,
-    y::AbstractVector;
-    vnames=names(Xdf)
+    args...;
+    vnames=names(Xdf),
+    kwargs...
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
-    classlabels, y_coded = assign(y)
-    w = balance_weights(setup.dtsetup.balance_weights, T, y_coded)
-    SoleRandomForest(setup, Matrix{T}(Xdf), y_coded, w, vnames, classlabels)
+    SoleRandomForest(setup, Matrix{T}(Xdf), args...; vnames, kwargs...)
 end
 
 # regression: no labels to code and no weights, only conversions to `T`
@@ -243,10 +193,10 @@ end
 @inline SoleRandomForest(
     setup::RandomForestSetup{L,T},
     Xdf::AbstractDataFrame,
-    y::AbstractVector;
+    args...;
     vnames=names(Xdf)
 ) where {L<:RegressionLoss,T<:AbstractFloat} =
-    SoleRandomForest(setup, Matrix{T}(Xdf), Vector{T}(y), vnames)
+    SoleRandomForest(setup, Matrix{T}(Xdf), args...; vnames)
 
 """
     SoleRandomForest(Classifier, X, y; loss=Entropy, kwargs...)
@@ -314,11 +264,10 @@ Forwarded to the setup (see [`RandomForestSetup`](@ref) for the details):
   fitted trees.
 
 Forwarded to the fit (see
-[`SoleRandomForest(setup, X, y)`](@ref SoleRandomForest):
+[`SoleRandomForest(setup, X, y)`](@ref SoleRandomForest)):
 - `vnames`: the feature names. Defaults to the column names of a DataFrame, or to
   generated names for a matrix.
-- `w`: classification only, the class weights, one per class. Accepted only when
-  `y` is a `Vector{Int}` already coded as `1:nclasses` and `X` a `Matrix`. When
+- `w`: classification only, the class weights, one per class in sorted order. When
   omitted, the weights follow `balance_weights`.
 
 # Examples

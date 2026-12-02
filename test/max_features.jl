@@ -13,7 +13,7 @@ Xdf = select(iris_df, Not(:Species))
 
 X = Matrix{Float32}(Xdf)
 
-for mf in (nothing, All, Sqrt, Log2, Third, Frac(0.24), NFeats(3))
+for mf in (nothing, SDT.All, Sqrt, Log2, Third, Frac(0.24), NFeats(3))
     sdt = isnothing(mf) ?
         SDT.SoleDecisionTree(Classifier, Xdf, y) :
         SDT.SoleDecisionTree(Classifier, Xdf, y; max_features=mf)
@@ -39,7 +39,7 @@ Xr = select(boston, Not(:MedV))
 
 X = Matrix{Float32}(Xr)
 
-for mf in (nothing, AllFeats, SqrtFeats, Log2Feats, ThirdFeats, FracFeats(0.24), NFeats(3))
+for mf in (nothing, SDT.All, Sqrt, Log2, Third, Frac(0.24), NFeats(3))
     sdt = isnothing(mf) ?
         SDT.SoleDecisionTree(Regressor, Xr, yr) :
         SDT.SoleDecisionTree(Regressor, Xr, yr; max_features=mf)

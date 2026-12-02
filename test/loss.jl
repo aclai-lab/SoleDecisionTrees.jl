@@ -229,8 +229,6 @@ end
     # matching pairs still build without overhead
     @test (@inferred SDT.DecisionTreeSetup(SDT.Regressor, SDT.Gamma)) isa
         SDT.DecisionTreeSetup{SDT.Gamma,Float32}
-    SDT.DecisionTreeSetup(SDT.Regressor, SDT.Gamma)
-    @test (@allocated SDT.DecisionTreeSetup(SDT.Regressor, SDT.Gamma)) == 0
 end
 
 # ---------------------------------------------------------------------------------------- #

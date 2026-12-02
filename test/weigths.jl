@@ -26,7 +26,7 @@ setup = RandomForestSetup(
     Classifier;
     ntrees=5,
     max_features=Sqrt,
-    frac_samples=0.6,
+    bootstrap=0.6,
     balance_weights=Classes)
 
 rf = SoleRandomForest(setup, X_iris, y_iris)
@@ -37,6 +37,6 @@ rf = SoleRandomForest(
     y_iris;
     ntrees=5,
     max_features=Sqrt,
-    frac_samples=0.6,
+    bootstrap=0.6,
     balance_weights=Classes
 )
