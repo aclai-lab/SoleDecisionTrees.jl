@@ -33,14 +33,14 @@ function SoleRandomForest(
             (1:nobs) : sample(setup.dtsetup.rng, 1:nobs, nsamples; replace=false)
 
         # if balance_weigth is SubSamples a new weigth is calculated for every tree
-        setup.dtsetup.balance_weights === SubSamples &&
-            (w = balance_weights(T, view(y, idxs)))
+        w_tree = setup.dtsetup.balance_weights === SubSamples ?
+            balance_weights(T, view(y, idxs)) : w
 
         forest[i] = _SoleDecisionTree(
             setup.dtsetup,
             view(X, idxs, :),
             view(y, idxs),
-            w,
+            w_tree,
             vnames,
             classlabels
         )
@@ -68,8 +68,8 @@ function SoleRandomForest(
         idxs = rand(rng, 1:nobs, nsamples)
         forest[i] = _SoleDecisionTree(
             setup.dtsetup,
-            X[idxs,:],
-            y[idxs],
+            view(X, idxs, :),
+            view(y, idxs),
             vnames
         )
     end

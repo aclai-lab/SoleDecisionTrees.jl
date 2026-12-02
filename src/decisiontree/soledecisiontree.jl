@@ -63,8 +63,8 @@ end
 
 function _SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
-    X::Matrix{T},
-    y::Vector{T},
+    X::AbstractMatrix{T},
+    y::AbstractVector{T},
     vnames::Vector{String}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     nobs, nfeats = check_data(L, X, y, vnames)

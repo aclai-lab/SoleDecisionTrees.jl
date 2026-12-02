@@ -7,8 +7,8 @@ function split!(
     buffer::RegressionBuffer,
     node::BufferNode,
     id::Int,
-    X::Matrix{T},
-    y::Vector{T},
+    X::AbstractMatrix{T},
+    y::AbstractVector{T},
     nfeats::Int,
     fs::Int,
     rng::AbstractRNG
@@ -152,7 +152,7 @@ end
 function summarize!(
     buffer::RegressionBuffer{L,T},
     node::BufferNode,
-    y::Vector{T},
+    y::AbstractVector{T},
     nsamples::Int
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     @inbounds for (i, r) in enumerate(node.region)

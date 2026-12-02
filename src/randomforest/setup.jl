@@ -1,6 +1,89 @@
 # ---------------------------------------------------------------------------- #
 #                        random forest setup struct                            #
 # ---------------------------------------------------------------------------- #
+"""
+    RandomForestSetup(Classifier, loss=Entropy; kwargs...)
+    RandomForestSetup(Regressor, loss=Anova; kwargs...)
+    RandomForestSetup{L}(; kwargs...)
+
+Configuration for growing a random forest. A setup holds no data: build it once, then
+pass it to [`SoleRandomForest`](@ref) to fit forests on as many datasets as you want.
+
+A forest is `ntrees` decision trees, each grown on a random subsample of the rows. The
+tree-level keywords are forwarded to a [`DecisionTreeSetup`](@ref), stored in the
+`dtsetup` field and shared by every tree. The type parameters are the loss `L` and the
+float type `T` (see `float_resolution`).
+
+# Positional arguments
+- `Classifier` or `Regressor`: the task. It decides the default loss and which losses
+  are accepted.
+- `loss`: the split criterion used by every tree. It must match the task, otherwise an
+  `ArgumentError` is thrown.
+  - Classification: [`Entropy`](@ref) (default), [`Gini`](@ref), [`DKM`](@ref),
+    [`Twoing`](@ref), [`Hellinger`](@ref), [`Tsallis`](@ref), [`Renyi`](@ref).
+  - Regression: [`Anova`](@ref) (default), [`FriedmanMSE`](@ref), [`Poisson`](@ref),
+    [`Gamma`](@ref), [`Tweedie`](@ref).
+
+  The parametric losses are checked as in [`DecisionTreeSetup`](@ref).
+
+The form `RandomForestSetup{L}(; kwargs...)` takes the loss as a type parameter and
+skips the task check.
+
+# Keywords
+Forest:
+- `ntrees::Int=20`: the number of trees in the forest, at least 1, otherwise an
+  `ArgumentError` is thrown. More trees lower the variance of the predictions; fit
+  time grows linearly with it. The trees are grown in parallel on Julia threads.
+- `frac_samples::Real=0.7`: the fraction of the rows each tree is grown on, in
+  `(0, 1]`, otherwise an `ArgumentError` is thrown. For classification each tree
+  draws `floor(frac_samples * n)` rows without replacement (subsampling, not the
+  bootstrap); with `1.0` every tree sees all the rows, so the trees differ only
+  through `max_features`.
+
+Trees (forwarded to [`DecisionTreeSetup`](@ref)):
+- `max_depth::Int=30`: the maximum depth of each tree, between 1 and 30, otherwise an
+  `ArgumentError` is thrown. The root is at depth 0.
+- `max_features=All`: how many features are tried at each split, resolved at fit time
+  from the number of features `p`: [`All`](@ref) (`p`), [`Sqrt`](@ref)
+  (`floor(√p)`), [`Log2`](@ref) (`floor(log2(p))`), [`Third`](@ref) (`p ÷ 3`),
+  [`Frac(f)`](@ref Frac) (`floor(f * p)`), [`NFeats(k)`](@ref NFeats) (`k`).
+  Choosing fewer than `p` features decorrelates the trees, which is what makes a
+  random forest work: `Sqrt` is Breiman's usual choice for classification and `Third`
+  the one of R's `randomForest` for regression.
+- `balance_weights=None`: classification only, ignored for regression. How the class
+  weights are computed when they are not passed explicitly to the fit:
+  - `None`: every class has weight 1 (raw frequencies).
+  - `Classes`: balanced weights computed once on the whole `y`, so that every class
+    carries the same total weight, and shared by every tree.
+  - `SubSamples`: balanced weights recomputed on each tree's subsample of `y`, so each
+    tree is balanced on the rows it actually sees.
+- `min_samples_leaf::Int=1`: the minimum number of observations in each child of a
+  split. The default is lower than for a single tree (5): in a forest, deep and noisy
+  trees are fine, since averaging removes their variance. `1` is Breiman's default.
+- `min_samples_split::Int=10`: the minimum number of observations a node needs to be
+  split. Lower than for a single tree (20), for the same reason.
+- `min_purity_increase::Real=0.01`: the minimum decrease in impurity, per unit of
+  weight in the node, that the best split must achieve to be kept. See
+  [`DecisionTreeSetup`](@ref) for how it is measured for each loss.
+- `rng::AbstractRNG=Xoshiro(42)`: the random number generator used to draw each tree's
+  rows and the features tried at each split. The default has a fixed seed. The
+  generator is stored in the tree setup and advanced by every fit.
+- `float_resolution::Type=Float32`: the float type `T` used for the data, the weights,
+  the thresholds and the predictions of every tree.
+
+# Examples
+```julia
+setup = RandomForestSetup(Classifier)                       # Entropy, 20 trees
+setup = RandomForestSetup(Classifier, Gini; ntrees=200, max_features=Sqrt,
+                          balance_weights=SubSamples)
+setup = RandomForestSetup(Regressor; ntrees=100, max_features=Third,
+                          frac_samples=1.0, min_samples_leaf=5)
+
+forest = SoleRandomForest(setup, X, y)
+```
+
+See also [`SoleRandomForest`](@ref), [`DecisionTreeSetup`](@ref).
+"""
 struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
     dtsetup::DecisionTreeSetup{L,T}
     ntrees::Int
@@ -9,7 +92,7 @@ struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
     function RandomForestSetup{L}(;
         # decision tree related
         max_depth::Int=30,
-        max_features::Type{F}=AllFeats,
+        max_features::Type{F}=All,
         balance_weights::Type{B}=None,
         min_samples_leaf::Int=1, # default (Breiman, R) it was 5
         min_samples_split::Int=10, # from experiments, it was 20
