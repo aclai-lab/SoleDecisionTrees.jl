@@ -97,10 +97,10 @@ struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
         max_depth::Int=30,
         max_features::Type{F}=All,
         balance_weights::Type{B}=SubSamples,
-        replace=true,
         min_samples_leaf::Int=1, # default (Breiman, R) it was 5
         min_samples_split::Int=10, # from experiments, it was 20
         min_purity_increase::Real=0.01,
+        replace::Bool=true,
         # random forest related
         ntrees::Int=20,
         frac_samples::Real=0.7,
@@ -121,6 +121,7 @@ struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
                 min_samples_leaf,
                 min_samples_split,
                 min_purity_increase,
+                replace,
                 rng,
                 float_resolution
             ),

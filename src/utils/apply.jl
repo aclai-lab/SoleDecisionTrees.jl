@@ -176,7 +176,7 @@ function apply(
     rf::SoleRandomForest{L,T},
     X::Matrix{T};
     tiebreak::Symbol=:first,
-    rng::AbstractRNG=Random.Xoshiro(rf.setup.seed)
+    rng::AbstractRNG=rf.setup.dtsetup.rng
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     tiebreak in TIEBREAKS || throw(ArgumentError(
         "unknown tiebreak :$tiebreak, choose one of $(join(repr.(TIEBREAKS), ", "))."

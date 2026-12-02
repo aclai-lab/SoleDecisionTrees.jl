@@ -104,6 +104,7 @@ struct DecisionTreeSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
     min_samples_leaf::Int
     min_samples_split::Int
     min_purity_increase::T
+    replace::Bool
     rng::AbstractRNG
 
     function DecisionTreeSetup{L}(;
@@ -113,6 +114,7 @@ struct DecisionTreeSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
         min_samples_leaf::Int=5,
         min_samples_split::Int=20,
         min_purity_increase::Real=0.01,
+        replace::Bool=true,
         rng::AbstractRNG=Xoshiro(42),
         float_resolution::Type=Float32
     ) where{L<:AbstractLoss,F<:AbstractFeatsMethod,B<:AbstractWeightsMethod}
@@ -126,6 +128,7 @@ struct DecisionTreeSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
             min_samples_leaf,
             min_samples_split,
             min_purity_increase,
+            replace,
             rng
         )
     end

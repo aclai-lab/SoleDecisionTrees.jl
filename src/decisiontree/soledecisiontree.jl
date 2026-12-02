@@ -41,13 +41,15 @@ function _SoleDecisionTree(
     buffer = ClassificationBuffer{L,T}(nobs, length(classlabels))
     node = BufferNode(0, 1:nobs, trues(nfeats))
     nodes, stack, id = init(T, node)
+    # draw the `fs` features tried at this node (all of them when `max_features=All`)
+    features = sample(setup.rng, 1:nfeats, fs; replace=false)
 
     @inbounds while !isempty(stack)
         node, parent, side = pop!(stack)
         id += 1
 
         split_at = split!(
-            nodes, setup, buffer, node, id, X, y, w, classlabels, nfeats, fs)
+            nodes, setup, buffer, node, id, X, y, w, features, classlabels)
 
         nodes[parent, id] = side
 
@@ -58,7 +60,7 @@ function _SoleDecisionTree(
         end
     end
 
-    return DecisionGraph{L,T}(nodes, vnames, classlabels)
+    return DecisionGraph{L,T}(nodes, vnames[features], classlabels)
 end
 
 function _SoleDecisionTree(
@@ -73,11 +75,13 @@ function _SoleDecisionTree(
     buffer = RegressionBuffer{L,T}(nobs)
     node = BufferNode(0, 1:nobs, trues(nfeats))
     nodes, stack, id = init(T, node)
+    # draw the `fs` features tried at this node (all of them when `max_features=All`)
+    features = sample(setup.rng, 1:nfeats, fs; replace=false)
 
     @inbounds while !isempty(stack)
         node, parent, side = pop!(stack)
         id += 1
-        split_at = split!(nodes, setup, buffer, node, id, X, y, nfeats, fs, setup.rng)
+        split_at = split!(nodes, setup, buffer, node, id, X, y, features)
         nodes[parent, id] = side
 
         if split_at > 0
@@ -87,7 +91,7 @@ function _SoleDecisionTree(
         end
     end
 
-    return DecisionGraph{L,T}(nodes, vnames)
+    return DecisionGraph{L,T}(nodes, vnames[features])
 end
 
 function SoleDecisionTree(

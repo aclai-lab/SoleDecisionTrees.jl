@@ -24,9 +24,8 @@ function split!(
     X::AbstractMatrix{T},
     y::AbstractVector{Int},
     w::Vector{T},
+    features::Vector{Int},
     classlabels::Vector{String},
-    nfeats::Int,
-    fs::Int
 )::Int where {L<:ClassificationLoss,T<:AbstractFloat}
     nsamples = length(node.region)
     nt = summarize!(buffer, node, y, w)
@@ -51,9 +50,6 @@ function split!(
     best_gain = typemin(T)
     best_feature = 0
     threshold_lo = threshold_hi = first(X)
-
-    # draw the `fs` features tried at this node (all of them when `max_features=All`)
-    features = sample(setup.rng, 1:nfeats, fs; replace=false)
 
     for feature in features
         # copy the feature's values into `Xf` and reset the counts: all rows start

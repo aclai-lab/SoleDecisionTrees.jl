@@ -24,9 +24,7 @@ function split!(
     id::Int,
     X::AbstractMatrix{T},
     y::AbstractVector{T},
-    nfeats::Int,
-    fs::Int,
-    rng::AbstractRNG
+    features::Vector{Int},
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     nsamples = length(node.region)
     shift, scale, tsum, tssq, tabs = summarize!(buffer, node, y, nsamples)
@@ -54,9 +52,6 @@ function split!(
     best_purity = typemin(T)
     best_feature = 0
     threshold_lo = threshold_hi = first(X) # zero(T)
-
-    # draw the `fs` features tried at this node (all of them when `max_features=All`)
-    features = sample(rng, 1:nfeats, fs; replace=false)
 
     for feature in features
         # copy the feature's values into `Xf` and sort them, with the node's row
