@@ -178,13 +178,13 @@ function apply(
     rf::SoleRandomForest{L,T},
     X::Matrix{T};
     rule::Type{B}=First,
-    seed::Int=rf.setup.seed
+    seed::Int=rf.setup.dtsetup.seed
 ) where {L<:ClassificationLoss,B<:AbstractBestGuess,T<:AbstractFloat}
     nclass = length(rf.classlabels)
     votes = zeros(Int, nclass, size(X, 1))
 
     for i in eachindex(rf.forest)
-        vote!(votes, rf.forest[i], @view(X[:,rf.ffeats[i]]))
+        vote!(votes, rf.forest[i], X)
     end
 
     rng = Xoshiro(seed)
@@ -203,7 +203,7 @@ function apply(
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     sums = zeros(T, size(X, 1))
     for i in eachindex(rf.forest)
-        sumtrees!(sums, rf.forest[i], @view(X[:,rf.ffeats[i]]))
+        sumtrees!(sums, rf.forest[i], X)
     end
     return sums ./ T(length(rf.forest))
 end

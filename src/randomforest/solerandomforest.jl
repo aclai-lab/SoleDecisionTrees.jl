@@ -33,18 +33,17 @@ with [`SoleRandomForest(Classifier, X, y; kwargs...)`](@ref SoleRandomForest).
 struct SoleRandomForest{L<:AbstractLoss,T<:AbstractFloat} <: AbstractSoleModel
     setup::RandomForestSetup{L,T}
     forest::Vector{MetaGraph{<:Int,<:SimpleGraph}}
-    ffeats::Vector{Vector{Int}}
+
     featurenames::Vector{String}
     classlabels::Vector{String}
 
     @inline SoleRandomForest(
         setup::RandomForestSetup{L,T},
         forest::Vector{MetaGraph{<:Int,<:SimpleGraph}},
-        ffeats::Vector{Vector{Int}},
         featurenames::Vector{String},
         classlabels::Vector{String}
     ) where {L<:AbstractLoss,T<:AbstractFloat} =
-        new{L,T}(setup, forest, ffeats, featurenames, classlabels)
+        new{L,T}(setup, forest, featurenames, classlabels)
 end
 
 #     SoleRandomForest(setup, X, y, w, featurenames, classlabels)
@@ -74,9 +73,8 @@ function SoleRandomForest(
     featurenames::Vector{String}=defaultnames(size(X, 2)),
     classlabels::Vector{String}=string.(sort!(unique(y)))
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
-    nobs, nfeats = size(X)
+    nobs = size(X, 1)
     nsamples = floor(Int, setup.bootstrap * nobs)
-    fs = max_feats(setup.max_features, nfeats)
 
     forest = Vector{MetaGraph{<:Int,<:SimpleGraph}}(undef, setup.ntrees)
     ffeats = Vector{Vector{Int}}(undef, setup.ntrees)
@@ -84,10 +82,8 @@ function SoleRandomForest(
     nb = BLAS.get_num_threads()
     BLAS.set_num_threads(1) # one BLAS thread per Julia thread
     Threads.@threads for i in eachindex(forest)
-        rng = Xoshiro(setup.seed + i) # thread safe
-        # draw the `fs` features the whole tree may split on (all of them, in random
-        # order, when `max_features=All`)
-        features = sample(rng, 1:nfeats, fs; replace=false)
+        rng = Xoshiro(setup.dtsetup.seed + i) # thread safe
+
         # the rows this tree is grown on: all of them when `bootstrap` is 1.0,
         # otherwise a bootstrap sample of `nsamples` rows, drawn with replacement so
         # that the rows left out are out-of-bag for this tree
@@ -100,17 +96,16 @@ function SoleRandomForest(
 
         forest[i] = _SoleDecisionTree(
             setup.dtsetup,
-            view(X, idxs, features),
-            view(y, idxs),
+            @view(X[idxs,:]),
+            @view(y[idxs]),
             w_tree,
-            featurenames[features],
+            featurenames,
             classlabels
         )
-        ffeats[i] = features
     end
     BLAS.set_num_threads(nb) # restore
 
-    return SoleRandomForest(setup, forest, ffeats, featurenames, classlabels)
+    return SoleRandomForest(setup, forest, featurenames, classlabels)
 end
 
 # Regression: each tree draws `floor(bootstrap * nobs)` rows with replacement (a
@@ -121,9 +116,8 @@ function SoleRandomForest(
     y::AbstractVector{T},
     featurenames::Vector{String}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
-    nobs, nfeats = size(X)
+    nobs = size(X, 1)
     nsamples = floor(Int, setup.bootstrap * nobs)
-    fs = max_feats(setup.max_features, nfeats)
 
     forest = Vector{MetaGraph{<:Int,<:SimpleGraph}}(undef, setup.ntrees)
     ffeats = Vector{Vector{Int}}(undef, setup.ntrees)
@@ -131,24 +125,21 @@ function SoleRandomForest(
     nb = BLAS.get_num_threads()
     BLAS.set_num_threads(1) # one BLAS thread per Julia thread
     Threads.@threads for i in eachindex(forest)
-        rng = Xoshiro(setup.seed + i) # thread safe
-        # draw the `fs` features the whole tree may split on (all of them, in random
-        # order, when `max_features=All`)
-        features = sample(rng, 1:nfeats, fs; replace=false)
+        rng = Xoshiro(setup.dtsetup.seed + i) # thread safe
+
         # bootstrap sample of the rows for this tree
         idxs = isone(setup.bootstrap) ?
             (1:nobs) : sample(rng, 1:nobs, nsamples; replace=true)
         forest[i] = _SoleDecisionTree(
             setup.dtsetup,
-            view(X, idxs, features),
-            view(y, idxs),
-            featurenames[features]
+            @view(X[idxs,:]),
+            @view(y[idxs]),
+            featurenames
         )
-        ffeats[i] = features
     end
     BLAS.set_num_threads(nb) # restore
 
-    return SoleRandomForest(setup, forest, ffeats, featurenames, String[])
+    return SoleRandomForest(setup, forest, featurenames, String[])
 end
 
 # ---------------------------------------------------------------------------------------- #
