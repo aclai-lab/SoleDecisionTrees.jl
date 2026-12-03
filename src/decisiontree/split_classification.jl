@@ -54,9 +54,10 @@ function split!(
     threshold_lo = threshold_hi = first(X)
 
     visited = 0
-    while (visited < fs.mtry || best_feature === 0)
+    # stop after every feature: a node whose features are all constant has no split
+    while (visited < fs.mtry || best_feature === 0) && visited < nfeats
         visited += 1
-        feature = fs.mtry ≥ nfeats ? visited : drawfeature!(fs, visited, rng)
+        feature = drawfeature!(fs, visited, rng)
         # copy the feature's values into `Xf` and reset the counts: all rows start
         # on the right. then sort `Xf`, and the node's row indices with it
         gatherfeature!(buffer, X, node.region, feature)

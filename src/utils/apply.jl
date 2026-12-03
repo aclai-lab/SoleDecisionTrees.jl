@@ -74,17 +74,21 @@ end
 # of checks. It assumes `instance` has at least as many entries as the tree has
 # features. Changing how the graph is built (more than two children, pruning, a
 # different id order) requires changing this walk.
+
+# `tree[v]` is a dictionary lookup in the `MetaGraph`, so each step reads the node and
+# its adjacency list once: one lookup per visited node, the leaf included.
 function apply(
     tree::MetaGraph{<:Int,<:SimpleGraph},
     v::Int,
     instance::SubArray{T, 1}
 ) where {T<:AbstractFloat}
-    while length(tree.graph.fadjlist[v]) > 1 
-        dir = instance[tree[v].feature] < tree[v].threshold ? 1 : 2
-        v = tree.graph.fadjlist[v][dir+1]
+    fadjlist = tree.graph.fadjlist
+    @inbounds while true
+        node = tree[v]
+        adj = fadjlist[v]
+        length(adj) == 1 && return node.outcome
+        v = adj[instance[node.feature] < node.threshold ? 2 : 3]
     end
-
-    return tree[v].outcome
 end
 
 #     apply(::Type{L}, tree::MetaGraph, X::Matrix{T})
@@ -148,7 +152,7 @@ labels = tree.graph.classlabels[apply(tree, Matrix{Float32}(X))]
 ```
 """
 @inline apply(d::SoleDecisionTree{L,T}, args...) where{L,T} =
-    apply(L, d.graph.graph, args...)
+    apply(L, d.graph, args...)
 
 # ---------------------------------------------------------------------------------------- #
 #                                   apply random forest                                    #
