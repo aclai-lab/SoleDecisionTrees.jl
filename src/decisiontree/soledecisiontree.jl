@@ -54,7 +54,9 @@ function _SoleDecisionTree(
     featurenames::Vector{String}=defaultnames(size(X, 2)),
     classlabels::Vector{String}=string.(sort!(unique(y)))
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
+    rng = Xoshiro(setup.seed)
     nobs, nfeats = check_data(L, X, y, featurenames, classlabels)
+    fs = FeatureSampler(nfeats, max_feats(setup.max_features, nfeats))
 
     buffer = ClassificationBuffer{L,T}(nobs, length(classlabels))
     node = BufferNode(0, 1:nobs, trues(nfeats))
@@ -65,7 +67,7 @@ function _SoleDecisionTree(
         id += 1
 
         split_at = split!(
-            nodes, setup, buffer, node, id, X, y, w, classlabels)
+            nodes, setup, buffer, node, id, X, y, w, classlabels, fs, nfeats, rng)
 
         nodes[parent, id] = side
 
@@ -86,7 +88,9 @@ function _SoleDecisionTree(
     y::AbstractVector{T},
     featurenames::Vector{String}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
+    rng = Xoshiro(setup.seed)
     nobs, nfeats = check_data(L, X, y, featurenames)
+    fs = FeatureSampler(nfeats, max_feats(setup.max_features, nfeats))
 
     buffer = RegressionBuffer{L,T}(nobs)
     node = BufferNode(0, 1:nobs, trues(nfeats))
@@ -95,7 +99,7 @@ function _SoleDecisionTree(
     @inbounds while !isempty(stack)
         node, parent, side = pop!(stack)
         id += 1
-        split_at = split!(nodes, setup, buffer, node, id, X, y)
+        split_at = split!(nodes, setup, buffer, node, id, X, y, fs, nfeats, rng)
         nodes[parent, id] = side
 
         if split_at > 0

@@ -120,13 +120,57 @@ function NFeats(v::Int)
     return NFeats{v}
 end
 
-@inline encode_max_feats(::Type{All}, nfeats::Int) = nfeats
-@inline encode_max_feats(::Type{Sqrt}, nfeats::Int) = floor(Int, sqrt(nfeats))
-@inline encode_max_feats(::Type{Log2}, nfeats::Int) = floor(Int, log2(nfeats))
-@inline encode_max_feats(::Type{Third}, nfeats::Int) = nfeats ÷ 3
+@inline max_feats(::Type{All}, nfeats::Int) = nfeats
+@inline max_feats(::Type{Sqrt}, nfeats::Int) = floor(Int, sqrt(nfeats))
+@inline max_feats(::Type{Log2}, nfeats::Int) = floor(Int, log2(nfeats))
+@inline max_feats(::Type{Third}, nfeats::Int) = nfeats ÷ 3
 
-@inline encode_max_feats(::Type{Frac{V}}, nfeats::Int) where V = floor(Int, V * nfeats)
-@inline encode_max_feats(::Type{NFeats{V}}, ::Int) where V = V
+@inline max_feats(::Type{Frac{V}}, nfeats::Int) where V = floor(Int, V * nfeats)
+@inline max_feats(::Type{NFeats{V}}, ::Int) where V = V
+
+# ---------------------------------------------------------------------------------------- #
+#                                     feature sampler                                      #
+# ---------------------------------------------------------------------------------------- #
+#     FeatureSampler{R<:AbstractRNG}
+
+# Chooses the features a node's split search tries, in order.
+
+# When `mtry` is the number of features, every feature is tried in its natural order
+# `1, 2, …, p` and the random number generator is never used, so a single tree fitted
+# with the default `max_features=:all` is deterministic and identical to one fitted
+# without a sampler.
+
+# Otherwise the features are drawn without replacement by a lazy Fisher-Yates shuffle
+# of `features`: the `k`-th call to `drawfeature!` swaps a uniformly chosen feature
+# among the ones not yet drawn at this node into position `k` and returns it. The
+# shuffle needs no reset between nodes, since any permutation is a valid starting
+# point, and it allocates nothing.
+
+# The split search keeps drawing past `mtry` features while it has not found a valid
+# split, as scikit-learn does, and constant features do not count towards `mtry`.
+# See the split functions.
+
+# Fields
+# - `features::Vector{Int}`: a permutation of `1:p`, shuffled in place.
+# - `mtry::Int`: number of non-constant features to try at each node.
+# - `rng::R`: the random number generator of the tree being fitted.
+struct FeatureSampler
+    features::Vector{Int}
+    mtry::Int
+
+    @inline FeatureSampler(nfeats::Int, mtry::Int) =
+        new(collect(1:nfeats), clamp(mtry, 1, max(nfeats, 1)))
+end
+
+# the feature tried at the `k`-th draw of the current node
+@inline function drawfeature!(fs::FeatureSampler, k::Int, rng::AbstractRNG)
+    n = length(fs.features)
+    @inbounds begin
+        j = rand(rng, k:n)
+        fs.features[k], fs.features[j] = fs.features[j], fs.features[k]
+        return fs.features[k]
+    end
+end
 
 # ---------------------------------------------------------------------------------------- #
 #                                      gatherfeature!                                      #

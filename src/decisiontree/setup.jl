@@ -99,16 +99,20 @@ struct DecisionTreeSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
     min_samples_leaf::Int
     min_samples_split::Int
     min_purity_increase::T
+    max_features::Type{<:AbstractFeatsMethod}
     balance_weights::Type{<:AbstractWeightsMethod}
+    seed::Int
 
     function DecisionTreeSetup{L}(;
         max_depth::Int=30,
         min_samples_leaf::Int=5,
         min_samples_split::Int=20,
         min_purity_increase::Real=0.01,
+        max_features::Type{F}=All,
         balance_weights::Type{B}=None,
+        seed::Int=42,
         float_resolution::Type=Float32
-    ) where{L<:AbstractLoss,B<:AbstractWeightsMethod}
+    ) where{L<:AbstractLoss,F<:AbstractFeatsMethod,B<:AbstractWeightsMethod}
         1 ≤ max_depth ≤ 30 || throw(ArgumentError("maxdepth must be between 1 and 30."))
         loss = check_loss(L, float_resolution)
 
@@ -117,7 +121,9 @@ struct DecisionTreeSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
             min_samples_leaf,
             min_samples_split,
             min_purity_increase,
-            balance_weights
+            max_features,
+            balance_weights,
+            seed
         )
     end
 end
@@ -148,5 +154,7 @@ function Base.show(
     println(io, "  min_samples_leaf   :", setup.min_samples_leaf)
     println(io, "  min_samples_split  :", setup.min_samples_split)
     println(io, "  min_purity_increase:", setup.min_purity_increase)
+    println(io, "  max_features       :", setup.max_features)
     println(io, "  balance_weights    :", setup.balance_weights)
+    println(io, "  seed               :", setup.seed)
 end

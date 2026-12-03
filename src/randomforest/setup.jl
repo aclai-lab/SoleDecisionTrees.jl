@@ -96,9 +96,7 @@ See also [`SoleRandomForest`](@ref), [`DecisionTreeSetup`](@ref).
 struct RandomForestSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
     dtsetup::DecisionTreeSetup{L,T}
     ntrees::Int
-    max_features::Type{<:AbstractFeatsMethod}
     bootstrap::T
-    seed::Int
 
     function RandomForestSetup{L}(;
         # decision tree related
@@ -115,8 +113,8 @@ struct RandomForestSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
         float_resolution::Type=Float32
     ) where{L<:AbstractLoss,F<:AbstractFeatsMethod,B<:AbstractWeightsMethod}
         1 ≤ max_depth ≤ 30 || throw(ArgumentError("maxdepth must be between 1 and 30."))
-        0.0 < bootstrap ≤ 1.0  || throw(ArgumentError("faction must be in " *
-            "the range (0,1]."))
+        0.0 < bootstrap ≤ 1.0  || throw(
+            ArgumentError("faction must be in the range (0,1]."))
         ntrees ≥ 1 || throw(ArgumentError("at least 1 tree."))
         loss = check_loss(L, float_resolution)
 
@@ -126,13 +124,13 @@ struct RandomForestSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
                 min_samples_leaf,
                 min_samples_split,
                 min_purity_increase,
+                max_features,
                 balance_weights,
+                seed,
                 float_resolution
             ),
             ntrees,
-            max_features,
-            bootstrap,
-            seed
+            bootstrap
         )
     end
 end
@@ -161,12 +159,12 @@ function Base.show(
     println(io, "RandomForestSetup{$L,$T}")
     println(io, "  loss               :", L)
     println(io, "  ntrees             :", setup.ntrees)
-    println(io, "  max_features       :", setup.max_features)
     println(io, "  bootstrap          :", setup.bootstrap)
     println(io, "  max_depth          :", tree.max_depth)
     println(io, "  min_samples_leaf   :", tree.min_samples_leaf)
     println(io, "  min_samples_split  :", tree.min_samples_split)
     println(io, "  min_purity_increase:", tree.min_purity_increase)
+    println(io, "  max_features       :", setup.max_features)
     println(io, "  balance_weights    :", tree.balance_weights)
-    println(io, "  seed               :", setup.seed)
+    println(io, "  seed               :", tree.seed)
 end

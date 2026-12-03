@@ -57,7 +57,7 @@ function SoleRandomForest(
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     nobs, nfeats = size(X)
     nsamples = floor(Int, setup.bootstrap * nobs)
-    fs = encode_max_feats(setup.max_features, nfeats)
+    fs = max_feats(setup.max_features, nfeats)
 
     forest = Vector{MetaGraph{<:Int,<:SimpleGraph}}(undef, setup.ntrees)
     ffeats = Vector{Vector{Int}}(undef, setup.ntrees)
@@ -104,7 +104,7 @@ function SoleRandomForest(
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     nobs, nfeats = size(X)
     nsamples = floor(Int, setup.bootstrap * nobs)
-    fs = encode_max_feats(setup.max_features, nfeats)
+    fs = max_feats(setup.max_features, nfeats)
 
     forest = Vector{MetaGraph{<:Int,<:SimpleGraph}}(undef, setup.ntrees)
     ffeats = Vector{Vector{Int}}(undef, setup.ntrees)

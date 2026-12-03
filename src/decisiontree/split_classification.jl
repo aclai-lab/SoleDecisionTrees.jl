@@ -25,6 +25,9 @@ function split!(
     y::AbstractVector{Int},
     w::Vector{T},
     classlabels::Vector{String},
+    fs::FeatureSampler,
+    nfeats::Int,
+    rng::AbstractRNG
 )::Int where {L<:ClassificationLoss,T<:AbstractFloat}
     nsamples = length(node.region)
     nt = summarize!(buffer, node, y, w)
@@ -50,7 +53,10 @@ function split!(
     best_feature = 0
     threshold_lo = threshold_hi = first(X)
 
-    for feature in axes(X, 2)
+    visited = 0
+    while (visited < fs.mtry || best_feature === 0)
+        visited += 1
+        feature = fs.mtry ≥ nfeats ? visited : drawfeature!(fs, visited, rng)
         # copy the feature's values into `Xf` and reset the counts: all rows start
         # on the right. then sort `Xf`, and the node's row indices with it
         gatherfeature!(buffer, X, node.region, feature)
@@ -210,4 +216,3 @@ function summarize!(
     end
     return sum(buffer.nc)
 end
-
