@@ -23,7 +23,10 @@ function split!(
     node::BufferNode,
     id::Int,
     X::AbstractMatrix{T},
-    y::AbstractVector{T}
+    y::AbstractVector{T},
+    fs::FeatureSampler,
+    nfeats::Int,
+    rng::AbstractRNG
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     nsamples = length(node.region)
     shift, scale, tsum, tssq, tabs = summarize!(buffer, node, y, nsamples)
@@ -52,7 +55,10 @@ function split!(
     best_feature = 0
     threshold_lo = threshold_hi = first(X) # zero(T)
 
-    for feature in axes(X, 2)
+    visited = 0
+    while (visited < fs.mtry || best_feature === 0)
+        visited += 1
+        feature = fs.mtry ≥ nfeats ? visited : drawfeature!(fs, visited, rng)
         # copy the feature's values into `Xf` and sort them, with the node's row
         # indices, then reload the normalised targets in the sorted order
         gatherfeature!(buffer, X, node.region, feature)

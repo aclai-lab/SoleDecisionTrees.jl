@@ -143,7 +143,9 @@ function SoleDecisionTree(
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     return SoleDecisionTree(
         setup,
-        _SoleDecisionTree(setup, X, y, featurenames)
+        _SoleDecisionTree(setup, X, y, featurenames),
+        featurenames,
+        String[]
     )
 end
 
