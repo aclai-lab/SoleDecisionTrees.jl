@@ -5,7 +5,7 @@
     SoleRandomForest{L,T}
 
 A fitted random forest: the [`RandomForestSetup`](@ref) it was grown with, in `setup`,
-and its trees, in `forest`, one [`DecisionGraph`](@ref) per tree. `L` is the loss and
+and its trees, in `forest`, one [`MetaGraph`](@ref) per tree. `L` is the loss and
 `T` the float type of the data and the predictions.
 
 Build it with [`SoleRandomForest(setup, X, y)`](@ref SoleRandomForest) or, in one call,
@@ -13,20 +13,27 @@ with [`SoleRandomForest(Classifier, X, y; kwargs...)`](@ref SoleRandomForest).
 """
 struct SoleRandomForest{L<:AbstractLoss,T<:AbstractFloat} <: AbstractSoleModel
     setup::RandomForestSetup{L,T}
-    forest::Vector{DecisionGraph{L,T}}
+    forest::Vector{MetaGraph{<:Int,<:SimpleGraph}}
+    ffeats::Vector{Vector{Int}}
+    featurenames::Vector{String}
+    classlabels::Vector{String}
 
     @inline SoleRandomForest(
         setup::RandomForestSetup{L,T},
-        forest::Vector{DecisionGraph{L,T}}  
-    ) where {L<:AbstractLoss,T<:AbstractFloat} = new{L,T}(setup, forest)
+        forest::Vector{MetaGraph{<:Int,<:SimpleGraph}},
+        ffeats::Vector{Vector{Int}},
+        featurenames::Vector{String},
+        classlabels::Vector{String}
+    ) where {L<:AbstractLoss,T<:AbstractFloat} =
+        new{L,T}(setup, forest, ffeats, featurenames, classlabels)
 end
 
-#     SoleRandomForest(setup, X, y, w, vnames, classlabels)
-#     SoleRandomForest(setup, X, y, vnames)
+#     SoleRandomForest(setup, X, y, w, featurenames, classlabels)
+#     SoleRandomForest(setup, X, y, featurenames)
 
 # Grow the forest. Every public constructor ends in one of these two methods, once the
 # data has eltype `T` and, for classification, the labels are coded as `1:nclasses`.
-# When omitted, `w` follows the setup's `balance_weights`, `vnames` are generated and
+# When omitted, `w` follows the setup's `balance_weights`, `featurenames` are generated and
 # `classlabels` are the sorted distinct codes of `y`, as strings.
 
 # The trees are independent, so they are grown in parallel, one per Julia thread
@@ -45,24 +52,28 @@ function SoleRandomForest(
     X::AbstractMatrix{T},
     y::AbstractVector{Int},
     w::AbstractVector{T}=balance_weights(setup.dtsetup.balance_weights, T, y),
-    vnames::Vector{String}=defaultnames(size(X, 2)),
+    featurenames::Vector{String}=defaultnames(size(X, 2)),
     classlabels::Vector{String}=string.(sort!(unique(y)))
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
-    nobs = length(y)
+    nobs, nfeats = size(X)
     nsamples = floor(Int, setup.bootstrap * nobs)
+    fs = encode_max_feats(setup.max_features, nfeats)
 
-    forest = Vector{DecisionGraph{L,T}}(undef, setup.ntrees)
+    forest = Vector{MetaGraph{<:Int,<:SimpleGraph}}(undef, setup.ntrees)
+    ffeats = Vector{Vector{Int}}(undef, setup.ntrees)
 
     nb = BLAS.get_num_threads()
     BLAS.set_num_threads(1) # one BLAS thread per Julia thread
     Threads.@threads for i in eachindex(forest)
+        rng = Xoshiro(setup.seed + i) # thread safe
+        # draw the `fs` features the whole tree may split on (all of them, in random
+        # order, when `max_features=All`)
+        features = sample(rng, 1:nfeats, fs; replace=false)
         # the rows this tree is grown on: all of them when `bootstrap` is 1.0,
         # otherwise a bootstrap sample of `nsamples` rows, drawn with replacement so
         # that the rows left out are out-of-bag for this tree
-        # NOTE every thread draws from the same `setup.dtsetup.rng`, which is not
-        # thread safe: with more than one thread the draws are not reproducible
         idxs = isone(setup.bootstrap) ?
-            (1:nobs) : sample(setup.dtsetup.rng, 1:nobs, nsamples; replace=true)
+            (1:nobs) : sample(rng, 1:nobs, nsamples; replace=true)
 
         # with `SubSamples`, balance the classes on this tree's rows only
         w_tree = setup.dtsetup.balance_weights === SubSamples ?
@@ -70,16 +81,17 @@ function SoleRandomForest(
 
         forest[i] = _SoleDecisionTree(
             setup.dtsetup,
-            view(X, idxs, :),
+            view(X, idxs, features),
             view(y, idxs),
             w_tree,
-            vnames,
+            featurenames[features],
             classlabels
         )
+        ffeats[i] = features
     end
     BLAS.set_num_threads(nb) # restore
 
-    return SoleRandomForest(setup, forest)
+    return SoleRandomForest(setup, forest, ffeats, featurenames, classlabels)
 end
 
 # Regression: each tree draws `floor(bootstrap * nobs)` rows with replacement (a
@@ -88,41 +100,51 @@ function SoleRandomForest(
     setup::RandomForestSetup{L,T},
     X::AbstractMatrix{T},
     y::AbstractVector{T},
-    vnames::Vector{String}
+    featurenames::Vector{String}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
-    nobs = length(y)
+    nobs, nfeats = size(X)
     nsamples = floor(Int, setup.bootstrap * nobs)
+    fs = encode_max_feats(setup.max_features, nfeats)
 
-    forest = Vector{DecisionGraph{L,T}}(undef, setup.ntrees)
+    forest = Vector{MetaGraph{<:Int,<:SimpleGraph}}(undef, setup.ntrees)
+    ffeats = Vector{Vector{Int}}(undef, setup.ntrees)
 
     nb = BLAS.get_num_threads()
     BLAS.set_num_threads(1) # one BLAS thread per Julia thread
     Threads.@threads for i in eachindex(forest)
+        rng = Xoshiro(setup.seed + i) # thread safe
+        # draw the `fs` features the whole tree may split on (all of them, in random
+        # order, when `max_features=All`)
+        features = sample(rng, 1:nfeats, fs; replace=false)
         # bootstrap sample of the rows for this tree
         idxs = isone(setup.bootstrap) ?
-            (1:nobs) : sample(setup.dtsetup.rng, 1:nobs, nsamples; replace=true)
+            (1:nobs) : sample(rng, 1:nobs, nsamples; replace=true)
         forest[i] = _SoleDecisionTree(
             setup.dtsetup,
-            view(X, idxs, :),
+            view(X, idxs, features),
             view(y, idxs),
-            vnames
+            featurenames[features]
         )
+        ffeats[i] = features
     end
     BLAS.set_num_threads(nb) # restore
 
-    return SoleRandomForest(setup, forest)
+    return SoleRandomForest(setup, forest, ffeats, featurenames, String[])
 end
 
 # ---------------------------------------------------------------------------------------- #
 #                                         methods                                          #
 # ---------------------------------------------------------------------------------------- #
 """
-    SoleRandomForest(setup::RandomForestSetup, X, y; vnames)
-    SoleRandomForest(setup::RandomForestSetup, X, y; w, vnames)
+    SoleRandomForest(setup::RandomForestSetup, X, y; featurenames)
+    SoleRandomForest(setup::RandomForestSetup, X, y; w, featurenames)
 
-Fit a random forest configured by `setup` on the data `X`, `y`. Build the setup
-explicitly, with [`RandomForestSetup`](@ref), when you want to reuse the same
-configuration across several fits; otherwise see the one-call
+Fit a random forest configured by `setup` on the data `X`, `y`. Each tree is grown
+on its own bootstrap sample of the rows and its own random subset of the columns,
+both drawn from the setup's `seed`, so the same setup on the same data always gives
+the same forest. Build the setup explicitly, with [`RandomForestSetup`](@ref), when
+you want to reuse the same configuration across several fits; otherwise see the
+one-call
 [`SoleRandomForest(Classifier, X, y; kwargs...)`](@ref SoleRandomForest).
 
 # Arguments
@@ -136,8 +158,9 @@ configuration across several fits; otherwise see the one-call
   regression they are converted to `Vector{T}`.
 
 # Keywords
-- `vnames::Vector{String}`: the feature names, one per column of `X`. Defaults to the
-  column names of a DataFrame, or to `"V1"`, `"V2"`, ... for a matrix.
+- `featurenames::Vector{String}`: the feature names, one per column of `X`. Defaults to the
+  column names of a DataFrame, or to `"V1"`, `"V2"`, ... for a matrix. Each tree's
+  `featurenames` lists only the names of the features it drew.
 - `w::AbstractVector`: classification only, the class weights, `w[k]` being the weight
   of the `k`-th class in sorted order. Defaults to the weights given by the setup's
   `balance_weights`. With `balance_weights=SubSamples` it is ignored, since each tree
@@ -148,7 +171,7 @@ configuration across several fits; otherwise see the one-call
 setup  = RandomForestSetup(Classifier, Gini; ntrees=100, max_features=Sqrt)
 forest = SoleRandomForest(setup, X, y)
 forest = SoleRandomForest(setup, df, labels) # names from the DataFrame
-forest = SoleRandomForest(setup, X, y; vnames=["a", "b", "c"])
+forest = SoleRandomForest(setup, X, y; featurenames=["a", "b", "c"])
 ```
 """
 function SoleRandomForest(
@@ -156,7 +179,7 @@ function SoleRandomForest(
     X::AbstractMatrix,
     y::AbstractVector;
     w::AbstractVector=[],
-    vnames::Vector{String}=defaultnames(size(X, 2)),
+    featurenames::Vector{String}=defaultnames(size(X, 2)),
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     classlabels, y_coded = assign(y)
     isempty(w) && (w = balance_weights(setup.dtsetup.balance_weights, T, y_coded))
@@ -165,7 +188,7 @@ function SoleRandomForest(
         X isa Matrix{T} ? X : Matrix{T}(X),
         y_coded,
         w isa Vector{T} ? w : T.(w),
-        vnames,
+        featurenames,
         classlabels
     )
 end
@@ -175,10 +198,10 @@ function SoleRandomForest(
     setup::RandomForestSetup{L,T},
     Xdf::AbstractDataFrame,
     args...;
-    vnames=names(Xdf),
+    featurenames=names(Xdf),
     kwargs...
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
-    SoleRandomForest(setup, Matrix{T}(Xdf), args...; vnames, kwargs...)
+    SoleRandomForest(setup, Matrix{T}(Xdf), args...; featurenames, kwargs...)
 end
 
 # regression: no labels to code and no weights, only conversions to `T`
@@ -186,17 +209,17 @@ end
     setup::RandomForestSetup{L,T},
     X::AbstractMatrix,
     y::AbstractVector;
-    vnames::Vector{String}=defaultnames(size(X, 2)),
+    featurenames::Vector{String}=defaultnames(size(X, 2)),
 ) where {L<:RegressionLoss,T<:AbstractFloat} =
-    SoleRandomForest(setup, X isa Matrix{T} ? X : Matrix{T}(X), Vector{T}(y), vnames)
+    SoleRandomForest(setup, X isa Matrix{T} ? X : Matrix{T}(X), Vector{T}(y), featurenames)
 
 @inline SoleRandomForest(
     setup::RandomForestSetup{L,T},
     Xdf::AbstractDataFrame,
     args...;
-    vnames=names(Xdf)
+    featurenames=names(Xdf)
 ) where {L<:RegressionLoss,T<:AbstractFloat} =
-    SoleRandomForest(setup, Matrix{T}(Xdf), args...; vnames)
+    SoleRandomForest(setup, Matrix{T}(Xdf), args...; featurenames)
 
 """
     SoleRandomForest(Classifier, X, y; loss=Entropy, kwargs...)
@@ -242,15 +265,21 @@ Loss:
     `Tsallis`, `Renyi`.
   - Regression: `Anova` (default), `FriedmanMSE`, `Poisson`, `Gamma`, `Tweedie`.
 
-Forwarded to the setup (see [`RandomForestSetup`](@ref) for the details):
+Forwarded to the setup, forest level (see [`RandomForestSetup`](@ref) for the
+details):
 - `ntrees::Int=20`: the number of trees, at least 1.
 - `bootstrap::Real=0.7`: the size of each tree's bootstrap sample, as a fraction of
   the rows, in `(0, 1]`. The rows are drawn with replacement; `1.0` uses every row.
+- `max_features=All`: how many features each tree may split on, drawn once per tree,
+  see [`All`](@ref), [`Sqrt`](@ref), [`Log2`](@ref), [`Third`](@ref), [`Frac`](@ref),
+  [`NFeats`](@ref). `Sqrt` (classification) or `Third` (regression) are the usual
+  choices for a forest.
+- `seed::Int=42`: the seed for each tree's rows and features. The same seed on the
+  same data gives the same forest.
+
+Forwarded to the setup, tree level (see [`DecisionTreeSetup`](@ref)):
 - `max_depth::Int=30`: the maximum depth of each tree, between 1 and 30.
-- `max_features=All`: how many features to try at each split, see [`All`](@ref),
-  [`Sqrt`](@ref), [`Log2`](@ref), [`Third`](@ref), [`Frac`](@ref), [`NFeats`](@ref).
-  `Sqrt` (classification) or `Third` (regression) are the usual choices for a forest.
-- `balance_weights=None`: classification only. `None` (unit class weights),
+- `balance_weights=SubSamples`: classification only. `None` (unit class weights),
   `Classes` (balanced on the whole `y`) or `SubSamples` (balanced on each tree's
   rows).
 - `min_samples_leaf::Int=1`: the minimum number of observations in a leaf.
@@ -258,14 +287,12 @@ Forwarded to the setup (see [`RandomForestSetup`](@ref) for the details):
   a node.
 - `min_purity_increase::Real=0.01`: the minimum decrease in impurity for a split
   to be kept.
-- `rng::AbstractRNG=Xoshiro(42)`: the generator for the rows of each tree and the
-  features tried at each split.
 - `float_resolution::Type=Float32`: the float type `T` used for the data and the
   fitted trees.
 
 Forwarded to the fit (see
 [`SoleRandomForest(setup, X, y)`](@ref SoleRandomForest)):
-- `vnames`: the feature names. Defaults to the column names of a DataFrame, or to
+- `featurenames`: the feature names. Defaults to the column names of a DataFrame, or to
   generated names for a matrix.
 - `w`: classification only, the class weights, one per class in sorted order. When
   omitted, the weights follow `balance_weights`.
@@ -278,7 +305,7 @@ forest = SoleRandomForest(
     loss=Gini,
     ntrees=25,
     max_features=Sqrt,
-    balance_weights=SubSamples
+    balance_weights=Classes
 )
 forest = SoleRandomForest(
     Regressor, X, y;
@@ -295,9 +322,9 @@ function SoleRandomForest(
     kwargs...
 ) where {M<:AbstractMethod,L<:AbstractLoss}
     check_task(M, loss)
-    # split the keywords between the fit (`vnames`, `w`) and the setup (all others)
+    # split the keywords between the fit (`featurenames`, `w`) and the setup (all others)
     kw = values(kwargs)
-    setup_kw = Base.structdiff(kw, NamedTuple{(:vnames, :w)})
+    setup_kw = Base.structdiff(kw, NamedTuple{(:featurenames, :w)})
     fit_kw = Base.structdiff(kw, setup_kw)
     setup = RandomForestSetup{L}(; setup_kw...)
     return SoleRandomForest(setup, args...; fit_kw...)

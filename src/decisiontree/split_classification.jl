@@ -7,7 +7,7 @@
 #    prediction, and `impurity` is the weighted impurity of the node.
 # 2. If a stopping rule fires (too few samples, `max_depth` reached, node already
 #    pure), store a leaf and return 0.
-# 3. For each of `fs` features drawn at random, sort the node's rows by that
+# 3. For each feature (every column of `X`), sort the node's rows by that
 #    feature and sweep the thresholds from left to right. Rows move from the right
 #    class counts (`ncr`) to the left ones (`ncl`) one block of equal values at a
 #    time, so every candidate split is scored in O(nclasses) without recounting.
@@ -24,7 +24,6 @@ function split!(
     X::AbstractMatrix{T},
     y::AbstractVector{Int},
     w::Vector{T},
-    features::Vector{Int},
     classlabels::Vector{String},
 )::Int where {L<:ClassificationLoss,T<:AbstractFloat}
     nsamples = length(node.region)
@@ -51,7 +50,7 @@ function split!(
     best_feature = 0
     threshold_lo = threshold_hi = first(X)
 
-    for feature in features
+    for feature in axes(X, 2)
         # copy the feature's values into `Xf` and reset the counts: all rows start
         # on the right. then sort `Xf`, and the node's row indices with it
         gatherfeature!(buffer, X, node.region, feature)

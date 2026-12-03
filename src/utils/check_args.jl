@@ -92,18 +92,20 @@ function check_data(
     ::Type{L},
     X::AbstractMatrix{T},
     y::AbstractVector{Int},
-    vnames::Vector{String},
+    featurenames::Vector{String},
     classlabels::Vector{String}
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     nobs, nfeats = size(X)
     nclasses = length(classlabels)
 
-    @assert length(y) == nobs "X and y dimension mismatch."
-    @assert length(vnames) == nfeats "X and vnames dimension mismatch."
+    length(y) === nobs || throw(ArgumentError("X and y dimension mismatch."))
+    length(featurenames) === nfeats || throw(ArgumentError("X and featurenames " *
+        "dimension mismatch."))
+    allunique(featurenames) || throw(ArgumentError("featurenames must be unique."))
     check_missing(X, y)
 
-    (L === DKM || L === Hellinger) &&
-        @assert nclasses == 2 "$L is defined for two-class problems only."
+    (L === DKM || L === Hellinger) && nclasses !== 2 &&
+        throw(ArgumentError("$L is defined for two-class problems only."))
     return nobs, nfeats
 end
 
@@ -111,19 +113,25 @@ function check_data(
     ::Type{L},
     X::AbstractMatrix{T},
     y::AbstractVector{T},
-    vnames::Vector{String}
+    featurenames::Vector{String}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     nobs, nfeats = size(X)
-    @assert length(y) == nobs "X and y dimension mismatch."
-    @assert length(vnames) == nfeats "X and vnames dimension mismatch."
 
-    L === Gamma && @assert all(y .> 0) "Gamma requires strictly positive targets."
-    L === Poisson && @assert all(y .≥ 0) "Poisson requires non-negative targets."
+    length(y) === nobs || throw(ArgumentError("X and y dimension mismatch."))
+    length(featurenames) === nfeats || throw(ArgumentError("X and featurenames " *
+        "dimension mismatch."))
+    allunique(featurenames) || throw(ArgumentError("featurenames must be unique."))
+
+    L === Gamma && !all(y .> 0) && throw(ArgumentError("Gamma requires strictly " *
+        "positive targets."))
+    L === Poisson && !all(y .≥ 0) && throw(ArgumentError("Poisson requires " *
+        "non-negative targets."))
     if L <: Tweedie
         if tweedie_power(L) > 2
-            @assert all(y .> 0) "Tweedie with P > 2 requires strictly positive targets."
+            all(y .> 0) || throw(ArgumentError("Tweedie with P > 2 requires " *
+                "strictly positive targets."))
         else
-            @assert all(y .≥ 0) "Tweedie requires non-negative targets."
+            all(y .≥ 0) || throw(ArgumentError("Tweedie requires non-negative targets."))
         end
     end
 

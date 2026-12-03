@@ -8,7 +8,7 @@
 #    prediction, and `impurity` is the node's risk in the units of the target.
 # 2. If a stopping rule fires (too few samples, `max_depth` reached, risk
 #    negligible, or all targets equal), store a leaf and return 0.
-# 3. For each of `fs` features drawn at random, sort the node's rows by that
+# 3. For each feature (every column of `X`), sort the node's rows by that
 #    feature and sweep the thresholds from left to right, keeping the running sums
 #    of the targets on each side (`lsum`, `rsum`). The loss scores every candidate
 #    from those sums alone (`splitscore`), so each one costs O(1).
@@ -23,8 +23,7 @@ function split!(
     node::BufferNode,
     id::Int,
     X::AbstractMatrix{T},
-    y::AbstractVector{T},
-    features::Vector{Int},
+    y::AbstractVector{T}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     nsamples = length(node.region)
     shift, scale, tsum, tssq, tabs = summarize!(buffer, node, y, nsamples)
@@ -53,7 +52,7 @@ function split!(
     best_feature = 0
     threshold_lo = threshold_hi = first(X) # zero(T)
 
-    for feature in features
+    for feature in axes(X, 2)
         # copy the feature's values into `Xf` and sort them, with the node's row
         # indices, then reload the normalised targets in the sorted order
         gatherfeature!(buffer, X, node.region, feature)

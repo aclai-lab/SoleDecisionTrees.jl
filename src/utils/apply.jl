@@ -9,19 +9,17 @@
 #              Deterministic; it is what scikit-learn's `argmax` over votes does.
 # - `:random`: a tied class is drawn uniformly at random, as in R's `randomForest`
 #              and Weka. Reproducible through the `rng` keyword.
-const TieBreakers = (:first, :random)
+struct First <: AbstractBestGuess end
+struct Rand <: AbstractBestGuess end
 
-@inline tiebreak(::Val{:first}, votes::AbstractVector{Int}, ::AbstractRNG) = argmax(votes)
+@inline encode_bestguess(::Type{First}, votes::AbstractVector{Int}, ::AbstractRNG) =
+    argmax(votes)
 
-function tiebreak(::Val{:random}, votes::AbstractVector{Int}, rng::AbstractRNG)
+function encode_bestguess(::Type{Rand}, votes::AbstractVector{Int}, rng::AbstractRNG)
     top = maximum(votes)
-    nties = count(==(top), votes)
-    nties == 1 && return argmax(votes)
+    top_idxs = find(t -> t === top, votes)
 
-    k = rand(rng, 1:nties)
-    @inbounds for c in eachindex(votes)
-        votes[c] == top && (k -= 1) == 0 && return c
-    end
+    return first(shuffle(rng, top_idxs))
 end
 
 # ---------------------------------------------------------------------------------------- #
@@ -31,8 +29,8 @@ end
 # walked in its own call, where the graph's concrete type is known.
 function vote!(
     votes::Matrix{Int},
-    tree::MetaGraph{<:Integer,<:SimpleGraph},
-    X::Matrix{T}
+    tree::MetaGraph{<:Int,<:SimpleGraph},
+    X::AbstractMatrix{T}
 ) where {T<:AbstractFloat}
     @inbounds for i in axes(X, 1)
         votes[Int(apply(tree, 1, @view X[i, :])), i] += 1
@@ -42,7 +40,7 @@ end
 
 function sumtrees!(
     sums::Vector{T},
-    tree::MetaGraph{<:Integer,<:SimpleGraph},
+    tree::MetaGraph{<:Int,<:SimpleGraph},
     X::Matrix{T}
 ) where {T<:AbstractFloat}
     @inbounds for i in axes(X, 1)
@@ -77,7 +75,7 @@ end
 # features. Changing how the graph is built (more than two children, pruning, a
 # different id order) requires changing this walk.
 function apply(
-    tree::MetaGraph{<:Integer,<:SimpleGraph},
+    tree::MetaGraph{<:Int,<:SimpleGraph},
     v::Int,
     instance::SubArray{T, 1}
 ) where {T<:AbstractFloat}
@@ -102,7 +100,7 @@ end
 # the function barrier for `DecisionGraph.graph`, whose field type is abstract.
 function apply(
     ::Type{L},
-    tree::MetaGraph{<:Integer,<:SimpleGraph},
+    tree::MetaGraph{<:Int,<:SimpleGraph},
     X::Matrix{T}
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     predictions = Vector{Int}(undef, size(X,1))
@@ -116,7 +114,7 @@ end
 
 function apply(
     ::Type{L},
-    tree::MetaGraph{<:Integer,<:SimpleGraph},
+    tree::MetaGraph{<:Int,<:SimpleGraph},
     X::Matrix{T}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     predictions = Vector{T}(undef, size(X,1))
@@ -175,25 +173,21 @@ and `rng` are ignored.
 function apply(
     rf::SoleRandomForest{L,T},
     X::Matrix{T};
-    tiebreak::Symbol=:first,
-    rng::AbstractRNG=rf.setup.dtsetup.rng
-) where {L<:ClassificationLoss,T<:AbstractFloat}
-    tiebreak in TieBreakers || throw(ArgumentError("unknown tiebreak :$tiebreak, " *
-        "choose one of $(join(repr.(TieBreakers), ", "))."))
-
-    nclass = length(first(rf.forest).classlabels)
+    rule::Type{B}=First,
+    seed::Int=rf.setup.seed
+) where {L<:ClassificationLoss,B<:AbstractBestGuess,T<:AbstractFloat}
+    nclass = length(rf.classlabels)
     votes = zeros(Int, nclass, size(X, 1))
-    for tree in rf.forest
-        vote!(votes, tree.graph, X)
+
+    for i in eachindex(rf.forest)
+        vote!(votes, rf.forest[i], @view(X[:,rf.ffeats[i]]))
     end
 
-    return decide(Val(tiebreak), votes, rng)
-end
+    rng = Xoshiro(seed)
 
-function decide(rule::Val, votes::Matrix{Int}, rng::AbstractRNG)
     predictions = Vector{Int}(undef, size(votes, 2))
     @inbounds for i in axes(votes, 2)
-        predictions[i] = tiebreak(rule, @view(votes[:, i]), rng)
+        predictions[i] = encode_bestguess(rule, @view(votes[:, i]), rng)
     end
     return predictions
 end
@@ -204,8 +198,8 @@ function apply(
     kwargs...
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     sums = zeros(T, size(X, 1))
-    for tree in rf.forest
-        sumtrees!(sums, tree.graph, X)
+    for i in eachindex(rf.forest)
+        sumtrees!(sums, rf.forest[i], @view(X[:,rf.ffeats[i]]))
     end
     return sums ./ T(length(rf.forest))
 end

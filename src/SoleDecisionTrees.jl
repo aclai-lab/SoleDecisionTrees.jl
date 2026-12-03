@@ -18,6 +18,7 @@ const TestOperator = (<)
 abstract type AbstractConfig end
 abstract type AbstractFeatsMethod end
 abstract type AbstractWeightsMethod end
+abstract type AbstractBestGuess end
 
 abstract type AbstractMethod end
 abstract type Classifier <: AbstractMethod end
@@ -33,8 +34,15 @@ abstract type AbstractSoleModel end
 # ---------------------------------------------------------------------------------------- #
 #                                    data structures                                       #
 # ---------------------------------------------------------------------------------------- #
-export DecisionGraph
-include("graph.jl")
+# initialize the empty graph a tree will be grown into
+@inline make_tree_graph(::Type{T}) where {T<:AbstractFloat} =
+    MetaGraph(
+        Graph{Int}();
+        label_type=Int,
+        vertex_data_type=Node{T},
+        edge_data_type=Symbol,
+        graph_data="decision tree",
+    )
 
 export Gini, Entropy, DKM, Twoing, Hellinger, Tsallis, Renyi,
     Anova, FriedmanMSE, Poisson, Gamma, Tweedie

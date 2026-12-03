@@ -1,6 +1,6 @@
-# ---------------------------------------------------------------------------- #
-#                        random forest setup struct                            #
-# ---------------------------------------------------------------------------- #
+# ---------------------------------------------------------------------------------------- #
+#                              random forest setup struct                                  #
+# ---------------------------------------------------------------------------------------- #
 """
     RandomForestSetup(Classifier, loss=Entropy; kwargs...)
     RandomForestSetup(Regressor, loss=Anova; kwargs...)
@@ -9,13 +9,13 @@
 Configuration for growing a random forest. A setup holds no data: build it once, then
 pass it to [`SoleRandomForest`](@ref) to fit forests on as many datasets as you want.
 
-In Random Forest, each decision tree is trained on a random subset of the data using
-a process called bootstrapping.
-Bootstrapping involves sampling from the training data with replacement,
-meaning some data points may be selected multiple times, while others are left out.
-The tree-level keywords are forwarded to a [`DecisionTreeSetup`](@ref), stored in the
-`dtsetup` field and shared by every tree. The type parameters are the loss `L` and the
-float type `T` (see `float_resolution`).
+Each tree of the forest is grown on its own random rows (a bootstrap sample, see
+`bootstrap`) and its own random subset of the features (see `max_features`); both
+draws come from `seed`. The forest-level keywords (`ntrees`, `bootstrap`,
+`max_features`, `seed`) are stored in the setup itself. The tree-level keywords are
+forwarded to a [`DecisionTreeSetup`](@ref), stored in the `dtsetup` field and shared
+by every tree. The type parameters are the loss `L` and the float type `T` (see
+`float_resolution`).
 
 # Positional arguments
 - `Classifier` or `Regressor`: the task. It decides the default loss and which losses
@@ -44,19 +44,26 @@ Forest:
   tree: those out-of-bag rows are the basis of an out-of-bag (OOB) error estimate.
   With `1.0` every tree sees all the rows, without resampling, so the trees differ only
   through `max_features`.
+- `max_features=All`: how many features each tree may split on. The value is a type,
+  not a number, because it is resolved only at fit time, once the number of features
+  `p` is known: [`All`](@ref) (`p`), [`Sqrt`](@ref) (`floor(√p)`), [`Log2`](@ref)
+  (`floor(log2(p))`), [`Third`](@ref) (`p ÷ 3`), [`Frac(f)`](@ref Frac)
+  (`floor(f * p)`), [`NFeats(k)`](@ref NFeats) (`k`, with `1 ≤ k ≤ p`).
+  Each tree draws its features at random, without replacement, once: every node of
+  that tree tries the same subset (a random subspace per tree, not a new draw at each
+  split), and the tree's `featurenames` lists only its drawn features. Choosing fewer
+  than `p` features decorrelates the trees, which is what makes a random forest work:
+  `Sqrt` is Breiman's usual choice for classification and `Third` the one of R's
+  `randomForest` for regression.
+- `seed::Int=42`: the seed of the random number generator used to draw each tree's
+  rows and features. Every fit starts from `seed`, so fitting the same setup on the
+  same data always gives the same forest. Change `seed` to get a different draw.
 
 Trees (forwarded to [`DecisionTreeSetup`](@ref)):
 - `max_depth::Int=30`: the maximum depth of each tree, between 1 and 30, otherwise an
   `ArgumentError` is thrown. The root is at depth 0.
-- `max_features=All`: how many features are tried at each split, resolved at fit time
-  from the number of features `p`: [`All`](@ref) (`p`), [`Sqrt`](@ref)
-  (`floor(√p)`), [`Log2`](@ref) (`floor(log2(p))`), [`Third`](@ref) (`p ÷ 3`),
-  [`Frac(f)`](@ref Frac) (`floor(f * p)`), [`NFeats(k)`](@ref NFeats) (`k`).
-  Choosing fewer than `p` features decorrelates the trees, which is what makes a
-  random forest work: `Sqrt` is Breiman's usual choice for classification and `Third`
-  the one of R's `randomForest` for regression.
-- `balance_weights=None`: classification only, ignored for regression. How the class
-  weights are computed when they are not passed explicitly to the fit:
+- `balance_weights=SubSamples`: classification only, ignored for regression. How the
+  class weights are computed when they are not passed explicitly to the fit:
   - `None`: every class has weight 1 (raw frequencies).
   - `Classes`: balanced weights computed once on the whole `y`, so that every class
     carries the same total weight, and shared by every tree.
@@ -70,9 +77,6 @@ Trees (forwarded to [`DecisionTreeSetup`](@ref)):
 - `min_purity_increase::Real=0.01`: the minimum decrease in impurity, per unit of
   weight in the node, that the best split must achieve to be kept. See
   [`DecisionTreeSetup`](@ref) for how it is measured for each loss.
-- `rng::AbstractRNG=Xoshiro(42)`: the random number generator used to draw each tree's
-  rows and the features tried at each split. The default has a fixed seed. The
-  generator is stored in the tree setup and advanced by every fit.
 - `float_resolution::Type=Float32`: the float type `T` used for the data, the weights,
   the thresholds and the predictions of every tree.
 
@@ -80,7 +84,7 @@ Trees (forwarded to [`DecisionTreeSetup`](@ref)):
 ```julia
 setup = RandomForestSetup(Classifier)                       # Entropy, 20 trees
 setup = RandomForestSetup(Classifier, Gini; ntrees=200, max_features=Sqrt,
-                          balance_weights=SubSamples)
+                          balance_weights=Classes)
 setup = RandomForestSetup(Regressor; ntrees=100, max_features=Third,
                           bootstrap=1.0, min_samples_leaf=5)
 
@@ -89,10 +93,12 @@ forest = SoleRandomForest(setup, X, y)
 
 See also [`SoleRandomForest`](@ref), [`DecisionTreeSetup`](@ref).
 """
-struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
+struct RandomForestSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
     dtsetup::DecisionTreeSetup{L,T}
     ntrees::Int
+    max_features::Type{<:AbstractFeatsMethod}
     bootstrap::T
+    seed::Int
 
     function RandomForestSetup{L}(;
         # decision tree related
@@ -105,7 +111,7 @@ struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
         bootstrap::Real=0.7,
         max_features::Type{F}=All,
         balance_weights::Type{B}=SubSamples,
-        rng::AbstractRNG=Xoshiro(42),
+        seed::Int=42,
         float_resolution::Type=Float32
     ) where{L<:AbstractLoss,F<:AbstractFeatsMethod,B<:AbstractWeightsMethod}
         1 ≤ max_depth ≤ 30 || throw(ArgumentError("maxdepth must be between 1 and 30."))
@@ -120,13 +126,13 @@ struct RandomForestSetup{L<:AbstractLoss, T<:AbstractFloat} <: AbstractConfig
                 min_samples_leaf,
                 min_samples_split,
                 min_purity_increase,
-                max_features,
                 balance_weights,
-                rng,
                 float_resolution
             ),
             ntrees,
-            bootstrap
+            max_features,
+            bootstrap,
+            seed
         )
     end
 end
@@ -143,24 +149,24 @@ end
 # ---------------------------------------------------------------------------- #
 #                                 Base.show                                    #
 # ---------------------------------------------------------------------------- #
-@inline Base.show(io::IO, config::RandomForestSetup{L,T}) where {L,T} =
-    print(io, "RandomForestSetup{$L,$T}(loss=", L, ", ntrees=", config.ntrees, ")")
+@inline Base.show(io::IO, setup::RandomForestSetup{L,T}) where {L,T} =
+    print(io, "RandomForestSetup{$L,$T}(loss=", L, ", ntrees=", setup.ntrees, ")")
 
 function Base.show(
     io::IO,
     ::MIME"text/plain",
-    config::RandomForestSetup{L,T}
+    setup::RandomForestSetup{L,T}
 ) where {L,T}
-    tree = config.dtsetup
+    tree = setup.dtsetup
     println(io, "RandomForestSetup{$L,$T}")
     println(io, "  loss               :", L)
-    println(io, "  ntrees             :", config.ntrees)
-    println(io, "  bootstrap       :", config.bootstrap)
+    println(io, "  ntrees             :", setup.ntrees)
+    println(io, "  max_features       :", setup.max_features)
+    println(io, "  bootstrap          :", setup.bootstrap)
     println(io, "  max_depth          :", tree.max_depth)
-    println(io, "  max_features       :", tree.max_features)
     println(io, "  min_samples_leaf   :", tree.min_samples_leaf)
     println(io, "  min_samples_split  :", tree.min_samples_split)
     println(io, "  min_purity_increase:", tree.min_purity_increase)
     println(io, "  balance_weights    :", tree.balance_weights)
-    println(io, "  rng                :", typeof(tree.rng))
+    println(io, "  seed               :", setup.seed)
 end
