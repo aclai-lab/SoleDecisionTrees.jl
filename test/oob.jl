@@ -22,11 +22,8 @@ X_boston = select(boston, Not(:MedV))
 #                                        out of bag                                        #
 # ---------------------------------------------------------------------------------------- #
 # @testset "out of bag, classification" begin
-    rf = SoleRandomForest(
-        RandomForestSetup(Classifier; ntrees=30, oob_score=true),
-        X_iris,
-        y_iris
-    )
+    setup = RandomForestSetup(Classifier; ntrees=30, oob_score=true)
+    rf = SoleRandomForest(setup, X_iris, y_iris)
 
 #     # noob counts the trees whose rows miss each sample
 #     yc = last(SDT.assign(y))

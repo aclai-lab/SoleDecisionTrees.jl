@@ -3,7 +3,7 @@ module SoleDecisionTrees
 using Graphs
 using MetaGraphsNext
 
-using StatsBase: countmap, sample
+using StatsBase: countmap, sample, sample!
 using LinearAlgebra: Symmetric, eigen, BLAS
 
 using CategoricalArrays

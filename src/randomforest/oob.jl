@@ -1,5 +1,5 @@
 # ---------------------------------------------------------------------------------------- #
-#                                    out-of-bag results                                    #
+#                                    out-of-bag structs                                    #
 # ---------------------------------------------------------------------------------------- #
 """
     OOBClassification{T}
@@ -65,14 +65,7 @@ OOBRegression{T}() where {T<:AbstractFloat} = OOBRegression{T}(T[], Int[], T(NaN
 # since the out-of-bag rows of different trees overlap. the trees are split into a
 # fixed number of chunks, whatever the number of threads, so the floating-point sums,
 # and with them the results, are the same on any machine.
-# const TreeChuncks = 16
-
-# function chunkedtrees(f, ntrees::Int)
-#     nchunks = min(TreeChuncks, ntrees)
-#     chunks = collect(Iterators.partition(1:ntrees, cld(ntrees, nchunks)))
-#     tasks = [Threads.@spawn f(chunk) for chunk in chunks]
-#     return fetch.(tasks)
-# end
+const TreeChunks = 16
 
 """
     oob_predict(rf::SoleRandomForest, X, y; voting=:hard)
@@ -89,25 +82,39 @@ the forest itself needs to be kept from the fit. Requires `bootstrap=true`.
 function oob_predict(
     rf::SoleRandomForest{L,T},
     X::AbstractMatrix{T},
-    y::AbstractVector{Int};
-    voting::Type{<:AbstractVoting}=Hard,
+    y::AbstractVector{Int},
+    idxs::Matrix{Int},
+    voting::Type{<:AbstractVoting},
+    nobs::Int
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     isone(rf.setup.bootstrap) && throw(ArgumentError(
         "out-of-bag estimates need bootstrap=true."))
 
-    nobs = size(X, 1)
     nclasses = length(rf.classlabels)
+    # nfeats = length(rf.featurenames)
+    ntrees = length(rf.forest)
+
+    parts = chunkedtrees(length(rf.forest)) do chunk
+        scores, noob, mask = zeros(T, nclasses, nobs), zeros(Int, nobs), falses(nobs)
+
+        for c in chunk
+            inbag!(mask, idxs[:,c])
+            tree = rf.forest[c]
+            oobscores!(voting, scores, noob, tree.graph, tree.leafprobs, X, mask)
+        end
+        # scores, noob
+    end
+
+    # chunks = chunkedtrees(idxs, ntrees, nclasses, nobs)
+
     # plan = plan === nothing ? SamplingPlan(rf.setup, nobs, y) : plan
 
-    # parts = chunkedtrees(length(rf.forest)) do chunk
-    #     local scores, noob, mask = zeros(T, nclasses, nobs), zeros(Int, nobs), falses(nobs)
-    #     for t in chunk
-    #         inbag!(mask, rf, t, plan)
-    #         tree = rf.forest[t]
-    #         oobscores!(scores, noob, tree.graph, tree.leafprobs, X, mask, voting)
-    #     end
-    #     scores, noob
-    # end
+
+
+    # nchunks = min(TreeChuncks, ntrees)
+    # chunks = collect(Iterators.partition(1:ntrees, cld(ntrees, nchunks)))
+    # tasks = [Threads.@spawn oobchunk(chunk) for chunk in chunks]
+    # parts = fetch.(tasks)
     # scores, noob = sum(first, parts), sum(last, parts)
 
     # proba = zeros(T, nobs, nclasses)
@@ -208,6 +215,69 @@ end
 #     end
 #     return sums
 # end
+
+# ---------------------------------------------------------------------------------------- #
+#                                          utils                                           #
+# ---------------------------------------------------------------------------------------- #
+function chunkedtrees(f, ntrees::Int)
+    nchunks = min(TreeChunks, ntrees)
+    chunks = collect(Iterators.partition(1:ntrees, cld(ntrees, nchunks)))
+    tasks = [Threads.@spawn f(chunk) for chunk in chunks]
+    return fetch.(tasks)
+end
+
+# mark in `mask` the rows tree `t` was grown on
+function inbag!(mask::BitVector, idxs::Vector{<:Int})
+    fill!(mask, false)
+
+    @inbounds for i in idxs
+        mask[i] = true
+    end
+
+    return mask
+end
+
+function oobscores!(
+    ::Type{Hard},
+    scores::Matrix{T},
+    noob::Vector{Int},
+    tree::MetaGraph{<:Int,<:SimpleGraph},
+    ::Matrix{T},
+    X::Matrix{T},
+    inbag::BitVector
+) where {T<:AbstractFloat,}
+    @inbounds for i in axes(X, 1)
+        inbag[i] && continue
+        v = leafid(tree, 1, @view X[i, :])
+
+        scores[Int(tree[v].outcome), i] += one(T)
+
+        noob[i] += 1
+    end
+    return scores
+end
+
+function oobscores!(
+    ::Type{Soft},
+    scores::Matrix{T},
+    noob::Vector{Int},
+    tree::MetaGraph{<:Int,<:SimpleGraph},
+    leafprobs::Matrix{T},
+    X::Matrix{T},
+    inbag::BitVector
+) where {T<:AbstractFloat}
+    @inbounds for i in axes(X, 1)
+        inbag[i] && continue
+        v = leafid(tree, 1, @view X[i, :])
+
+        for c in axes(leafprobs, 1)
+            scores[c, i] += leafprobs[c, v]
+        end
+
+        noob[i] += 1
+    end
+    return scores
+end
 
 # # class codes of the labels `y` in the forest's class order
 # function codes(rf::SoleRandomForest, y::AbstractVector)

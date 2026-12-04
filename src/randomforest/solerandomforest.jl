@@ -46,14 +46,31 @@ struct SoleRandomForest{L<:AbstractLoss,T<:AbstractFloat} <: AbstractSoleModel
         new{L,T}(setup, forest, featurenames, classlabels)
 end
 
-#     forest_seed(setup) -> UInt
+#     forest_rows(setup, nobs) -> (idxs, rngs)
 
-# The number each tree's generator is seeded from: tree `i` uses `Xoshiro(base + i)`
-# for both its bootstrap sample and the features tried at each of its nodes. `base`
-# is drawn from `setup.dtsetup.seed` rather than being the seed itself, so forests of
-# nearby seeds (seed `s` with trees `s+1:s+n`, seed `s+1` with `s+2:s+n+1`) do not
-# share trees. DecisionTree.jl seeds its trees the same way.
-@inline forest_seed(setup::RandomForestSetup) = rand(Xoshiro(setup.dtsetup.seed), UInt)
+# The rows every tree is grown on, drawn once before the trees are grown so they can be
+# reused afterwards (for example by the out-of-bag estimate). `idxs` has one column per
+# tree: a bootstrap sample of `floor(bootstrap * nobs)` rows drawn with replacement, so
+# the rows missing from column `i` are out-of-bag for tree `i`. When `bootstrap` is 1.0
+# every tree uses every row and `idxs` is `nothing`.
+# Tree `i` draws its column from its own generator `Xoshiro(base + i)`; `rngs` returns
+# these generators, already advanced past the draw, and each tree goes on using its own
+# for the features at its nodes, exactly as if it had drawn its rows itself.
+function forest_rows(setup::RandomForestSetup, nobs::Int)
+    rng = Xoshiro(setup.dtsetup.seed)
+    nsamples = floor(Int, setup.bootstrap * nobs)
+    idxs = Matrix{Int}(undef, nsamples, setup.ntrees)
+
+    if isone(setup.bootstrap)
+        idxs .= 1:nobs
+    else
+        Threads.@threads for i in 1:setup.ntrees
+            sample!(rng, 1:nobs, view(idxs, :, i); replace=true)
+        end
+    end
+
+    return idxs, rng
+end
 
 #     SoleRandomForest(setup, X, y, w, featurenames, classlabels)
 #     SoleRandomForest(setup, X, y, featurenames)
@@ -77,37 +94,26 @@ end
 function SoleRandomForest(
     setup::RandomForestSetup{L,T},
     X::AbstractMatrix{T},
-    y::AbstractVector{Int},
+    y::AbstractVector{<:Int},
     w::AbstractVector{T}=balance_weights(setup.dtsetup.balance_weights, T, y),
     featurenames::Vector{String}=defaultnames(size(X, 2)),
     classlabels::Vector{String}=string.(sort!(unique(y)))
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
     nobs = size(X, 1)
-    nsamples = floor(Int, setup.bootstrap * nobs)
-
     forest = Vector{MetaGraph{<:Int,<:SimpleGraph}}(undef, setup.ntrees)
-
-    base = forest_seed(setup)
+    # every tree's rows and generator, drawn once (see `forest_rows`)
+    idxs, rng = forest_rows(setup, nobs)
 
     nb = BLAS.get_num_threads()
     BLAS.set_num_threads(1) # one BLAS thread per Julia thread
     Threads.@threads for i in eachindex(forest)
-        rng = Xoshiro(base + i) # one generator per tree: thread safe
-
-        # the rows this tree is grown on: all of them when `bootstrap` is 1.0,
-        # otherwise a bootstrap sample of `nsamples` rows, drawn with replacement so
-        # that the rows left out are out-of-bag for this tree
-        idxs = isone(setup.bootstrap) ?
-            (1:nobs) : sample(rng, 1:nobs, nsamples; replace=true)
-
-        # with `SubSamples`, balance the classes on this tree's rows only
         w_tree = setup.dtsetup.balance_weights === SubSamples ?
-            balance_weights(T, view(y, idxs)) : w
+            balance_weights(T, view(y, idxs[:,i])) : w
 
         forest[i] = _SoleDecisionTree(
             setup.dtsetup,
-            @view(X[idxs,:]),
-            @view(y[idxs]),
+            @view(X[idxs[:,i],:]),
+            @view(y[idxs[:,i]]),
             w_tree,
             featurenames,
             classlabels;
@@ -119,7 +125,7 @@ function SoleRandomForest(
     rf = SoleRandomForest(setup, forest, featurenames, classlabels)
 
     return setup.oob_score ? 
-        (rf, oob_predict(rf, X, y; voting=setup.voting)) :
+        (rf, oob_predict(rf, X, y, idxs, setup.voting, nobs)) :
         (rf, OOBClassification{T}())
 end
 
@@ -132,26 +138,20 @@ function SoleRandomForest(
     featurenames::Vector{String}
 ) where {L<:RegressionLoss,T<:AbstractFloat}
     nobs = size(X, 1)
-    nsamples = floor(Int, setup.bootstrap * nobs)
-
     forest = Vector{MetaGraph{<:Int,<:SimpleGraph}}(undef, setup.ntrees)
-
-    base = forest_seed(setup)
+    # every tree's rows and generator, drawn once (see `forest_rows`)
+    idxs, rngs = forest_rows(setup, nobs)
 
     nb = BLAS.get_num_threads()
     BLAS.set_num_threads(1) # one BLAS thread per Julia thread
     Threads.@threads for i in eachindex(forest)
-        rng = Xoshiro(base + i) # one generator per tree: thread safe
-
-        # bootstrap sample of the rows for this tree
-        idxs = isone(setup.bootstrap) ?
-            (1:nobs) : sample(rng, 1:nobs, nsamples; replace=true)
+        rows = treerows(idxs, i, nobs)
         forest[i] = _SoleDecisionTree(
             setup.dtsetup,
-            @view(X[idxs,:]),
-            @view(y[idxs]),
+            @view(X[rows,:]),
+            @view(y[rows]),
             featurenames;
-            rng
+            rng=rngs[i]
         )
     end
     BLAS.set_num_threads(nb) # restore
