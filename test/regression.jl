@@ -117,7 +117,7 @@ end
 
 function compare_regtrees(dt, sdt, X, y)
     s = RegStats()
-    compare_regtrees!(s, dt.node, sdt.graph.graph, 1, X, y, collect(eachindex(y)))
+    compare_regtrees!(s, dt.node, sdt.graph, 1, X, y, collect(eachindex(y)))
     return s
 end
 
@@ -143,7 +143,7 @@ const REG_MAX_DEPTH = 30
 # SoleDecisionTrees' Anova loss.
 @testset "SoleDecisionTrees vs DecisionTree.jl (regression)" begin
     for name in REG_DATASETS
-        X, y, vnames = reg_load(name)
+        X, y, featurenames = reg_load(name)
         X_train, y_train, X_test, y_test = reg_holdout(X, y)
 
         for (setting, p) in REG_SETTINGS
@@ -165,7 +165,7 @@ const REG_MAX_DEPTH = 30
                     p...,
                     float_resolution=Float64
                 )
-                sdt = SDT.SoleDecisionTree(d, X_train, y_train; vnames)
+                sdt = SDT.SoleDecisionTree(d, X_train, y_train; featurenames)
 
                 s = compare_regtrees(dt, sdt, X_train, y_train)
                 @test isempty(s.errors)
@@ -199,7 +199,7 @@ end
         catch e
             e
         end
-        @test err isa AssertionError
+        @test err isa ArgumentError
         @test err.msg == msg
     end
 end
@@ -275,7 +275,7 @@ end
     for T in (Float32, Float64)
         d = SDT.DecisionTreeSetup(SDT.Regressor, SDT.Poisson; max_depth=1, float_resolution=T)
         sdt = SDT.SoleDecisionTree(d, X, yc)
-        root = sdt.graph.graph[1]
+        root = sdt.graph[1]
         @test root.feature == 1
         @test abs(root.threshold - 0.5) < 0.02
         @test SDT.apply(sdt, X) ≈ ifelse.(X[:, 1] .< root.threshold,
@@ -320,7 +320,7 @@ end
             SDT.Regressor, SDT.Tweedie(1.5); max_depth=1, float_resolution=T
         )
         sdt = SDT.SoleDecisionTree(d, X, yz)
-        root = sdt.graph.graph[1]
+        root = sdt.graph[1]
         @test root.feature == 1
         left = X[:, 1] .< root.threshold
         @test all(iszero, yz[left])
@@ -353,26 +353,26 @@ end
     for p in (1.0, 2.0), T in (Float32, Float64)
         d = SDT.DecisionTreeSetup(SDT.Regressor, SDT.Tweedie(p); float_resolution=T)
         sdt = SDT.SoleDecisionTree(d, X, y)
-        @test sdt.graph.graph[1].feature == 1
+        @test sdt.graph[1].feature == 1
     end
 
     # for P > 2 the deviance of a zero target diverges
     y0 = copy(y)
     y0[1:10] .= 0
     d = SDT.DecisionTreeSetup(SDT.Regressor, SDT.Tweedie(3.0))
-    @test SDT.SoleDecisionTree(d, X, y).graph.graph[1].feature == 1
+    @test SDT.SoleDecisionTree(d, X, y).graph[1].feature == 1
     err = try
         SDT.SoleDecisionTree(d, X, y0)
         nothing
     catch e
         e
     end
-    @test err isa AssertionError
+    @test err isa ArgumentError
     @test err.msg == "Tweedie with P > 2 requires strictly positive targets."
     # for 1 < P < 2 zeros are fine, negative targets are not
     d = SDT.DecisionTreeSetup(SDT.Regressor, SDT.Tweedie(1.5))
     @test SDT.SoleDecisionTree(d, X, y0) isa SDT.SoleDecisionTree
-    @test_throws AssertionError SDT.SoleDecisionTree(d, X, y .- 3)
+    @test_throws ArgumentError SDT.SoleDecisionTree(d, X, y .- 3)
 end
 
 # ---------------------------------------------------------------------------------------- #
@@ -390,7 +390,7 @@ end
             d = SDT.DecisionTreeSetup(SDT.Regressor, L; float_resolution=T)
             SDT.SoleDecisionTree(d, X, y)
         end
-        root32, root64 = (t.graph.graph[1] for t in trees)
+        root32, root64 = (t.graph[1] for t in trees)
         @test root32.feature == 1
         @test abs(root32.threshold - 0.5) < 0.01
         @test root32.threshold ≈ root64.threshold
@@ -422,7 +422,7 @@ end
                 float_resolution=T, max_depth=1, min_purity_increase=0.0)
             SDT.SoleDecisionTree(d, X, y)
         end
-        root32, root64 = (t.graph.graph[1] for t in trees)
+        root32, root64 = (t.graph[1] for t in trees)
         @test root64.feature == 1
         @test abs(root64.threshold - 0.5) < 0.01
         @test root32.feature == root64.feature
@@ -451,7 +451,7 @@ end
         gain = dev(y) - dev(y[left]) - dev(y[.!left])
         nnodes(mpi) = length(SDT.SoleDecisionTree(SDT.DecisionTreeSetup(
             SDT.Regressor, L; max_depth=1, min_purity_increase=mpi, float_resolution=Float64
-        ), X, y).graph.graph.graph.fadjlist)
+        ), X, y).graph.graph.fadjlist)
         @test nnodes(0.99 * gain / length(y)) == 3
         @test nnodes(1.01 * gain / length(y)) == 1
     end
@@ -478,6 +478,6 @@ SDT.splitscore(::Type{RawSSE}, lsum::T, rsum::T, nl::Int, nr::Int, tsum::T, n::I
             SDT.SoleDecisionTree(d, X, y)
         end
         @test SDT.apply(trees[1], X) ≈ SDT.apply(trees[2], X) rtol = 1e-5
-        @test trees[1].graph.graph[1].impurity ≈ trees[2].graph.graph[1].impurity rtol = 1e-4
+        @test trees[1].graph[1].impurity ≈ trees[2].graph[1].impurity rtol = 1e-4
     end
 end

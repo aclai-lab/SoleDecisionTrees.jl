@@ -22,6 +22,8 @@ test_suites = [
     ("Apply", ["benchmark_apply.jl"]),
     ("Max Features", ["max_features.jl"]),
     ("Weights", ["weigths.jl"]),
+    ("SDT vs DT", ["dt_breiman.jl"]),
+    ("SRF vs DT", ["rf_breiman.jl"]),
 ]
 
 @testset "SoleDecisionTrees.jl" begin

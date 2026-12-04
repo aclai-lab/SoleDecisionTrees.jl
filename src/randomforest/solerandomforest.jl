@@ -46,6 +46,15 @@ struct SoleRandomForest{L<:AbstractLoss,T<:AbstractFloat} <: AbstractSoleModel
         new{L,T}(setup, forest, featurenames, classlabels)
 end
 
+#     forest_seed(setup) -> UInt
+
+# The number each tree's generator is seeded from: tree `i` uses `Xoshiro(base + i)`
+# for both its bootstrap sample and the features tried at each of its nodes. `base`
+# is drawn from `setup.dtsetup.seed` rather than being the seed itself, so forests of
+# nearby seeds (seed `s` with trees `s+1:s+n`, seed `s+1` with `s+2:s+n+1`) do not
+# share trees. DecisionTree.jl seeds its trees the same way.
+@inline forest_seed(setup::RandomForestSetup) = rand(Xoshiro(setup.dtsetup.seed), UInt)
+
 #     SoleRandomForest(setup, X, y, w, featurenames, classlabels)
 #     SoleRandomForest(setup, X, y, featurenames)
 
@@ -79,10 +88,12 @@ function SoleRandomForest(
     forest = Vector{MetaGraph{<:Int,<:SimpleGraph}}(undef, setup.ntrees)
     ffeats = Vector{Vector{Int}}(undef, setup.ntrees)
 
+    base = forest_seed(setup)
+
     nb = BLAS.get_num_threads()
     BLAS.set_num_threads(1) # one BLAS thread per Julia thread
     Threads.@threads for i in eachindex(forest)
-        rng = Xoshiro(setup.dtsetup.seed + i) # thread safe
+        rng = Xoshiro(base + i) # one generator per tree: thread safe
 
         # the rows this tree is grown on: all of them when `bootstrap` is 1.0,
         # otherwise a bootstrap sample of `nsamples` rows, drawn with replacement so
@@ -100,7 +111,8 @@ function SoleRandomForest(
             @view(y[idxs]),
             w_tree,
             featurenames,
-            classlabels
+            classlabels;
+            rng
         )
     end
     BLAS.set_num_threads(nb) # restore
@@ -109,7 +121,7 @@ function SoleRandomForest(
 end
 
 # Regression: each tree draws `floor(bootstrap * nobs)` rows with replacement (a
-# bootstrap sample), from a generator seeded once for the whole forest.
+# bootstrap sample), from its own generator, as for classification.
 function SoleRandomForest(
     setup::RandomForestSetup{L,T},
     X::AbstractMatrix{T},
@@ -122,10 +134,12 @@ function SoleRandomForest(
     forest = Vector{MetaGraph{<:Int,<:SimpleGraph}}(undef, setup.ntrees)
     ffeats = Vector{Vector{Int}}(undef, setup.ntrees)
 
+    base = forest_seed(setup)
+
     nb = BLAS.get_num_threads()
     BLAS.set_num_threads(1) # one BLAS thread per Julia thread
     Threads.@threads for i in eachindex(forest)
-        rng = Xoshiro(setup.dtsetup.seed + i) # thread safe
+        rng = Xoshiro(base + i) # one generator per tree: thread safe
 
         # bootstrap sample of the rows for this tree
         idxs = isone(setup.bootstrap) ?
@@ -134,7 +148,8 @@ function SoleRandomForest(
             setup.dtsetup,
             @view(X[idxs,:]),
             @view(y[idxs]),
-            featurenames
+            featurenames;
+            rng
         )
     end
     BLAS.set_num_threads(nb) # restore
@@ -150,8 +165,8 @@ end
     SoleRandomForest(setup::RandomForestSetup, X, y; w, featurenames)
 
 Fit a random forest configured by `setup` on the data `X`, `y`. Each tree is grown
-on its own bootstrap sample of the rows and its own random subset of the columns,
-both drawn from the setup's `seed`, so the same setup on the same data always gives
+on its own bootstrap sample of the rows and, at every node, tries its own random
+subset of the columns, both drawn from the setup's `seed`, so the same setup on the same data always gives
 the same forest. Build the setup explicitly, with [`RandomForestSetup`](@ref), when
 you want to reuse the same configuration across several fits; otherwise see the
 one-call
@@ -169,8 +184,7 @@ one-call
 
 # Keywords
 - `featurenames::Vector{String}`: the feature names, one per column of `X`. Defaults to the
-  column names of a DataFrame, or to `"V1"`, `"V2"`, ... for a matrix. Each tree's
-  `featurenames` lists only the names of the features it drew.
+  column names of a DataFrame, or to `"V1"`, `"V2"`, ... for a matrix.
 - `w::AbstractVector`: classification only, the class weights, `w[k]` being the weight
   of the `k`-th class in sorted order. Defaults to the weights given by the setup's
   `balance_weights`. With `balance_weights=SubSamples` it is ignored, since each tree
@@ -280,7 +294,7 @@ details):
 - `ntrees::Int=20`: the number of trees, at least 1.
 - `bootstrap::Real=0.7`: the size of each tree's bootstrap sample, as a fraction of
   the rows, in `(0, 1]`. The rows are drawn with replacement; `1.0` uses every row.
-- `max_features=All`: how many features each tree may split on, drawn once per tree,
+- `max_features=All`: how many features each node tries, drawn anew at every node,
   see [`All`](@ref), [`Sqrt`](@ref), [`Log2`](@ref), [`Third`](@ref), [`Frac`](@ref),
   [`NFeats`](@ref). `Sqrt` (classification) or `Third` (regression) are the usual
   choices for a forest.

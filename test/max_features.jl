@@ -21,10 +21,10 @@ for mf in (nothing, SDT.All, Sqrt, Log2, Third, Frac(0.24), NFeats(3))
     # apply: class indices into `classlabels`
     idxs = SDT.apply(sdt, X)
     @test length(idxs) == length(y)
-    @test all(i -> 1 ≤ i ≤ length(sdt.graph.classlabels), idxs)
+    @test all(i -> 1 ≤ i ≤ length(sdt.classlabels), idxs)
 
     # predict: class labels
-    preds = sdt.graph.classlabels[idxs]
+    preds = sdt.classlabels[idxs]
     @test length(preds) == length(y)
     @test preds ⊆ string.(levels(y))
 

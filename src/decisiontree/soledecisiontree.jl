@@ -43,6 +43,10 @@ end
 # `feature` as a column of `X`, and the returned graph keeps all of `featurenames`, so the
 # two always agree.
 
+# `rng` draws the features tried at each node. A single tree seeds it from
+# `setup.seed`; a forest passes each tree its own generator, so that the trees do not
+# all draw the same features.
+
 # Classification: `w` holds one weight per class, `classlabels` the class names in
 # coded order. When omitted, `w` follows `setup.balance_weights`, `featurenames` are
 # generated and `classlabels` are the sorted distinct codes of `y`, as strings.
@@ -52,9 +56,9 @@ function _SoleDecisionTree(
     y::AbstractVector{Int},
     w::AbstractVector{T}=balance_weights(setup.balance_weights, T, y),
     featurenames::Vector{String}=defaultnames(size(X, 2)),
-    classlabels::Vector{String}=string.(sort!(unique(y)))
+    classlabels::Vector{String}=string.(sort!(unique(y)));
+    rng::AbstractRNG=Xoshiro(setup.seed)
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
-    rng = Xoshiro(setup.seed)
     nobs, nfeats = check_data(L, X, y, featurenames, classlabels)
     fs = FeatureSampler(nfeats, max_feats(setup.max_features, nfeats))
 
@@ -86,9 +90,9 @@ function _SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
     X::AbstractMatrix{T},
     y::AbstractVector{T},
-    featurenames::Vector{String}
+    featurenames::Vector{String};
+    rng::AbstractRNG=Xoshiro(setup.seed)
 ) where {L<:RegressionLoss,T<:AbstractFloat}
-    rng = Xoshiro(setup.seed)
     nobs, nfeats = check_data(L, X, y, featurenames)
     fs = FeatureSampler(nfeats, max_feats(setup.max_features, nfeats))
 

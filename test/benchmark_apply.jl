@@ -36,14 +36,13 @@ load_df = Dict(
 
 results = NamedTuple[]
 
-ntreenodes(sdt) = SDT.Graphs.nv(sdt.graph.graph.graph)
+ntreenodes(sdt) = SDT.Graphs.nv(sdt.graph.graph)
 
-function record!(name, task, T, nrows, nodes, b_sdt, b_dt, b_walk)
+function record!(name, task, T, nrows, nodes, b_sdt, b_dt)
     push!(results, (;
         name, task, T, nrows, nodes,
         sdt_t=median(b_sdt).time, sdt_alloc=b_sdt.allocs, sdt_mem=b_sdt.memory,
-        dt_t=median(b_dt).time, dt_alloc=b_dt.allocs, dt_mem=b_dt.memory,
-        walk_t=median(b_walk).time,
+        dt_t=median(b_dt).time, dt_alloc=b_dt.allocs, dt_mem=b_dt.memory
     ))
 end
 
@@ -77,9 +76,8 @@ for name in ("Iris", "Caravan", "Pima"), T in (Float32, Float64)
 
     b_sdt = @benchmark SDT.apply($sdt, $Xq)
     b_dt = @benchmark DT.apply_tree($dt, $Xdt)
-    b_walk = @benchmark SDT.apply($g, 1, $row)
 
-    record!(name, "class", T, size(Xq, 1), ntreenodes(sdt), b_sdt, b_dt, b_walk)
+    record!(name, "class", T, size(Xq, 1), ntreenodes(sdt), b_sdt, b_dt)
 end
 
 # ---------------------------------------------------------------------------------------- #
@@ -109,9 +107,8 @@ for name in ("Boston",), T in (Float32, Float64)
 
     b_sdt = @benchmark SDT.apply($sdt, $Xq)
     b_dt = @benchmark DT.apply_tree($dt, $Xdt)
-    b_walk = @benchmark SDT.apply($g, 1, $row)
 
-    record!(name, "regr", T, size(Xq, 1), ntreenodes(sdt), b_sdt, b_dt, b_walk)
+    record!(name, "regr", T, size(Xq, 1), ntreenodes(sdt), b_sdt, b_dt)
 end
 
 # ---------------------------------------------------------------------------------------- #
@@ -127,7 +124,7 @@ max_depth = 30
 
 rf_results = NamedTuple[]
 
-nforestnodes(srf) = sum(tree -> SDT.Graphs.nv(tree.graph.graph), srf.forest)
+nforestnodes(srf) = sum(tree -> SDT.Graphs.nv(tree.graph), srf.forest)
 
 function record_rf!(name, task, T, nrows, nodes, b_sdt, b_dt)
     push!(rf_results, (;
@@ -234,11 +231,11 @@ for r in results
     @printf("%-8s %-5s %-7s %5d %5d | \
         %10s %8.1f %6d %10s | \
         %10s %8.1f %6d %10s | \
-        %6.2fx | %9s\n",
+        %6.2fx\n",
         r.name, r.task, string(r.T), r.nrows, r.nodes,
         fmt_t(r.sdt_t), r.sdt_t / r.nrows, r.sdt_alloc, fmt_mem(r.sdt_mem),
         fmt_t(r.dt_t), r.dt_t / r.nrows, r.dt_alloc, fmt_mem(r.dt_mem),
-        r.dt_t / r.sdt_t, fmt_t(r.walk_t))
+        r.dt_t / r.sdt_t)
 end
 
 println("\nrandom forest ($ntrees trees, nodes summed over all trees)")

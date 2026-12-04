@@ -116,7 +116,7 @@ end
 function compare_trees(dt, sdt, X, y, classlabels, dtloss)
     s = Stats()
     compare_trees!(
-        s, dt.node, sdt.graph.graph, 1, X, y, collect(eachindex(y)), classlabels, dtloss)
+        s, dt.node, sdt.graph, 1, X, y, collect(eachindex(y)), classlabels, dtloss)
     return s
 end
 
@@ -266,7 +266,7 @@ twoclass_only(L) = L === SDT.DKM || L === SDT.Hellinger
 # ---------------------------------------------------------------------------------------- #
 @testset "SoleDecisionTrees vs DecisionTree.jl" begin
     for name in DATASETS
-        X, y, vnames = load(name)
+        X, y, featurenames = load(name)
         classlabels = sort(unique(y))
         X_train, y_train, X_test, y_test = holdout(X, y)
 
@@ -294,7 +294,7 @@ twoclass_only(L) = L === SDT.DKM || L === SDT.Hellinger
                 sdt = SDT.SoleDecisionTree(
                     d, X_train, y_train;
                     w=ones(Float64, length(classlabels)),
-                    vnames
+                    featurenames
                 )
 
                 s = compare_trees(dt, sdt, X_train, y_train, classlabels, dtloss)
@@ -319,7 +319,7 @@ end
 # ---------------------------------------------------------------------------------------- #
 @testset "SoleDecisionTrees-only losses" begin
     for name in DATASETS
-        X, y, vnames = load(name)
+        X, y, featurenames = load(name)
         classlabels = sort(unique(y))
         X_train, y_train, X_test, y_test = holdout(X, y)
 
@@ -328,7 +328,7 @@ end
 
             @testset "$name / $setting / $L" begin
                 d = SDT.DecisionTreeSetup(SDT.Classifier, L; p...)
-                sdt = SDT.SoleDecisionTree(d, X_train, y_train; vnames)
+                sdt = SDT.SoleDecisionTree(d, X_train, y_train; featurenames)
                 preds = SDT.apply(sdt, X_test)
 
                 @test length(preds) == length(y_test)
@@ -379,12 +379,12 @@ end
         @test SDT.noderisk(SDT.Renyi{T(1.001)}, nc, nt) ≈ h rtol = 1e-2
     end
 
-    X, y, vnames = load("Iris")
+    X, y, featurenames = load("Iris")
     entropy_tree = SDT.SoleDecisionTree(
-        SDT.DecisionTreeSetup(SDT.Classifier, SDT.Entropy), X, y; vnames
+        SDT.DecisionTreeSetup(SDT.Classifier, SDT.Entropy), X, y; featurenames
     )
     for L in (SDT.Tsallis(1), SDT.Renyi(1.0))
-        sdt = SDT.SoleDecisionTree(SDT.DecisionTreeSetup(SDT.Classifier, L), X, y; vnames)
+        sdt = SDT.SoleDecisionTree(SDT.DecisionTreeSetup(SDT.Classifier, L), X, y; featurenames)
         @test SDT.apply(sdt, X) == SDT.apply(entropy_tree, X)
     end
 end

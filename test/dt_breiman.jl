@@ -21,8 +21,8 @@
 # only a random subset of features is considered.
 
 # ---------------------------------------------------------------------------------------- #
-# This file checks Breiman's per-node sampling on single decision trees (the random
-# forest is still being deployed). A SoleDecisionTree with `max_features` draws `mtry`
+# This file checks Breiman's per-node sampling on single decision trees; rf_breiman.jl
+# does the same on random forests. A SoleDecisionTree with `max_features` draws `mtry`
 # features at every node; so does `DecisionTree.build_tree` with `n_subfeatures`.
 # Both are fitted on every dataset of the test suite, with the same `mtry` and over
 # several seeds, and compared on a fixed holdout split.

@@ -10,8 +10,8 @@ Configuration for growing a random forest. A setup holds no data: build it once,
 pass it to [`SoleRandomForest`](@ref) to fit forests on as many datasets as you want.
 
 Each tree of the forest is grown on its own random rows (a bootstrap sample, see
-`bootstrap`) and its own random subset of the features (see `max_features`); both
-draws come from `seed`. The forest-level keywords (`ntrees`, `bootstrap`,
+`bootstrap`) and, at every node, tries its own random subset of the features (see
+`max_features`); both draws come from `seed`. The forest-level keywords (`ntrees`, `bootstrap`,
 `max_features`, `seed`) are stored in the setup itself. The tree-level keywords are
 forwarded to a [`DecisionTreeSetup`](@ref), stored in the `dtsetup` field and shared
 by every tree. The type parameters are the loss `L` and the float type `T` (see
@@ -44,19 +44,19 @@ Forest:
   tree: those out-of-bag rows are the basis of an out-of-bag (OOB) error estimate.
   With `1.0` every tree sees all the rows, without resampling, so the trees differ only
   through `max_features`.
-- `max_features=All`: how many features each tree may split on. The value is a type,
+- `max_features=All`: how many features each node tries. The value is a type,
   not a number, because it is resolved only at fit time, once the number of features
   `p` is known: [`All`](@ref) (`p`), [`Sqrt`](@ref) (`floor(√p)`), [`Log2`](@ref)
   (`floor(log2(p))`), [`Third`](@ref) (`p ÷ 3`), [`Frac(f)`](@ref Frac)
   (`floor(f * p)`), [`NFeats(k)`](@ref NFeats) (`k`, with `1 ≤ k ≤ p`).
-  Each tree draws its features at random, without replacement, once: every node of
-  that tree tries the same subset (a random subspace per tree, not a new draw at each
-  split), and the tree's `featurenames` lists only its drawn features. Choosing fewer
+  Every node draws its features at random, without replacement, from all `p` (a new
+  draw at each split, as in Breiman's random forest, not one random subspace per
+  tree), and every tree draws them from its own generator. Choosing fewer
   than `p` features decorrelates the trees, which is what makes a random forest work:
   `Sqrt` is Breiman's usual choice for classification and `Third` the one of R's
   `randomForest` for regression.
-- `seed::Int=42`: the seed of the random number generator used to draw each tree's
-  rows and features. Every fit starts from `seed`, so fitting the same setup on the
+- `seed::Int=42`: the seed the generator of every tree is derived from; it draws
+  the tree's rows and the features tried at its nodes. Every fit starts from `seed`, so fitting the same setup on the
   same data always gives the same forest. Change `seed` to get a different draw.
 
 Trees (forwarded to [`DecisionTreeSetup`](@ref)):
