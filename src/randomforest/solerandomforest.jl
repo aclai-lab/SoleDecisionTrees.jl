@@ -140,23 +140,26 @@ function SoleRandomForest(
     nobs = size(X, 1)
     forest = Vector{MetaGraph{<:Int,<:SimpleGraph}}(undef, setup.ntrees)
     # every tree's rows and generator, drawn once (see `forest_rows`)
-    idxs, rngs = forest_rows(setup, nobs)
+    idxs, rng = forest_rows(setup, nobs)
 
     nb = BLAS.get_num_threads()
     BLAS.set_num_threads(1) # one BLAS thread per Julia thread
     Threads.@threads for i in eachindex(forest)
-        rows = treerows(idxs, i, nobs)
         forest[i] = _SoleDecisionTree(
             setup.dtsetup,
-            @view(X[rows,:]),
-            @view(y[rows]),
+            @view(X[idxs[:,i],:]),
+            @view(y[idxs[:,i]]),
             featurenames;
-            rng=rngs[i]
+            rng
         )
     end
     BLAS.set_num_threads(nb) # restore
 
-    return SoleRandomForest(setup, forest, featurenames, String[])
+    rf = SoleRandomForest(setup, forest, featurenames, String[])
+
+    return setup.oob_score ? 
+        (rf, oob_predict(rf, X, y, idxs, nobs)) :
+        (rf, OOBClassification{T}())
 end
 
 # ---------------------------------------------------------------------------------------- #

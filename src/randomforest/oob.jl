@@ -91,130 +91,83 @@ function oob_predict(
         "out-of-bag estimates need bootstrap=true."))
 
     nclasses = length(rf.classlabels)
-    # nfeats = length(rf.featurenames)
-    ntrees = length(rf.forest)
 
     parts = chunkedtrees(length(rf.forest)) do chunk
         scores, noob, mask = zeros(T, nclasses, nobs), zeros(Int, nobs), falses(nobs)
-
         for c in chunk
-            inbag!(mask, idxs[:,c])
-            tree = rf.forest[c]
-            oobscores!(voting, scores, noob, tree.graph, tree.leafprobs, X, mask)
+            rows = view(idxs, :, c)
+            inbag!(mask, rows)
+            oobscores!(voting, scores, noob, rf.forest[c], X, y, rows, mask)
         end
-        # scores, noob
+        scores, noob
     end
 
-    # chunks = chunkedtrees(idxs, ntrees, nclasses, nobs)
+    scores, noob = sum(first, parts), sum(last, parts)
 
-    # plan = plan === nothing ? SamplingPlan(rf.setup, nobs, y) : plan
-
-
-
-    # nchunks = min(TreeChuncks, ntrees)
-    # chunks = collect(Iterators.partition(1:ntrees, cld(ntrees, nchunks)))
-    # tasks = [Threads.@spawn oobchunk(chunk) for chunk in chunks]
-    # parts = fetch.(tasks)
-    # scores, noob = sum(first, parts), sum(last, parts)
-
-    # proba = zeros(T, nobs, nclasses)
-    # prediction = zeros(Int, nobs)
-    # confusion = zeros(Int, nclasses, nclasses)
-    # @inbounds for i in 1:nobs
-    #     noob[i] == 0 && continue
-    #     for c in 1:nclasses
-    #         proba[i, c] = scores[c, i] / noob[i]
-    #     end
-    #     prediction[i] = argmax(@view scores[:, i])
-    #     confusion[y[i], prediction[i]] += 1
-    # end
-    # covered = sum(confusion)
-    # err = covered == 0 ? NaN : 1 - sum(confusion[c, c] for c in 1:nclasses) / covered
-    # classerror = [
-    #     (s = sum(@view confusion[c, :])) == 0 ? NaN : 1 - confusion[c, c] / s
-    #     for c in 1:nclasses
-    # ]
-    # return OOBClassification{T}(proba, prediction, noob, err, classerror, confusion, voting)
+    proba = zeros(T, nobs, nclasses)
+    prediction = zeros(Int, nobs)
+    confusion = zeros(Int, nclasses, nclasses)
+    @inbounds for i in 1:nobs
+        noob[i] === 0 && continue
+        for c in 1:nclasses
+            proba[i, c] = scores[c, i] / noob[i]
+        end
+        prediction[i] = argmax(@view scores[:, i])
+        confusion[y[i], prediction[i]] += 1
+    end
+    covered = sum(confusion)
+    err = covered === 0 ? NaN : 1 - sum(confusion[c, c] for c in 1:nclasses) / covered
+    classerror = [
+        (s = sum(@view confusion[c, :])) == 0 ? NaN : 1 - confusion[c, c] / s
+        for c in 1:nclasses
+    ]
+    return OOBClassification{T}(proba, prediction, noob, err, classerror, confusion, voting)
 end
 
-# function oobscores!(
-#     scores::Matrix{T},
-#     noob::Vector{Int},
-#     tree::MetaGraph{<:Integer,<:SimpleGraph},
-#     leafprobs::Matrix{T},
-#     X::Matrix{T},
-#     inbag::BitVector,
-#     voting::Symbol
-# ) where {T<:AbstractFloat}
-#     @inbounds for i in axes(X, 1)
-#         inbag[i] && continue
-#         v = leafid(tree, 1, @view X[i, :])
-#         if voting === :hard
-#             scores[Int(tree[v].outcome), i] += one(T)
-#         else
-#             for c in axes(leafprobs, 1)
-#                 scores[c, i] += leafprobs[c, v]
-#             end
-#         end
-#         noob[i] += 1
-#     end
-#     return scores
-# end
+function oob_predict(
+    rf::SoleRandomForest{L,T},
+    X::AbstractMatrix,
+    y::AbstractVector,
+    idxs::Matrix{Int},
+    nobs::Int
+) where {L<:RegressionLoss,T<:AbstractFloat}
+    isone(rf.setup.bootstrap) && throw(ArgumentError(
+        "out-of-bag estimates need bootstrap=true."))
 
-# function oob_predict(
-#     rf::SoleRandomForest{L,T},
-#     X::AbstractMatrix,
-#     y::AbstractVector;
-#     plan::Union{Nothing,SamplingPlan}=nothing,
-#     kwargs...
-# ) where {L<:RegressionLoss,T<:AbstractFloat}
-#     rf.setup.bootstrap || throw(ArgumentError("out-of-bag estimates need bootstrap=true."))
-#     X = X isa Matrix{T} ? X : Matrix{T}(X)
-#     nobs = size(X, 1)
-#     length(y) == nobs || throw(DimensionMismatch("X has $nobs rows, y has $(length(y))."))
-#     y = Vector{T}(y)    # the targets as the forest saw them
-#     plan = plan === nothing ? SamplingPlan(rf.setup, nobs, y) : plan
+    parts = chunkedtrees(length(rf.forest)) do chunk
+        sums, noob, mask = zeros(T, nobs), zeros(Int, nobs), falses(nobs)
+        for c in chunk
+            inbag!(mask, idxs[:,c])
+            @inbounds for i in axes(X, 1)
+                mask[i] && continue
+                sums[i] += apply(rf.forest[c], 1, @view X[i, :])
+                noob[i] += 1
+            end
+        end
+        sums, noob
+    end
+    sums, noob = sum(first, parts), sum(last, parts)
 
-#     parts = chunkedtrees(length(rf.forest)) do chunk
-#         local sums, noob, mask = zeros(T, nobs), zeros(Int, nobs), falses(nobs)
-#         for t in chunk
-#             inbag!(mask, rf, t, plan)
-#             oobsums!(sums, noob, rf.forest[t].graph, X, mask)
-#         end
-#         sums, noob
-#     end
-#     sums, noob = sum(first, parts), sum(last, parts)
+    prediction = fill(T(NaN), nobs)
+    sse = zero(T)
+    sy = zero(T)
+    syy = zero(T)
+    covered = 0
 
-#     prediction = fill(T(NaN), nobs)
-#     sse = sy = syy = 0.0
-#     covered = 0
-#     @inbounds for i in 1:nobs
-#         noob[i] == 0 && continue
-#         prediction[i] = sums[i] / noob[i]
-#         sse += (Float64(prediction[i]) - y[i])^2
-#         sy += y[i]
-#         syy += Float64(y[i])^2
-#         covered += 1
-#     end
-#     mse = covered == 0 ? NaN : sse / covered
-#     vary = covered == 0 ? NaN : syy / covered - (sy / covered)^2
-#     return OOBRegression{T}(prediction, noob, mse, 1 - mse / vary)
-# end
+    @inbounds for i in 1:nobs
+        noob[i] == 0 && continue
+        prediction[i] = sums[i] / noob[i]
+        sse += (T(prediction[i]) - y[i])^2
+        sy += y[i]
+        syy += T(y[i])^2
+        covered += 1
+    end
 
-# function oobsums!(
-#     sums::Vector{T},
-#     noob::Vector{Int},
-#     tree::MetaGraph{<:Integer,<:SimpleGraph},
-#     X::Matrix{T},
-#     inbag::BitVector
-# ) where {T<:AbstractFloat}
-#     @inbounds for i in axes(X, 1)
-#         inbag[i] && continue
-#         sums[i] += apply(tree, 1, @view X[i, :])
-#         noob[i] += 1
-#     end
-#     return sums
-# end
+    mse = covered === 0 ? NaN : sse / covered
+    vary = covered === 0 ? NaN : syy / covered - (sy / covered)^2
+
+    return OOBRegression{T}(prediction, noob, mse, 1 - mse / vary)
+end
 
 # ---------------------------------------------------------------------------------------- #
 #                                          utils                                           #
@@ -227,7 +180,7 @@ function chunkedtrees(f, ntrees::Int)
 end
 
 # mark in `mask` the rows tree `t` was grown on
-function inbag!(mask::BitVector, idxs::Vector{<:Int})
+function inbag!(mask::BitVector, idxs::AbstractVector{<:Int})
     fill!(mask, false)
 
     @inbounds for i in idxs
@@ -237,58 +190,70 @@ function inbag!(mask::BitVector, idxs::Vector{<:Int})
     return mask
 end
 
+# walk one sample down `tree` from the root and return the leaf vertex it lands in:
+# the same walk as `apply`, which returns the leaf's outcome instead
+function leafof(
+    tree::MetaGraph{<:Int,<:SimpleGraph},
+    instance::SubArray{T,1}
+) where {T<:AbstractFloat}
+    fadjlist = tree.graph.fadjlist
+    v = 1
+    @inbounds while true
+        adj = fadjlist[v]
+        length(adj) == 1 && return v
+        node = tree[v]
+        v = adj[instance[node.feature] < node.threshold ? 2 : 3]
+    end
+end
+
+# hard voting: each out-of-bag sample gets one vote, for the class of its leaf
 function oobscores!(
     ::Type{Hard},
     scores::Matrix{T},
     noob::Vector{Int},
     tree::MetaGraph{<:Int,<:SimpleGraph},
-    ::Matrix{T},
-    X::Matrix{T},
+    X::AbstractMatrix{T},
+    ::AbstractVector{Int},
+    ::AbstractVector{Int},
     inbag::BitVector
-) where {T<:AbstractFloat,}
+) where {T<:AbstractFloat}
     @inbounds for i in axes(X, 1)
         inbag[i] && continue
-        v = leafid(tree, 1, @view X[i, :])
-
-        scores[Int(tree[v].outcome), i] += one(T)
-
+        scores[Int(apply(tree, 1, @view X[i, :])), i] += one(T)
         noob[i] += 1
     end
-    return scores
+    return scores, noob
 end
 
+# soft voting: each out-of-bag sample adds the class frequencies of its leaf. Trees do
+# not store them, so they are rebuilt from `rows`, the rows the tree was grown on
+# (duplicates included, so each leaf sees the same samples as at the fit). Vertex
+# codes equal vertex labels, so a leaf's vertex indexes the columns of `counts`.
 function oobscores!(
     ::Type{Soft},
     scores::Matrix{T},
     noob::Vector{Int},
     tree::MetaGraph{<:Int,<:SimpleGraph},
-    leafprobs::Matrix{T},
-    X::Matrix{T},
+    X::AbstractMatrix{T},
+    y::AbstractVector{Int},
+    rows::AbstractVector{Int},
     inbag::BitVector
 ) where {T<:AbstractFloat}
+    nclasses = size(scores, 1)
+    counts = zeros(Int, nclasses, Graphs.nv(tree.graph))
+
+    @inbounds for r in rows
+        counts[y[r], leafof(tree, @view X[r, :])] += 1
+    end
+
     @inbounds for i in axes(X, 1)
         inbag[i] && continue
-        v = leafid(tree, 1, @view X[i, :])
-
-        for c in axes(leafprobs, 1)
-            scores[c, i] += leafprobs[c, v]
+        leaf = leafof(tree, @view X[i, :])
+        total = sum(@view counts[:, leaf])
+        for c in 1:nclasses
+            scores[c, i] += T(counts[c, leaf] / total)
         end
-
         noob[i] += 1
     end
-    return scores
+    return scores, noob
 end
-
-# # class codes of the labels `y` in the forest's class order
-# function codes(rf::SoleRandomForest, y::AbstractVector)
-#     labels = classlabels(rf)
-#     index = Dict(l => i for (i, l) in enumerate(labels))
-#     return Int[
-#         get(() -> throw(ArgumentError("label $(repr(v)) is not a class of the forest.")),
-#             index, string(v))
-#         for v in y
-#     ]
-# end
-
-# oob_predict(rf::SoleRandomForest{L,T}, Xdf::AbstractDataFrame, y::AbstractVector;
-#     kwargs...) where {L,T} = oob_predict(rf, Matrix{T}(Xdf), y; kwargs...)
