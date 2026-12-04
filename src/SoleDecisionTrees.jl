@@ -83,4 +83,7 @@ include("randomforest/solerandomforest.jl")
 export apply
 include("utils/apply.jl")
 
+export OOBClassification, OOBRegression, oob_predict
+include("oob/oob.jl")
+
 end

@@ -149,12 +149,12 @@ function Base.show(
     setup::DecisionTreeSetup{L,T}
 ) where {L,T}
     println(io, "DecisionTreeSetup{$L,$T}")
-    println(io, "  loss:              :", L)
-    println(io, "  max depth          :", setup.max_depth)
-    println(io, "  min_samples_leaf   :", setup.min_samples_leaf)
-    println(io, "  min_samples_split  :", setup.min_samples_split)
-    println(io, "  min_purity_increase:", setup.min_purity_increase)
-    println(io, "  max_features       :", setup.max_features)
-    println(io, "  balance_weights    :", setup.balance_weights)
-    println(io, "  seed               :", setup.seed)
+    println(io, "  loss:               : ", L)
+    println(io, "  max depth           : ", setup.max_depth)
+    println(io, "  min_samples_leaf    : ", setup.min_samples_leaf)
+    println(io, "  min_samples_split   : ", setup.min_samples_split)
+    println(io, "  min_purity_increase : ", setup.min_purity_increase)
+    println(io, "  max_features        : ", setup.max_features)
+    println(io, "  balance_weights     : ", setup.balance_weights)
+    println(io, "  seed                : ", setup.seed)
 end

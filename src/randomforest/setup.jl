@@ -97,6 +97,7 @@ struct RandomForestSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
     dtsetup::DecisionTreeSetup{L,T}
     ntrees::Int
     bootstrap::T
+    oob_score::Bool
 
     function RandomForestSetup{L}(;
         # decision tree related
@@ -109,6 +110,7 @@ struct RandomForestSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
         bootstrap::Real=0.7,
         max_features::Type{F}=All,
         balance_weights::Type{B}=SubSamples,
+        oob_score::Bool=false,
         seed::Int=42,
         float_resolution::Type=Float32
     ) where{L<:AbstractLoss,F<:AbstractFeatsMethod,B<:AbstractWeightsMethod}
@@ -130,7 +132,8 @@ struct RandomForestSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
                 float_resolution
             ),
             ntrees,
-            bootstrap
+            bootstrap,
+            oob_score
         )
     end
 end
@@ -157,14 +160,15 @@ function Base.show(
 ) where {L,T}
     tree = setup.dtsetup
     println(io, "RandomForestSetup{$L,$T}")
-    println(io, "  loss               :", L)
-    println(io, "  ntrees             :", setup.ntrees)
-    println(io, "  bootstrap          :", setup.bootstrap)
-    println(io, "  max_depth          :", tree.max_depth)
-    println(io, "  min_samples_leaf   :", tree.min_samples_leaf)
-    println(io, "  min_samples_split  :", tree.min_samples_split)
-    println(io, "  min_purity_increase:", tree.min_purity_increase)
-    println(io, "  max_features       :", setup.max_features)
-    println(io, "  balance_weights    :", tree.balance_weights)
-    println(io, "  seed               :", tree.seed)
+    println(io, "  loss                : ", L)
+    println(io, "  ntrees              : ", setup.ntrees)
+    println(io, "  bootstrap           : ", setup.bootstrap)
+    println(io, "  max_depth           : ", tree.max_depth)
+    println(io, "  min_samples_leaf    : ", tree.min_samples_leaf)
+    println(io, "  min_samples_split   : ", tree.min_samples_split)
+    println(io, "  min_purity_increase : ", tree.min_purity_increase)
+    println(io, "  max_features        : ", tree.max_features)
+    println(io, "  balance_weights     : ", tree.balance_weights)
+    println(io, "  out of bag          : ", setup.oob_score)
+    println(io, "  seed                : ", tree.seed)
 end
