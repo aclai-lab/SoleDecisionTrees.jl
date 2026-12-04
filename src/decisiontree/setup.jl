@@ -100,7 +100,7 @@ struct DecisionTreeSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
     min_samples_split::Int
     min_purity_increase::T
     max_features::Type{<:AbstractFeatsMethod}
-    balance_weights::Type{<:AbstractWeightsMethod}
+    balance_weights::Type{<:AbstractWeights}
     seed::Int
 
     function DecisionTreeSetup{L}(;
@@ -112,7 +112,7 @@ struct DecisionTreeSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
         balance_weights::Type{B}=None,
         seed::Int=42,
         float_resolution::Type=Float32
-    ) where{L<:AbstractLoss,F<:AbstractFeatsMethod,B<:AbstractWeightsMethod}
+    ) where{L<:AbstractLoss,F<:AbstractFeatsMethod,B<:AbstractWeights}
         1 ≤ max_depth ≤ 30 || throw(ArgumentError("maxdepth must be between 1 and 30."))
         loss = check_loss(L, float_resolution)
 

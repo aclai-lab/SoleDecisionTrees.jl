@@ -17,8 +17,9 @@ const TestOperator = (<)
 
 abstract type AbstractConfig end
 abstract type AbstractFeatsMethod end
-abstract type AbstractWeightsMethod end
+abstract type AbstractWeights end
 abstract type AbstractBestGuess end
+abstract type AbstractVoting end
 
 abstract type AbstractMethod end
 abstract type Classifier <: AbstractMethod end
@@ -58,6 +59,8 @@ export All, Sqrt, Log2, Third, Frac, NFeats
 include("utils/features.jl")
 export None, Classes, SubSamples
 include("utils/weights.jl")
+export Hard, Soft
+include("utils/voting.jl")
 
 export DecisionTreeSetup, Classifier, Regressor
 include("decisiontree/setup.jl")
@@ -84,6 +87,6 @@ export apply
 include("utils/apply.jl")
 
 export OOBClassification, OOBRegression, oob_predict
-include("oob/oob.jl")
+include("randomforest//oob.jl")
 
 end

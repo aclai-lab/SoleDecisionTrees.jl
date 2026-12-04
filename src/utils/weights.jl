@@ -3,7 +3,7 @@
 # ---------------------------------------------------------------------------------------- #
 # How the class weights of a classification fit are computed when the user does not
 # pass them (`balance_weights` in the setups). Each rule is a subtype of
-# `AbstractWeightsMethod`, and the setups store the rule's type, not an instance, so
+# `AbstractWeights`, and the setups store the rule's type, not an instance, so
 # `balance_weights` picks the rule by dispatch. With `n` observations, `nclasses`
 # classes and `n_c` observations of class `c`:
 #
@@ -19,17 +19,17 @@
 # `w` passed to the fit takes precedence over the rule (except `SubSamples` in a forest).
 
 """
-    None <: AbstractWeightsMethod
+    None <: AbstractWeights
 
 Give every class weight 1, so each observation counts once and the classes count with
 their raw frequencies. This is the default.
 
 See also [`Classes`](@ref), [`SubSamples`](@ref).
 """
-struct None <: AbstractWeightsMethod end
+struct None <: AbstractWeights end
 
 """
-    Classes <: AbstractWeightsMethod
+    Classes <: AbstractWeights
 
 Balance the classes: class `c` gets weight `n / (nclasses * n_c)`, where `n` is the
 number of observations and `n_c` the number of observations of class `c`, so that every
@@ -43,10 +43,10 @@ rebalance on each tree's rows, use [`SubSamples`](@ref).
 
 See also [`None`](@ref), [`SubSamples`](@ref).
 """
-struct Classes <: AbstractWeightsMethod end
+struct Classes <: AbstractWeights end
 
 """
-    SubSamples <: AbstractWeightsMethod
+    SubSamples <: AbstractWeights
 
 Balance the classes, as [`Classes`](@ref), but on the rows each tree is actually grown
 on: in a random forest the weights `n / (nclasses * n_c)` are recomputed on every
@@ -57,7 +57,7 @@ For a single decision tree, which is grown on every row, it is the same as `Clas
 
 See also [`None`](@ref), [`Classes`](@ref).
 """
-struct SubSamples <: AbstractWeightsMethod end
+struct SubSamples <: AbstractWeights end
 
 
 @inline balance_weights(

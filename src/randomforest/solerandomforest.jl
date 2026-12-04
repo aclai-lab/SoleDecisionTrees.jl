@@ -86,7 +86,6 @@ function SoleRandomForest(
     nsamples = floor(Int, setup.bootstrap * nobs)
 
     forest = Vector{MetaGraph{<:Int,<:SimpleGraph}}(undef, setup.ntrees)
-    ffeats = Vector{Vector{Int}}(undef, setup.ntrees)
 
     base = forest_seed(setup)
 
@@ -117,7 +116,11 @@ function SoleRandomForest(
     end
     BLAS.set_num_threads(nb) # restore
 
-    return SoleRandomForest(setup, forest, featurenames, classlabels)
+    rf = SoleRandomForest(setup, forest, featurenames, classlabels)
+
+    return setup.oob_score ? 
+        (rf, oob_predict(rf, X, y; voting=setup.voting)) :
+        (rf, OOBClassification{T}())
 end
 
 # Regression: each tree draws `floor(bootstrap * nobs)` rows with replacement (a
@@ -132,7 +135,6 @@ function SoleRandomForest(
     nsamples = floor(Int, setup.bootstrap * nobs)
 
     forest = Vector{MetaGraph{<:Int,<:SimpleGraph}}(undef, setup.ntrees)
-    ffeats = Vector{Vector{Int}}(undef, setup.ntrees)
 
     base = forest_seed(setup)
 

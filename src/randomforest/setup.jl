@@ -98,6 +98,7 @@ struct RandomForestSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
     ntrees::Int
     bootstrap::T
     oob_score::Bool
+    voting::Type{<:AbstractVoting}
 
     function RandomForestSetup{L}(;
         # decision tree related
@@ -111,9 +112,10 @@ struct RandomForestSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
         max_features::Type{F}=All,
         balance_weights::Type{B}=SubSamples,
         oob_score::Bool=false,
+        voting::Type{<:AbstractVoting}=Hard,
         seed::Int=42,
         float_resolution::Type=Float32
-    ) where{L<:AbstractLoss,F<:AbstractFeatsMethod,B<:AbstractWeightsMethod}
+    ) where{L<:AbstractLoss,F<:AbstractFeatsMethod,B<:AbstractWeights}
         1 ≤ max_depth ≤ 30 || throw(ArgumentError("maxdepth must be between 1 and 30."))
         0.0 < bootstrap ≤ 1.0  || throw(
             ArgumentError("faction must be in the range (0,1]."))
@@ -133,7 +135,8 @@ struct RandomForestSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
             ),
             ntrees,
             bootstrap,
-            oob_score
+            oob_score,
+            voting
         )
     end
 end
@@ -170,5 +173,6 @@ function Base.show(
     println(io, "  max_features        : ", tree.max_features)
     println(io, "  balance_weights     : ", tree.balance_weights)
     println(io, "  out of bag          : ", setup.oob_score)
+    println(io, "  voting              : ", setup.voting)
     println(io, "  seed                : ", tree.seed)
 end
