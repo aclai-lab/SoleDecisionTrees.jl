@@ -1,0 +1,22 @@
+name = "OR_based"
+uuid = "9e6a231d-d6a5-4088-916c-6cbc7bc3c9cf"
+version = "0.1.0"
+authors = ["Anna DUSE", "Marco PERROTTA"]
+
+[deps]
+HiGHS = "87dc4568-4c63-4d18-b0c0-bb2238e4078b"
+JuMP = "4076af6c-e467-56ae-b986-b466b2749572"
+
+[compat]
+HiGHS = "1.29.0"
+JuMP = "1.32.1"
+
+[extras]
+DecisionTree = "7806a523-6efd-50cb-b5f6-3fa6f1930dbb"
+Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+RDatasets = "ce6b1742-4840-55fa-b093-852dadbb1d8b"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["DecisionTree", "Printf", "RDatasets", "Random", "Test"]
