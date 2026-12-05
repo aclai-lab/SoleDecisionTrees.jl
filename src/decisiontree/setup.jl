@@ -10,8 +10,9 @@ Configuration for growing a single decision tree. A setup holds no data: build i
 then pass it to [`SoleDecisionTree`](@ref) to fit trees on as many datasets as you want,
 e.g. for every fold of a cross-validation.
 
-Growing a tree involves no randomness: every node tries every feature (every column
-of `X`), so fitting the same setup on the same data always gives the same tree.
+By default every node tries every feature (every column of `X`). With a smaller
+`max_features`, each node tries a random subset of them, drawn from `seed`. Either
+way, fitting the same setup on the same data always gives the same tree.
 
 The type parameters are the loss `L` and the float type `T` (see `float_resolution`)
 used for the data and the fitted tree.
@@ -74,6 +75,17 @@ skips the task check.
 
   Independently of these keywords, a node also becomes a leaf when it is pure
   (classification) or when its targets are constant (regression).
+- `max_features=All`: how many features each node tries. The value is a type, not a
+  number, because it is resolved only at fit time, once the number of features `p` is
+  known: [`All`](@ref) (`p`), [`Sqrt`](@ref) (`floor(√p)`), [`Log2`](@ref)
+  (`floor(log2(p))`), [`Third`](@ref) (`p ÷ 3`), [`Frac(f)`](@ref Frac)
+  (`floor(f * p)`), [`NFeats(k)`](@ref NFeats) (`k`), always clamped to `1:p`. The
+  features are drawn at random at every node, without replacement. If none of them
+  gives a valid split, the node keeps drawing from the rest before becoming a leaf.
+  Subsampling is mostly useful in a random forest (see [`RandomForestSetup`](@ref)).
+- `seed::Int=42`: the seed of the features drawn at each node. With `All` it only
+  decides the order in which the features are tried, which matters only when two
+  features tie for the best split (the first one found is kept).
 - `float_resolution::Type=Float32`: the float type `T` used for the data, the weights,
   the thresholds and the predictions of the fitted tree. Use `Float64` for more
   precision at the cost of memory and speed.

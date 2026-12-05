@@ -6,14 +6,24 @@ CurrentModule = SoleDecisionTrees
 
 A tree is configured with a `DecisionTreeSetup`, which fixes the learning task,
 the splitting criterion (loss), the stopping rules and the floating-point type.
-The setup is then passed to `SoleDecisionTree` together with the data:
+The setup is then passed to `SoleDecisionTree` together with the data, and
+`apply` predicts with the fitted tree:
 
 ```julia
 using SoleDecisionTrees
 
-setup = DecisionTreeSetup(Classifier, Gini; max_depth=8)
-tree  = SoleDecisionTree(setup, X, y)
+setup  = DecisionTreeSetup(Classifier, Gini; max_depth=8)
+tree   = SoleDecisionTree(setup, X, y)
+labels = tree.classlabels[apply(tree, Matrix{Float32}(X))]
 ```
+
+Or in one call, with the loss as a keyword:
+
+```julia
+tree = SoleDecisionTree(Classifier, X, y; loss=Gini, max_depth=8)
+```
+
+Random forests are configured the same way, see [Random forests](@ref).
 
 ## `DecisionTreeSetup`
 
@@ -42,7 +52,9 @@ specifically for the chosen loss and precision.
 | `min_samples_leaf` | `5` | Minimum number of samples in each child. Candidate splits that leave fewer samples on either side are skipped. |
 | `min_samples_split` | `20` | A node with fewer samples than this becomes a leaf. |
 | `min_purity_increase` | `0.01` | Minimum improvement a split must achieve, per unit of (weighted) node size. If the best split improves impurity by less than `min_purity_increase × node size`, the node becomes a leaf. |
-| `balance_weights` | `true` | Classification only. If `true`, the default class weights are computed from the classes in `y` so that every class carries the same total weight (`w_k = n / (K c_k)`). If `false`, every class gets weight 1, so the tree sees the raw class frequencies. Ignored when `w` is passed to `SoleDecisionTree`. |
+| `balance_weights` | `None` | Classification only. How the class weights are computed when `w` is not passed to `SoleDecisionTree`: [`None`](@ref) gives every class weight 1 (raw class frequencies); [`Classes`](@ref) balances them so that every class carries the same total weight (`w_k = n / (K c_k)`); [`SubSamples`](@ref) is the same as `Classes` for a single tree. |
+| `max_features` | `All` | How many features each node tries: [`All`](@ref), [`Sqrt`](@ref), [`Log2`](@ref), [`Third`](@ref), [`Frac(f)`](@ref Frac) or [`NFeats(k)`](@ref NFeats). A type, resolved at fit time from the number of features. |
+| `seed` | `42` | Seed of the features drawn at each node. With `All` it only orders the features, which matters only when two of them tie for the best split. |
 | `float_resolution` | `Float32` | Floating-point type `T` used for the features, thresholds, weights and impurities. |
 
 The defaults for `min_samples_leaf`, `min_samples_split` and
@@ -94,7 +106,7 @@ limit at that order.
 | [`DKM`](@ref) | Two classes only. |
 | [`Hellinger`](@ref) | Two classes only. Robust to class imbalance. |
 | [`Tsallis`](@ref) | Tsallis entropy of order `q`, default `2.5`. |
-| `Renyi` | Rényi entropy of order `q`, default `2.5`. |
+| [`Renyi`](@ref) | Rényi entropy of order `q`, default `2.5`. |
 
 `DKM` and `Hellinger` check at fit time that the target has exactly two
 classes.
@@ -106,6 +118,7 @@ Twoing
 DKM
 Hellinger
 Tsallis
+Renyi
 ```
 
 ### Regression
@@ -126,4 +139,34 @@ FriedmanMSE
 Gamma
 Tweedie
 Poisson
+```
+
+## Fitting and predicting
+
+```@docs
+DecisionTreeSetup
+SoleDecisionTree
+apply
+```
+
+## Features tried at each split
+
+Each rule is a type, resolved at fit time once the number of features `p` is
+known.
+
+```@docs
+All
+Sqrt
+Log2
+Third
+Frac
+NFeats
+```
+
+## Class weights
+
+```@docs
+None
+Classes
+SubSamples
 ```

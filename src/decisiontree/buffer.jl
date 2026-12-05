@@ -64,7 +64,7 @@ end
 
 # Preallocated scratch memory used while growing a regression tree.
 
-# The regression counterpart of [`ClassificationBuffer`](@ref): one buffer per fit,
+# The regression counterpart of `ClassificationBuffer`: one buffer per fit,
 # shared by every node. It has no count vectors because the regression criteria
 # use running sums of the targets, which are computed on the fly. `L` is the
 # splitting criterion and only selects which `split!` method runs. `T` is the

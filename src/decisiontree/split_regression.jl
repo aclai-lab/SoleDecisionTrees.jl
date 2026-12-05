@@ -8,10 +8,11 @@
 #    prediction, and `impurity` is the node's risk in the units of the target.
 # 2. If a stopping rule fires (too few samples, `max_depth` reached, risk
 #    negligible, or all targets equal), store a leaf and return 0.
-# 3. For each feature (every column of `X`), sort the node's rows by that
-#    feature and sweep the thresholds from left to right, keeping the running sums
-#    of the targets on each side (`lsum`, `rsum`). The loss scores every candidate
-#    from those sums alone (`splitscore`), so each one costs O(1).
+# 3. For each feature drawn by `fs` (`fs.mtry` of them, more while no valid split
+#    has been found), sort the node's rows by that feature and sweep the thresholds
+#    from left to right, keeping the running sums of the targets on each side
+#    (`lsum`, `rsum`). The loss scores every candidate from those sums alone
+#    (`splitscore`), so each one costs O(1).
 # 4. If the best split decreases the risk by less than `min_purity_increase` per
 #    observation, store a leaf and return 0. Otherwise reorder the node's rows so
 #    the left ones come first (`partition!`), store the split, and return the
@@ -56,7 +57,8 @@ function split!(
     threshold_lo = threshold_hi = first(X) # zero(T)
 
     visited = 0
-    # stop after every feature: a node whose features are all constant has no split
+    # try `mtry` features, then keep drawing until a valid split is found; stop after
+    # every feature: a node whose features are all constant has no split
     while (visited < fs.mtry || best_feature === 0) && visited < nfeats
         visited += 1
         feature = drawfeature!(fs, visited, rng)

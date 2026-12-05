@@ -1,14 +1,14 @@
 # ---------------------------------------------------------------------------------------- #
 #                                     tie-breaking rules                                   #
 # ---------------------------------------------------------------------------------------- #
-# rules for choosing a class when two or more classes get the same number of votes.
-# trees store only the winning class at each leaf, not the class distribution, so the
-# forest votes by hard majority and soft voting (averaging leaf probabilities) is not
-# available.
-# - `:first`:  the lowest class index wins, i.e. the first label in `classlabels`.
-#              Deterministic; it is what scikit-learn's `argmax` over votes does.
-# - `:random`: a tied class is drawn uniformly at random, as in R's `randomForest`
-#              and Weka. Reproducible through the `rng` keyword.
+# rules for choosing a class when two or more classes get the same number of votes
+# (the `rule` keyword of `apply` on a forest). trees store only the winning class at
+# each leaf, not the class distribution, so the forest votes by hard majority; soft
+# voting (averaging leaf probabilities) is not available.
+# - `First`: the lowest class index wins, i.e. the first label in `classlabels`.
+#            Deterministic; it is what scikit-learn's `argmax` over votes does.
+# - `Rand`:  a tied class is drawn uniformly at random, as in R's `randomForest`
+#            and Weka. Reproducible through the `seed` keyword.
 struct First <: AbstractBestGuess end
 struct Rand <: AbstractBestGuess end
 
@@ -25,8 +25,10 @@ end
 # ---------------------------------------------------------------------------------------- #
 #                                      tree voting                                         #
 # ---------------------------------------------------------------------------------------- #
-# function barriers: `DecisionGraph.graph` is an abstractly typed field, so each tree is
-# walked in its own call, where the graph's concrete type is known.
+# function barriers: `SoleRandomForest.forest` has an abstract element type, so each
+# tree is walked in its own call, where the graph's concrete type is known. `vote!`
+# adds one vote per row for the class its leaf predicts, `sumtrees!` adds the tree's
+# regression prediction to the running sums.
 function vote!(
     votes::Matrix{Int},
     tree::MetaGraph{<:Int,<:SimpleGraph},
@@ -101,7 +103,7 @@ end
 
 # `X` must have the tree's float type `T` and its features in the same columns as the
 # training data. The graph is passed in directly, so these methods also serve as
-# the function barrier for `DecisionGraph.graph`, whose field type is abstract.
+# the function barrier for `SoleDecisionTree.graph`, whose field type is abstract.
 function apply(
     ::Type{L},
     tree::MetaGraph{<:Int,<:SimpleGraph},
@@ -136,9 +138,9 @@ end
 Predict every row of `X` with the fitted decision tree `d`.
 
 For classification it returns a `Vector{Int}` of class indices into the tree's
-`classlabels`; use `d.graph.classlabels[apply(d, X)]` to get the labels. For
-regression it returns a `Vector{T}` of predicted targets, the mean target of the
-leaf each row falls in.
+`classlabels`; use `d.classlabels[apply(d, X)]` to get the labels. For regression it
+returns a `Vector{T}` of predicted targets, the mean target of the leaf each row falls
+in.
 
 `X` must be a `Matrix{T}` with the tree's float type (`Float32` by default) and the
 features in the same columns as the training data. A sample goes to the left child
@@ -148,7 +150,7 @@ of a split when `x[feature] < threshold`, otherwise to the right.
 ```julia
 setup = DecisionTreeSetup(Classifier)
 tree = SoleDecisionTree(setup, X, y)
-labels = tree.graph.classlabels[apply(tree, Matrix{Float32}(X))]
+labels = tree.classlabels[apply(tree, Matrix{Float32}(X))]
 ```
 """
 @inline apply(d::SoleDecisionTree{L,T}, args...) where{L,T} =
@@ -158,21 +160,29 @@ labels = tree.graph.classlabels[apply(tree, Matrix{Float32}(X))]
 #                                   apply random forest                                    #
 # ---------------------------------------------------------------------------------------- #
 """
-    apply(rf::SoleRandomForest, X; tiebreak=:first, rng=Xoshiro(rf.setup.seed))
+    apply(rf::SoleRandomForest, X; rule=First, seed=rf.setup.dtsetup.seed)
 
-Predict every row of `X` with the forest `rf`.
+Predict every row of `X` with the forest `rf`. `X` can be any `AbstractMatrix` or an
+`AbstractDataFrame`, with the features in the same columns as the training data; it
+is converted to the forest's float type.
 
 For classification each tree casts one vote and the class with the most votes is
-returned, as an index into the trees' `classlabels`. When classes tie, `tiebreak`
-chooses among them:
-- `:first` (default): the lowest class index, i.e. the first in `classlabels`, as
-  scikit-learn does;
-- `:random`: one of the tied classes uniformly at random, as R's `randomForest` and
-  Weka do. The draw uses `rng`, seeded by default from the forest's `seed`, so the
-  same call always returns the same predictions.
+returned, as an index into `rf.classlabels`: use `rf.classlabels[apply(rf, X)]` to get
+the labels. When classes tie, `rule` chooses among them (both rules are unexported):
+- `SoleDecisionTrees.First` (default): the lowest class index, i.e. the first in
+  `classlabels`, as scikit-learn does;
+- `SoleDecisionTrees.Rand`: one of the tied classes uniformly at random, as R's
+  `randomForest` and Weka do. The draw uses a generator seeded with `seed`, by default
+  the forest's own seed, so the same call always returns the same predictions.
 
-For regression the prediction is the mean of the trees' predictions; `tiebreak`
-and `rng` are ignored.
+For regression the prediction is the mean of the trees' predictions; `rule` and
+`seed` are ignored.
+
+# Example
+```julia
+forest = SoleRandomForest(Classifier, X, y; ntrees=100, max_features=Sqrt)
+labels = forest.classlabels[apply(forest, X)]
+```
 """
 function apply(
     rf::SoleRandomForest{L,T},

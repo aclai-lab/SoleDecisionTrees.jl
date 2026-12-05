@@ -65,8 +65,9 @@ AbstractLoss
 method's branch, `ClassificationLoss` for `Classifier` and `RegressionLoss` for
 `Regressor`, and throws an `ArgumentError` naming both otherwise.
 
-The loss is stored as the type parameter `L` of `DecisionTreeSetup{L,T}`,
-`SoleDecisionTree{L,T}` and `DecisionGraph{L,T}`. All the scoring functions take
+The loss is stored as the type parameter `L` of `DecisionTreeSetup{L,T}` and
+`SoleDecisionTree{L,T}` (and of `RandomForestSetup{L,T}` and
+`SoleRandomForest{L,T}`). All the scoring functions take
 the loss *type* (`::Type{Gini}`) as their first argument, so Julia compiles a
 separate, fully specialised split search for each criterion. Picking a loss
 costs nothing at run time, and the inner loop contains no dynamic dispatch.
@@ -95,17 +96,16 @@ the left and right sides, ``n^L_k`` and ``n^R_k`` (with ``N_L`` and ``N_R``),
 and updates them as the threshold moves, so scoring one candidate costs
 ``O(K)`` for ``K`` classes, whatever the node size.
 
-!!! note "Class weights default to balanced"
-    The weights are **per class**, not per sample, and unless you pass `w`
-    or set `balance_weights=false` in the setup, they default to *balanced*
-    weights: ``w_k = n / (K\,c_k)``, where ``c_k`` is
-    the number of training samples of class ``k``. Every class then carries the
-    same total weight ``n/K``, as with scikit-learn's
-    `class_weight="balanced"`. So, by default, every criterion on this page
-    sees balanced proportions at the root, not the raw class frequencies. To
-    get the textbook behaviour on raw frequencies, turn balancing off in the
-    setup, `DecisionTreeSetup(Classifier; balance_weights=false)`, or pass unit
-    weights explicitly: `SoleDecisionTree(setup, X, y; w=ones(Float32, nclasses))`.
+!!! note "Class weights"
+    The weights are **per class**, not per sample. A single tree defaults to
+    unit weights (`balance_weights=None`), so every criterion on this page sees
+    the raw class frequencies. With `balance_weights=Classes` the weights are
+    *balanced*: ``w_k = n / (K\,c_k)``, where ``c_k`` is the number of training
+    samples of class ``k``, so every class carries the same total weight
+    ``n/K``, as with scikit-learn's `class_weight="balanced"`. A random forest
+    defaults to `SubSamples`, which balances each tree on its own bootstrap
+    sample. You can also pass the weights explicitly:
+    `SoleDecisionTree(setup, X, y; w=[1.0, 5.0])`.
 
 ### Scoring a classification split
 
@@ -291,8 +291,8 @@ functions).
 - Tends to favour splits that isolate the largest class in its own branch
   (Breiman, 1996). That is usually what you want, but on many-class problems it
   can postpone splits that separate groups of classes.
-- Under raw class frequencies it is dominated by the majority class. The
-  balanced default weights largely offset this.
+- Under raw class frequencies it is dominated by the majority class. Balanced
+  class weights (`balance_weights=Classes`) largely offset this.
 
 **Typical use.** The general-purpose default of CART; a good first choice
 whenever fit time matters.
@@ -486,7 +486,7 @@ node with one class is already a leaf. `noderisk` and `gain` use Gini (see
 fails a check at fit time.
 
 Because each class is normalised by its own total, the score is **invariant to
-class weights**. The balanced default and unit weights give exactly the same
+class weights**. Balanced and unit weights give exactly the same
 Hellinger scores. They differ only in the Gini-scale stopping rule and the leaf
 labels.
 
@@ -573,7 +573,7 @@ care about the dominant one.
 classes and returns ``\log(\sum)/(1-Q)`` (natural log). Skipping empty classes
 gives the right ``q = 0`` limit. The split score is
 ``-(N_L H_q^L + N_R H_q^R)``. As with Tsallis, ``Q = 1`` falls back to the
-Shannon entropy of [`Entropy`](@ref). `Renyi` has no docstring yet.
+Shannon entropy of [`Entropy`](@ref).
 
 **Parameters.** `Q`, default `2.5`. Any finite ``q \ge 0`` is accepted;
 ``q = 0`` gives the Hartley entropy described above. `DecisionTreeSetup`
@@ -895,7 +895,7 @@ vignette); Chaudhuri et al. (1995).
 | [`Twoing`](@ref) | classification | class separation, superclass | — | finds group-of-classes splits; balanced trees | not an impurity (stops on Gini); = Gini for 2 classes | many classes with natural groups |
 | [`Hellinger`](@ref) | binary classification | distance between class distributions | — | skew-insensitive; invariant to class weights | two classes only; stops on Gini | heavy imbalance, raw frequencies |
 | [`Tsallis`](@ref) | classification | additive impurity, power family | `q > 0` (default 2.5) | spans Gini (q=2) and entropy (q→1, used at q = 1); always concave | one more hyperparameter | tuning emphasis on rare vs dominant classes |
-| `Renyi` | classification | additive impurity, log-power family | `q ≥ 0` (default 2.5) | spans Hartley, Shannon, collision, min-entropy | not concave for q > 1 (negative gains); slowest | experiments, preferably q ≤ 1 |
+| [`Renyi`](@ref) | classification | additive impurity, log-power family | `q ≥ 0` (default 2.5) | spans Hartley, Shannon, collision, min-entropy | not concave for q > 1 (negative gains); slowest | experiments, preferably q ≤ 1 |
 | [`Anova`](@ref) | regression | squared error (Gaussian) | — | simple, fast, standard | outliers, skew; unit-dependent stopping | symmetric targets, constant noise (package default) |
 | [`FriedmanMSE`](@ref) | regression | squared error, mean-difference form | — | same splits as Anova, stable score even on raw sums | no advantage over Anova inside the tree | parity with gradient boosting / scikit-learn |
 | [`Gamma`](@ref) | regression | gamma deviance | — | ratio scale; fully scale-free | needs y > 0; sensitive near 0 | positive skewed targets, variance ∝ mean² |
@@ -928,7 +928,7 @@ y3 = [s < 0.55 ? "low" : s < 1.05 ? "mid" : "high" for s in signal]
 yb = [s > 1.25 ? "pos" : "neg" for s in signal]
 
 nnodes(t) = nv(t.graph.graph)
-accuracy(t, X, y) = sum(t.graph.classlabels[apply(t, X)] .== y) / length(y)
+accuracy(t, X, y) = sum(t.classlabels[apply(t, X)] .== y) / length(y)
 
 (count(==("low"), y3), count(==("mid"), y3), count(==("high"), y3)),
 (count(==("pos"), yb), count(==("neg"), yb))
@@ -943,7 +943,7 @@ root split is `(feature, threshold)`.
 for L in (Gini, Entropy, Twoing, Tsallis{2}, Tsallis, Renyi{0.5}, Renyi)
     setup = DecisionTreeSetup(Classifier, L; max_depth=4)
     tree  = SoleDecisionTree(setup, X, y3)
-    root  = tree.graph.graph[1]
+    root  = tree.graph[1]
     println(rpad(string(L), 16),
             "nodes = ", lpad(nnodes(tree), 2),
             "   train acc = ", round(accuracy(tree, X, y3); digits=3),
@@ -952,23 +952,24 @@ end
 ```
 
 `Tsallis{2}` grows the same tree as `Gini` here, as it should, since ``S_2``
-is the Gini impurity. `Twoing` picks a different
-root threshold: it prefers the split that best separates *two groups* of
-classes.
+is the Gini impurity. `Entropy` and `Renyi{0.5}` pick a different root
+threshold. `Twoing` agrees with Gini at the root but grows a different tree
+below it: it prefers the split that best separates *two groups* of classes.
 
 ### Imbalanced binary data: weights and criteria
 
 `yb` has about 11% positives. The loop fits each binary-capable criterion
-twice: with the default balanced class weights, and with unit weights (raw
-frequencies). It reports training accuracy and recall on the positive class.
+twice: with balanced class weights (`Classes`), and with the default unit weights
+(`None`, raw frequencies). It reports training accuracy and recall on the
+positive class.
 
 ```@example losses
 recall(t, X, y) = begin
-    pred = t.graph.classlabels[apply(t, X)]
+    pred = t.classlabels[apply(t, X)]
     sum((pred .== "pos") .& (y .== "pos")) / count(==("pos"), y)
 end
 
-for L in (Gini, Entropy, DKM, Hellinger), (wname, bal) in (("balanced", true), ("unit", false))
+for L in (Gini, Entropy, DKM, Hellinger), (wname, bal) in (("balanced", Classes), ("unit", None))
     setup = DecisionTreeSetup(Classifier, L; max_depth=3, balance_weights=bal)
     tree  = SoleDecisionTree(setup, X, yb)
     println(rpad(string(L), 10), rpad(wname, 9),
@@ -978,8 +979,7 @@ for L in (Gini, Entropy, DKM, Hellinger), (wname, bal) in (("balanced", true), (
 end
 ```
 
-With balanced weights (the default) every criterion already favours the
-minority class. With unit weights, every tree trades recall for accuracy. For
+With balanced weights every criterion already favours the minority class. With unit weights, every tree trades recall for accuracy. For
 DKM and Hellinger the split *ranking* doesn't depend on the weights, but the
 leaf labels (the weighted majority) and the stopping rule do.
 
@@ -1012,7 +1012,7 @@ compare(parent, A, B, (Gini, Entropy, Twoing, DKM, Hellinger))
 
 On raw counts, Gini, entropy and twoing take the small pure leaf. DKM and
 Hellinger prefer the split that captures 75% of the positives. Now the same
-splits with the *balanced* weights the tree would use by default (each class
+splits with *balanced* weights, as `balance_weights=Classes` would give (each class
 reweighted to a total of 500):
 
 ```@example losses
@@ -1070,7 +1070,7 @@ for L in (Anova, FriedmanMSE, Gamma, Tweedie{1.2}, Tweedie{1.8})
     setup = DecisionTreeSetup(Regressor, L; max_depth=1, min_samples_leaf=1,
                               min_samples_split=2, min_purity_increase=0.0)
     tree = SoleDecisionTree(setup, Xr, yr)
-    println(rpad(string(L), 14), "root splits on feature ", tree.graph.graph[1].feature)
+    println(rpad(string(L), 14), "root splits on feature ", tree.graph[1].feature)
 end
 ```
 
@@ -1139,7 +1139,7 @@ for m in (1e2, 1e4, 1e6)
     yp = m .+ [0.5 * (x1[i] > 0.5) + 0.1 * sin(13.0 * i) for i in 1:n]
     roots = map((Anova, FriedmanMSE)) do L
         setup = DecisionTreeSetup(Regressor, L; max_depth=1)
-        root = SoleDecisionTree(setup, X[:, 1:1], yp).graph.graph[1]
+        root = SoleDecisionTree(setup, X[:, 1:1], yp).graph[1]
         round(root.threshold; digits=3)
     end
     println(rpad("mean ≈ $(Int(m))", 15),
@@ -1223,9 +1223,11 @@ current behaviour of the code; they are not design guarantees.
   `float_resolution=Float64`.
 - **Rényi with q > 1 is not concave** (see [Rényi](@ref)), so impurity
   decreases can be negative. The default ``q = 2.5`` is in that range.
-- **Balanced class weights by default** (`balance_weights=true` in the setup).
-  Gini, entropy, twoing, Tsallis and Rényi rank splits differently depending on `w`; DKM and Hellinger rank them
-  the same. For all criteria, `w` affects leaf labels and the stopping rule. See
+- **Class weights change the splits.** A single tree uses unit weights by
+  default (`balance_weights=None`), a random forest balances each tree
+  (`SubSamples`). Gini, entropy, twoing, Tsallis and Rényi rank splits
+  differently depending on `w`; DKM and Hellinger rank them the same. For all
+  criteria, `w` affects leaf labels and the stopping rule. See
   [Classification: weighted class counts](@ref).
 
 ## References

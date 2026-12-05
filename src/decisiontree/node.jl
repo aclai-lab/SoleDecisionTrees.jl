@@ -3,8 +3,9 @@
 # ---------------------------------------------------------------------------------------- #
 #     Node{T<:AbstractFloat}
 
-# One vertex of a fitted tree, as stored in the `MetaGraph` of a
-# [`DecisionGraph`](@ref). It is either an internal split or a leaf.
+# One vertex of a fitted tree, as stored in the `MetaGraph` of a `SoleDecisionTree`
+# (its `graph` field) or of each tree of a `SoleRandomForest`. It is either an
+# internal split or a leaf.
 
 # Nodes are written during fitting by `split!`, once each node's best split has
 # been chosen (or once it has been declared a leaf), with `nodes[id] = Node(...)`.
@@ -81,12 +82,12 @@ end
 #   `X[buffer.idxs[region], :]`. The root covers `1:nobs`. Splitting reorders
 #   `idxs[region]` in place so that the left child's samples come first, which
 #   means both children are again contiguous ranges and no indices are copied.
-# - `features::BitVector`: the features that may be tested at this node. It is
-#   currently always `trues(nfeats)` and is passed unchanged to the children; the
-#   split search iterates over `eachindex(features)`.
+# - `features::BitVector`: reserved for restricting the features a node may test. It
+#   is currently always `trues(nfeats)`, passed unchanged to the children, and not
+#   read: the features tried at a node are drawn by the tree's `FeatureSampler`.
 
 # How the tree is built
-# `SoleDecisionTree` grows the tree depth-first with an explicit stack of
+# `_SoleDecisionTree` grows the tree depth-first with an explicit stack of
 # `(node, parent_id, side)` tuples, starting from `(root, 1, :root)`:
 
 # 1. Pop a node and give it the next id, so ids follow pre-order (a parent, then
@@ -100,7 +101,7 @@ end
 #      with `partition!`, writes a split `Node` at `nodes[id]` and returns
 #      `split_at`, the number of samples on the left side.
 # 3. Add the edge `nodes[parent_id, id] = side`.
-# 4. If `split_at > 0`, [`fork`](@ref) the node and push the right child, then
+# 4. If `split_at > 0`, `fork` the node and push the right child, then
 #    the left one, so the left child is processed next.
 
 # The root's edge is a self-loop `1 → 1` labelled `:root`. Because ids are

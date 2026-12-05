@@ -40,10 +40,9 @@ Forest:
 - `bootstrap::Real=0.7`: the size of each tree's bootstrap sample, as a fraction of
   the rows, in `(0, 1]`, otherwise an `ArgumentError` is thrown. For both
   classification and regression each tree draws `floor(bootstrap * n)` rows with
-  replacement, so some rows appear more than once and others are left out of the
-  tree: those out-of-bag rows are the basis of an out-of-bag (OOB) error estimate.
-  With `1.0` every tree sees all the rows, without resampling, so the trees differ only
-  through `max_features`.
+  replacement, so some rows appear more than once and others (the out-of-bag rows)
+  are left out of the tree. With `1.0` every tree sees all the rows, without
+  resampling, so the trees differ only through `max_features`.
 - `max_features=All`: how many features each node tries. The value is a type,
   not a number, because it is resolved only at fit time, once the number of features
   `p` is known: [`All`](@ref) (`p`), [`Sqrt`](@ref) (`floor(√p)`), [`Log2`](@ref)
@@ -56,8 +55,9 @@ Forest:
   `Sqrt` is Breiman's usual choice for classification and `Third` the one of R's
   `randomForest` for regression.
 - `seed::Int=42`: the seed the generator of every tree is derived from; it draws
-  the tree's rows and the features tried at its nodes. Every fit starts from `seed`, so fitting the same setup on the
-  same data always gives the same forest. Change `seed` to get a different draw.
+  the tree's rows and the features tried at its nodes. Every fit starts from `seed`,
+  so fitting the same setup on the same data always gives the same forest, whatever
+  the number of threads. Change `seed` to get a different draw.
 
 Trees (forwarded to [`DecisionTreeSetup`](@ref)):
 - `max_depth::Int=30`: the maximum depth of each tree, between 1 and 30, otherwise an
@@ -101,8 +101,8 @@ struct RandomForestSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
     function RandomForestSetup{L}(;
         # decision tree related
         max_depth::Int=30,
-        min_samples_leaf::Int=1, # default (Breiman, R) it was 5
-        min_samples_split::Int=10, # from experiments, it was 20
+        min_samples_leaf::Int=1, # Breiman's default; 5 for a single tree
+        min_samples_split::Int=10, # chosen experimentally; 20 for a single tree
         min_purity_increase::Real=0.01,
         # random forest related
         ntrees::Int=20,

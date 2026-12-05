@@ -6,28 +6,28 @@
 # number of features is known, at fit time. Each rule is a subtype of
 # `AbstractFeatsMethod`, and the setups store the rule's type, not an instance. The
 # value of a parametric rule (`Frac{f}`, `NFeats{k}`) is carried as a type
-# parameter, so the setups stay `isbits`, building one never allocates, and
-# `max_features` resolves the rule by dispatch at compile time:
+# parameter, so building a setup never allocates, and `max_feats` resolves the rule
+# by dispatch:
 #
-#   rule              user input                features tried at a node of p features
-#   ---------------   -----------------------   ---------------------------------------
-#   All               :all / nothing            p
-#   Sqrt              :sqrt                     max(1, floor(√p))
-#   Log2              :log2                     max(1, floor(log2 p))
-#   Third             :third                    max(1, floor(p / 3))
-#   Frac{f}           a fraction f in (0, 1]    max(1, floor(f · p))
-#   NFeats{k}         an integer count k ≥ 1    min(k, p)
+#   rule              features tried at a node of p features
+#   ---------------   ---------------------------------------
+#   All               p
+#   Sqrt              max(1, floor(√p))
+#   Log2              max(1, floor(log2 p))
+#   Third             max(1, floor(p / 3))
+#   Frac(f)           max(1, floor(f · p)),  f in (0, 1]
+#   NFeats(k)         min(k, p),             k ≥ 1
 #
-# `:sqrt` is Breiman's default for classification, `:third` is the default of R's
-# `randomForest` for regression (Liaw & Wiener, 2002), `:log2` and the fraction are
-# accepted by scikit-learn.
+# `max_feats` returns the raw formula; `FeatureSampler` clamps it to `1:p`, which
+# gives the bounds in the table. `Sqrt` is Breiman's default for classification,
+# `Third` the default of R's `randomForest` for regression (Liaw & Wiener, 2002),
+# `Log2` and the fraction are accepted by scikit-learn.
 
 """
     All <: AbstractFeatsMethod
 
 Try every feature at each split: `p` features at a node of `p` features. This is a
-plain decision tree, with no feature subsampling. It corresponds to `:all` or
-`nothing` as user input.
+plain decision tree, with no feature subsampling, and the default of both setups.
 
 See also [`Sqrt`](@ref), [`Log2`](@ref), [`Third`](@ref),
 [`Frac`](@ref), [`NFeats`](@ref).
@@ -38,8 +38,7 @@ struct All <: AbstractFeatsMethod end
     Sqrt <: AbstractFeatsMethod
 
 Try `max(1, floor(√p))` features at each split, drawn at random from the `p`
-available. It corresponds to `:sqrt` as user input and is Breiman's default for
-classification forests.
+available. It is Breiman's default for classification forests.
 
 See also [`All`](@ref), [`Log2`](@ref), [`Third`](@ref),
 [`Frac`](@ref), [`NFeats`](@ref).
@@ -50,7 +49,7 @@ struct Sqrt <: AbstractFeatsMethod end
     Log2 <: AbstractFeatsMethod
 
 Try `max(1, floor(log2(p)))` features at each split, drawn at random from the `p`
-available. It corresponds to `:log2` as user input, as accepted by scikit-learn.
+available, as scikit-learn's `max_features="log2"`.
 
 See also [`All`](@ref), [`Sqrt`](@ref), [`Third`](@ref),
 [`Frac`](@ref), [`NFeats`](@ref).
@@ -61,8 +60,8 @@ struct Log2 <: AbstractFeatsMethod end
     Third <: AbstractFeatsMethod
 
 Try `max(1, floor(p / 3))` features at each split, drawn at random from the `p`
-available. It corresponds to `:third` as user input and is the default of R's
-`randomForest` for regression (Liaw & Wiener, 2002).
+available. It is the default of R's `randomForest` for regression (Liaw & Wiener,
+2002).
 
 See also [`All`](@ref), [`Sqrt`](@ref), [`Log2`](@ref),
 [`Frac`](@ref), [`NFeats`](@ref).
@@ -75,7 +74,7 @@ struct Third <: AbstractFeatsMethod end
 
 Try a fraction `f` of the features at each split: `max(1, floor(f * p))` features,
 drawn at random from the `p` available. The fraction is stored as the type parameter
-`f`, so the rule is resolved at compile time.
+`f`.
 
 The constructor checks that `0 < f ≤ 1` and returns the type `Frac{f}`, not an
 instance, since that is what the setups store.
@@ -100,8 +99,7 @@ end
     NFeats(k::Int) -> Type{NFeats{k}}
 
 Try a fixed number `k` of features at each split: `min(k, p)` features, drawn at
-random from the `p` available. The count is stored as the type parameter `k`, so the
-rule is resolved at compile time.
+random from the `p` available. The count is stored as the type parameter `k`.
 
 The constructor checks that `k ≥ 1` and returns the type `NFeats{k}`, not an
 instance, since that is what the setups store.
@@ -131,29 +129,30 @@ end
 # ---------------------------------------------------------------------------------------- #
 #                                     feature sampler                                      #
 # ---------------------------------------------------------------------------------------- #
-#     FeatureSampler{R<:AbstractRNG}
+#     FeatureSampler
 
-# Chooses the features a node's split search tries, in order.
+# Chooses the features a node's split search tries, in order. One sampler is built per
+# tree and shared by all its nodes.
 
-# When `mtry` is the number of features, every feature is tried in its natural order
-# `1, 2, …, p` and the random number generator is never used, so a single tree fitted
-# with the default `max_features=:all` is deterministic and identical to one fitted
-# without a sampler.
+# The features are drawn without replacement by a lazy Fisher-Yates shuffle of
+# `features`: the `k`-th call to `drawfeature!` swaps a uniformly chosen feature among
+# the ones not yet drawn at this node into position `k` and returns it. The shuffle
+# needs no reset between nodes, since any permutation is a valid starting point, and
+# it allocates nothing. The generator is passed to each call, not stored, so a forest
+# can give every tree its own.
 
-# Otherwise the features are drawn without replacement by a lazy Fisher-Yates shuffle
-# of `features`: the `k`-th call to `drawfeature!` swaps a uniformly chosen feature
-# among the ones not yet drawn at this node into position `k` and returns it. The
-# shuffle needs no reset between nodes, since any permutation is a valid starting
-# point, and it allocates nothing.
+# The draws are made even when `mtry` is the number of features (`All`): every
+# feature is then tried, in a random order. The order only decides which of several
+# equally good splits is kept (the first one found), so with `All` the seed matters
+# only when two features tie for the best split.
 
-# The split search keeps drawing past `mtry` features while it has not found a valid
-# split, as scikit-learn does, and constant features do not count towards `mtry`.
-# See the split functions.
+# The split search tries `mtry` features, then keeps drawing while it has not found a
+# valid split, until every feature has been tried (as scikit-learn does). See the
+# split functions.
 
 # Fields
 # - `features::Vector{Int}`: a permutation of `1:p`, shuffled in place.
-# - `mtry::Int`: number of non-constant features to try at each node.
-# - `rng::R`: the random number generator of the tree being fitted.
+# - `mtry::Int`: number of features to try at each node, clamped to `1:p`.
 struct FeatureSampler
     features::Vector{Int}
     mtry::Int

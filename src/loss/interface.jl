@@ -64,8 +64,8 @@ which are pulled towards the majority class.
 
 Two-class problems only — the distance is defined between a pair of
 distributions and has no canonical multiclass form. Fitting it to more than two
-classes fails a check at fit time (an `AssertionError`) rather than returning a
-meaningless tree.
+classes throws an `ArgumentError` at fit time rather than returning a meaningless
+tree.
 
 As with [`Twoing`](@ref), the score is not an impurity, so the improvement used
 for the `min_purity_increase` stopping rule is measured on the Gini scale.
@@ -75,15 +75,38 @@ struct Hellinger <: ClassificationLoss end
 """
     Tsallis <: ClassificationLoss
 
-Tsallis entropy of order q: (1 - ∑ᵢ pᵢ^q) / (q - 1).
-One-parameter family interpolating the two classical criteria:
-q -> 1 recovers Shannon entropy and q = 2 recovers the gini index.
-Concave (hence a valid impurity) for every q > 0; `DecisionTreeSetup` rejects
-q ≤ 0 and a non-finite q with an `ArgumentError`.
+    Tsallis{Q} <: ClassificationLoss
+    Tsallis(q::Real) -> Type{Tsallis{q}}
+
+Tsallis entropy of order `q`, `(1 - Σₖ pₖ^q) / (q - 1)` (default `q = 2.5`).
+
+A one-parameter family that interpolates the two classical criteria: `q → 1` recovers
+the Shannon entropy of [`Entropy`](@ref) (used exactly at `q = 1`) and `q = 2` the
+[`Gini`](@ref) impurity. Larger `q` puts more weight on the dominant class, smaller `q`
+on which classes are present. Concave, hence a proper impurity, for every `q > 0`;
+[`DecisionTreeSetup`](@ref) rejects `q ≤ 0` and a non-finite `q` with an
+`ArgumentError`.
 """
 struct Tsallis{Q} <: ClassificationLoss end
 Tsallis(q::Real) = Tsallis{q}
 
+"""
+    Renyi{Q} <: ClassificationLoss
+    Renyi(q::Real) -> Type{Renyi{q}}
+
+Rényi entropy of order `q`, `log(Σₖ pₖ^q) / (1 - q)` in nats (default `q = 2.5`).
+
+The family spans the Hartley entropy (`q = 0`, the log of the number of classes
+present), the Shannon entropy of [`Entropy`](@ref) (`q → 1`, used exactly at `q = 1`),
+the collision entropy (`q = 2`) and the min-entropy (`q → ∞`).
+[`DecisionTreeSetup`](@ref) accepts any finite `q ≥ 0` and throws an `ArgumentError`
+otherwise.
+
+The Rényi entropy is concave for `0 < q ≤ 1` but not in general for `q > 1`, which
+includes the default: a split can then report a negative impurity decrease, and the
+stopping rule rejects it. Prefer `q ≤ 1`, or [`Tsallis`](@ref), which is concave for
+every `q > 0`.
+"""
 struct Renyi{Q} <: ClassificationLoss end
 Renyi(q::Real) = Renyi{q}
 

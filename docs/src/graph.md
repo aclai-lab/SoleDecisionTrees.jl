@@ -4,9 +4,10 @@ CurrentModule = SoleDecisionTrees
 
 # How the decision graph is built
 
-A fitted `SoleDecisionTree` stores its model as a `DecisionGraph`,
-which wraps a `MetaGraph` from
-[MetaGraphsNext.jl](https://github.com/JuliaGraphs/MetaGraphsNext.jl). This page
+A fitted `SoleDecisionTree` stores its model in its `graph` field, a
+`MetaGraph` from
+[MetaGraphsNext.jl](https://github.com/JuliaGraphs/MetaGraphsNext.jl). Every
+tree of a `SoleRandomForest` is the same kind of graph. This page
 explains how that graph is grown, what it contains, and which invariants the
 rest of the package relies on.
 
@@ -35,7 +36,7 @@ assume that.
 
 ## What the graph contains
 
-The graph is created empty by `make_tree_graph(T)` (in `src/graph.jl`):
+The graph is created empty by `make_tree_graph(T)` (in `src/SoleDecisionTrees.jl`):
 
 ```julia
 MetaGraph(
@@ -54,8 +55,11 @@ MetaGraph(
 | edge data | `Symbol` | `:left` / `:right` for parent → child edges, `:root` for the root's self-loop. |
 | graph data | `String` | Always `"decision tree"` for now. |
 
-`DecisionGraph{L,T}` adds the `featurenames` and `classlabels` needed to
-interpret the nodes. `L` is the loss type and `T` the floating-point type.
+The graph holds only the nodes. The `featurenames` and `classlabels` needed to
+interpret them are stored next to it, in the `SoleDecisionTree{L,T}` (or
+`SoleRandomForest{L,T}`), where `L` is the loss type and `T` the floating-point
+type. A node's `feature` indexes `featurenames`, and a leaf's `outcome` indexes
+`classlabels` for classification.
 
 ### Nodes
 
@@ -76,9 +80,10 @@ Each vertex holds a `Node{T}`:
 
 ## The growing algorithm
 
-Fitting happens in the `SoleDecisionTree(setup, X, y, ...)` constructors in
-`src/decisiontrees/soledecisiontree.jl`. They grow the graph **depth-first**,
-using an explicit stack instead of recursion.
+Fitting happens in `_SoleDecisionTree(setup, X, y, ...)` in
+`src/decisiontree/soledecisiontree.jl`, which every `SoleDecisionTree`
+constructor, and every tree of a forest, ends in. It grows the graph
+**depth-first**, using an explicit stack instead of recursion.
 
 ### Inputs to a split: `BufferNode`
 
@@ -87,7 +92,9 @@ A node that hasn't been split yet is represented by a `BufferNode`:
 - `depth`: distance from the root (the root has depth `0`);
 - `region`: a range of positions in the buffer's `idxs` permutation. The node's
   samples are the rows `X[buffer.idxs[region], :]`;
-- `features`: the features that may be tested (currently always all of them).
+- `features`: reserved for restricting the features a node may test. It is
+  currently always all of them and isn't read: the features tried at a node are
+  drawn by the tree's `FeatureSampler`, according to `max_features`.
 
 A `BufferNode` describes what goes **into** a split. What comes **out** is the
 `Node` written into the graph. Each `BufferNode` is used once and then
@@ -115,7 +122,9 @@ Then, until the stack is empty:
      node already pure, or no split improves purity by at least
      `min_purity_increase`), it writes `nodes[id] = Node(outcome, ...)` and
      returns `0`.
-   - **Split:** otherwise it finds the best `(feature, threshold)`, reorders
+   - **Split:** otherwise it tries the features drawn for the node (all of them
+     with the default `max_features=All`), finds the best `(feature, threshold)`,
+     reorders
      `idxs[node.region]` with `partition!` so that the left samples come first,
      writes `nodes[id] = Node(feature, threshold, ...)` and returns `split_at`,
      the number of samples that went left.

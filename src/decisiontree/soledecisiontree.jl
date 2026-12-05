@@ -4,9 +4,16 @@
 """
     SoleDecisionTree{L,T}
 
-A fitted decision tree: the [`DecisionTreeSetup`](@ref) it was grown with, in `setup`,
-and the tree itself, in `graph`, as a [`DecisionGraph`](@ref). `L` is the loss and `T`
-the float type of the data and the predictions.
+A fitted decision tree. `L` is the loss and `T` the float type of the data and the
+predictions.
+
+# Fields
+- `setup`: the [`DecisionTreeSetup`](@ref) the tree was grown with.
+- `graph`: the tree, a `MetaGraph` (MetaGraphsNext.jl) whose vertices hold the nodes;
+  see the "Decision graph" page of the documentation for its layout.
+- `featurenames::Vector{String}`: the name of each column of the training `X`.
+- `classlabels::Vector{String}`: classification only, the class names in coded order:
+  a predicted class index `k` is the label `classlabels[k]`. Empty for regression.
 
 Build it with [`SoleDecisionTree(setup, X, y)`](@ref SoleDecisionTree) or, in one call,
 with [`SoleDecisionTree(Classifier, X, y; kwargs...)`](@ref SoleDecisionTree).
@@ -26,10 +33,10 @@ struct SoleDecisionTree{L<:AbstractLoss,T<:AbstractFloat} <: AbstractSoleModel
         new{L,T}(setup, graph, featurenames, classlabels)
 end
 
-#     _SoleDecisionTree(setup, X, y, w, featurenames, classlabels) -> DecisionGraph
-#     _SoleDecisionTree(setup, X, y, featurenames)                 -> DecisionGraph
+#     _SoleDecisionTree(setup, X, y, w, featurenames, classlabels; rng) -> MetaGraph
+#     _SoleDecisionTree(setup, X, y, featurenames; rng)                 -> MetaGraph
 
-# Grow one tree and return its `DecisionGraph`. This is the core every public
+# Grow one tree and return its graph. This is the core every public
 # constructor, and every tree of a forest, ends in. `X` and `y` can be views: a forest
 # passes the rows of each tree as views of the whole data, so it is never copied.
 
@@ -37,15 +44,14 @@ end
 # popped from the stack gets the next id, so ids follow a pre-order visit; `split!`
 # either stores the node as a leaf, or stores its split and returns where its rows
 # divide, and the two children are pushed right first so that the left one is grown
-# next. `apply` relies on this order, see `DecisionGraph`.
+# next. `apply` relies on this order (see docs/src/graph.md).
 
-# Every node tries every column of `X`: no features are drawn here. The nodes store
-# `feature` as a column of `X`, and the returned graph keeps all of `featurenames`, so the
-# two always agree.
+# At each node a `FeatureSampler` draws the features to try, at least
+# `max_feats(setup.max_features, nfeats)` of them, from every column of `X`. The nodes
+# store `feature` as a column of `X`, so it always indexes `featurenames` directly.
 
-# `rng` draws the features tried at each node. A single tree seeds it from
-# `setup.seed`; a forest passes each tree its own generator, so that the trees do not
-# all draw the same features.
+# `rng` draws those features. A single tree seeds it from `setup.seed`; a forest passes
+# each tree its own generator, so that the trees do not all draw the same features.
 
 # Classification: `w` holds one weight per class, `classlabels` the class names in
 # coded order. When omitted, `w` follows `setup.balance_weights`, `featurenames` are
@@ -160,9 +166,10 @@ end
     SoleDecisionTree(setup::DecisionTreeSetup, X, y; featurenames)
     SoleDecisionTree(setup::DecisionTreeSetup, X, y; w, featurenames)
 
-Fit a decision tree configured by `setup` on the data `X`, `y`. Every node tries
-every column of `X` and nothing is drawn at random, so the same setup on the same data
-always gives the same tree. Build the setup explicitly, with
+Fit a decision tree configured by `setup` on the data `X`, `y`. Each node tries the
+number of features given by the setup's `max_features` (every column by default),
+drawn from the setup's `seed`, so the same setup on the same data always gives the
+same tree. Build the setup explicitly, with
 [`DecisionTreeSetup`](@ref), when you want to reuse the same configuration across
 several fits; otherwise see the one-call
 [`SoleDecisionTree(Classifier, X, y; kwargs...)`](@ref SoleDecisionTree).
@@ -293,6 +300,9 @@ Forwarded to the setup (see [`DecisionTreeSetup`](@ref) for the details):
   a node.
 - `min_purity_increase::Real=0.01`: the minimum decrease in impurity for a split
   to be kept.
+- `max_features=All`: how many features each node tries, see [`All`](@ref),
+  [`Sqrt`](@ref), [`Log2`](@ref), [`Third`](@ref), [`Frac`](@ref), [`NFeats`](@ref).
+- `seed::Int=42`: the seed of the features drawn at each node.
 - `float_resolution::Type=Float32`: the float type `T` used for the data and the
   fitted tree.
 

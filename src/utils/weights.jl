@@ -78,7 +78,9 @@ struct SubSamples <: AbstractWeights end
 
 # compute class-balancing weights for the encoded labels `y`, which must take
 # values in `1:nclasses`: `w[c]` is the weight of class `c`, chosen so that every
-# class carries the same total weight `n / nclasses`.
+# class carries the same total weight `n / nclasses`. `nclasses` counts only the
+# classes present in `y`; a class code that does not occur gets weight `Inf`, which
+# never enters a sum since no row has that class.
 function balance_weights(::Type{T}, y::AbstractVector{Int}) where {T<:AbstractFloat}
     counts = zeros(Int, maximum(y))
     @inbounds for i in eachindex(y)

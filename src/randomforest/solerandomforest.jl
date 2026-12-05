@@ -1,21 +1,20 @@
-# Since the earlier random decision forests by Tin Kam Ho used the “random subspace method,”
-# where each tree got a random subset of features.
+# The earliest random decision forests, by Tin Kam Ho, used the "random subspace
+# method": each tree got its own random subset of the features.
 
 # “Our method relies on an autonomous, pseudo-random procedure to select a small number
 # of dimensions from a given feature space …”
 # Ho, Tin Kam. “The random subspace method for constructing decision forests.”
 # IEEE transactions on pattern analysis and machine intelligence 20.8 (1998): 832-844.
 
-# However, a few years later, Leo Breiman described the procedure of selecting different
-# subsets of features for each node (while a tree was given the full set of features)
-# Leo Breiman’s formulation has become the “trademark” random forest algorithm that we 
-# typically refer to these days when we speak of “random forest”
+# A few years later, Leo Breiman drew a different subset of the features at each node
+# instead, while every tree is given the full set. His formulation is what "random
+# forest" usually means today.
 
 # “… random forest with random features is formed by selecting at random, at each node,
 # a small group of input variables to split on.”
 # Breiman, Leo. “Random Forests” Machine learning 45.1 (2001): 5-32.
 
-# This project uses exclusively the Breiman's approach.
+# This package uses Breiman's approach only: see `max_features` in `RandomForestSetup`.
 
 # ---------------------------------------------------------------------------------------- #
 #                                 SoleRandomForest struct                                  #
@@ -23,9 +22,16 @@
 """
     SoleRandomForest{L,T}
 
-A fitted random forest: the [`RandomForestSetup`](@ref) it was grown with, in `setup`,
-and its trees, in `forest`, one [`MetaGraph`](@ref) per tree. `L` is the loss and
-`T` the float type of the data and the predictions.
+A fitted random forest. `L` is the loss and `T` the float type of the data and the
+predictions.
+
+# Fields
+- `setup`: the [`RandomForestSetup`](@ref) the forest was grown with.
+- `forest`: the trees, one `MetaGraph` per tree, laid out as the `graph` of a
+  [`SoleDecisionTree`](@ref).
+- `featurenames::Vector{String}`: the name of each column of the training `X`.
+- `classlabels::Vector{String}`: classification only, the class names in coded order:
+  a predicted class index `k` is the label `classlabels[k]`. Empty for regression.
 
 Build it with [`SoleRandomForest(setup, X, y)`](@ref SoleRandomForest) or, in one call,
 with [`SoleRandomForest(Classifier, X, y; kwargs...)`](@ref SoleRandomForest).
@@ -69,9 +75,7 @@ end
 # `_SoleDecisionTree` on views of `X` and `y`, so the data is never copied.
 
 # Classification: each tree draws `floor(bootstrap * nobs)` rows with replacement (a
-# bootstrap sample), or uses every row when `bootstrap == 1.0`. Sampling with
-# replacement leaves some rows out of each tree's sample: those out-of-bag rows are
-# what an out-of-bag (OOB) error estimate is computed on. With
+# bootstrap sample), or uses every row when `bootstrap == 1.0`. With
 # `balance_weights=SubSamples` the class weights are recomputed on each tree's rows,
 # overriding `w`; otherwise every tree uses `w`.
 function SoleRandomForest(
@@ -166,10 +170,11 @@ end
 
 Fit a random forest configured by `setup` on the data `X`, `y`. Each tree is grown
 on its own bootstrap sample of the rows and, at every node, tries its own random
-subset of the columns, both drawn from the setup's `seed`, so the same setup on the same data always gives
-the same forest. Build the setup explicitly, with [`RandomForestSetup`](@ref), when
-you want to reuse the same configuration across several fits; otherwise see the
-one-call
+subset of the columns, both drawn from the setup's `seed`, so the same setup on the
+same data always gives the same forest. The trees are grown in parallel on Julia's
+threads (start Julia with `-t N`). Build the setup explicitly, with
+[`RandomForestSetup`](@ref), when you want to reuse the same configuration across
+several fits; otherwise see the one-call
 [`SoleRandomForest(Classifier, X, y; kwargs...)`](@ref SoleRandomForest).
 
 # Arguments
