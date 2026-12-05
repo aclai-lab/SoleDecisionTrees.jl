@@ -2,36 +2,98 @@ using Test
 using SoleDecisionTrees
 const SDT = SoleDecisionTrees
 
-using BenchmarkTools
-using RDatasets
-using JET
-using InteractiveUtils
+# ---------------------------------------------------------------------------------------- #
+#                                        setup                                             #
+# ---------------------------------------------------------------------------------------- #
+# field values and defaults are covered in setup.jl; here only that building a
+# setup is type stable and does not allocate.
+@testset "DecisionTreeSetup construction" begin
+    @test (@inferred SDT.DecisionTreeSetup(Classifier)) isa
+        SDT.DecisionTreeSetup{Entropy,Float32}
+    @test (@inferred SDT.DecisionTreeSetup(Regressor)) isa
+        SDT.DecisionTreeSetup{Anova,Float32}
+end
 
-iris_df = dataset("datasets", "iris")
-y = iris_df.Species
-Xdf = select(iris_df, Not(:Species))
+# ---------------------------------------------------------------------------------------- #
+#                                       buffers                                            #
+# ---------------------------------------------------------------------------------------- #
+@testset "ClassificationBuffer" begin
+    nobs, nclasses = 10_000, 4
 
-boston = dataset("MASS", "Boston")
-yr = boston.MedV
-Xr = select(boston, Not(:MedV))
+    for (L, T) in ((Entropy, Float32), (Gini, Float64))
+        b = @inferred SDT.ClassificationBuffer{L,T}(nobs, nclasses)
 
-c_config = SDT.DecisionTreeConfig(Classifier)
-# InteractiveUtils.@code_warntype SDT.DecisionTreeConfig(Classifier)
-# @btime SDT.DecisionTreeConfig(Classifier)
-# 227.182 ns (9 allocations: 464 bytes)
-# 212.735 ns (8 allocations: 416 bytes) no longer mutable
-# 1.322 ns (0 allocations: 0 bytes) avoid to allocate rng
-@test_nowarn SDT.DecisionTreeConfig(Classifier)
+        @test b isa SDT.ClassificationBuffer{L,T}
+        @test b.Xf isa Vector{T} && length(b.Xf) == nobs
+        @test b.yf isa Vector{Int} && length(b.yf) == nobs
+        @test b.idxs == 1:nobs
+        for counts in (b.nc, b.ncl, b.ncr)
+            @test counts isa Vector{T} && length(counts) == nclasses
+        end
 
-# ---------------------------------------------------------------------------- #
-InteractiveUtils.@code_warntype SDT.ClassificationBuffer{Entropy,UInt32,Float32}(0x00002710, 0x000003e8, 0x00000004);
-make_cbuf(n, k, f) = SDT.ClassificationBuffer{Entropy,UInt32,Float32}(n, k, f)
-@report_opt make_cbuf(0x00002710, 0x000003e8, 0x00000004)
-@btime SDT.ClassificationBuffer{Entropy,UInt32,Float32}(0x00002710, 0x000003e8, 0x00000004);
+        # each field is its own array: the split search writes them independently
+        @test !(b.nc === b.ncl || b.nc === b.ncr || b.ncl === b.ncr)
+    end
 
-InteractiveUtils.@code_warntype SDT.RegressionBuffer{Anova,UInt32,Float32}(0x00002710, 0x00000004);
-make_rbuf(n, f) = SDT.RegressionBuffer{Anova,UInt32,Float32}(n, f)
-@report_opt make_rbuf(0x00002710, 0x00000004)
-@btime SDT.RegressionBuffer{Anova,UInt32,Float32}(0x00002710, 0x00000004);
-# 206.858 ns (16 allocations: 156.69 KiB)
-# 197.679 ns (13 allocations: 156.59 KiB) unused args undefined
+    # the loss must be a classification loss
+    @test_throws TypeError SDT.ClassificationBuffer{Anova,Float32}(nobs, nclasses)
+end
+
+@testset "RegressionBuffer" begin
+    nobs = 10_000
+
+    for (L, T) in ((Anova, Float32), (FriedmanMSE, Float64))
+        b = @inferred SDT.RegressionBuffer{L,T}(nobs)
+
+        @test b isa SDT.RegressionBuffer{L,T}
+        @test b.Xf isa Vector{T} && length(b.Xf) == nobs
+        @test b.yf isa Vector{T} && length(b.yf) == nobs
+        @test b.idxs == 1:nobs
+    end
+
+    # the loss must be a regression loss
+    @test_throws TypeError SDT.RegressionBuffer{Gini,Float32}(nobs)
+end
+
+# ---------------------------------------------------------------------------------------- #
+#                                    tree nodes                                            #
+# ---------------------------------------------------------------------------------------- #
+@testset "BufferNode and fork" begin
+    features = trues(5)
+    root = SDT.BufferNode(0, 1:100, features)
+
+    @test !ismutabletype(SDT.BufferNode)
+    @test root.depth == 0
+    @test root.region == 1:100
+    @test root.features === features
+
+    l, r = @inferred SDT.fork(root, 30)
+    @test l.region == 1:30
+    @test r.region == 31:100
+    @test l.depth == r.depth == 1
+    @test l.features === r.features === features
+
+    # children of a non-root node stay inside the parent's region
+    ll, lr = SDT.fork(l, 10)
+    @test ll.region == 1:10
+    @test lr.region == 11:30
+    @test ll.depth == lr.depth == 2
+    @test vcat(ll.region, lr.region, r.region) == root.region
+end
+
+@testset "Node" begin
+    split = @inferred SDT.Node(3, 0.5f0, 2, 1.25f0)
+    @test split isa SDT.Node{Float32}
+    @test split.feature == 3
+    @test split.threshold == 0.5f0
+    @test split.depth == 2
+    @test split.impurity == 1.25f0
+
+    leaf = @inferred SDT.Node(2, 4, 0.0)
+    @test leaf isa SDT.Node{Float64}
+    @test leaf.feature == 0
+    @test leaf.threshold == 0
+    @test leaf.depth == 4
+    @test leaf.impurity == 0.0
+    @test leaf.outcome == 2.0
+end
