@@ -97,8 +97,6 @@ struct RandomForestSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
     dtsetup::DecisionTreeSetup{L,T}
     ntrees::Int
     bootstrap::T
-    oob_score::Bool
-    voting::Type{<:AbstractVoting}
 
     function RandomForestSetup{L}(;
         # decision tree related
@@ -111,8 +109,6 @@ struct RandomForestSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
         bootstrap::Real=0.7,
         max_features::Type{F}=All,
         balance_weights::Type{B}=SubSamples,
-        oob_score::Bool=false,
-        voting::Type{<:AbstractVoting}=Hard,
         seed::Int=42,
         float_resolution::Type=Float32
     ) where{L<:AbstractLoss,F<:AbstractFeatsMethod,B<:AbstractWeights}
@@ -134,9 +130,7 @@ struct RandomForestSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
                 float_resolution
             ),
             ntrees,
-            bootstrap,
-            oob_score,
-            voting
+            bootstrap
         )
     end
 end
@@ -172,7 +166,5 @@ function Base.show(
     println(io, "  min_purity_increase : ", tree.min_purity_increase)
     println(io, "  max_features        : ", tree.max_features)
     println(io, "  balance_weights     : ", tree.balance_weights)
-    println(io, "  out of bag          : ", setup.oob_score)
-    println(io, "  voting              : ", setup.voting)
     println(io, "  seed                : ", tree.seed)
 end

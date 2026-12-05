@@ -59,8 +59,6 @@ export All, Sqrt, Log2, Third, Frac, NFeats
 include("utils/features.jl")
 export None, Classes, SubSamples
 include("utils/weights.jl")
-export Hard, Soft
-include("utils/voting.jl")
 
 export DecisionTreeSetup, Classifier, Regressor
 include("decisiontree/setup.jl")
@@ -72,7 +70,7 @@ include("loss/classification.jl")
 include("loss/regression.jl")
 
 # ---------------------------------------------------------------------------------------- #
-#                                        includes                                          #
+#                                        models                                            #
 # ---------------------------------------------------------------------------------------- #
 export SoleDecisionTree, apply
 include("decisiontree/split_classification.jl")
@@ -85,8 +83,5 @@ include("randomforest/solerandomforest.jl")
 
 export apply
 include("utils/apply.jl")
-
-export OOBClassification, OOBRegression, oob_predict
-include("randomforest//oob.jl")
 
 end
