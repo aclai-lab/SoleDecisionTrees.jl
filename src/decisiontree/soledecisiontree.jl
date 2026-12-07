@@ -300,7 +300,7 @@ Forwarded to the setup (see [`DecisionTreeSetup`](@ref) for the details):
   a node.
 - `min_purity_increase::Real=0.01`: the minimum decrease in impurity for a split
   to be kept.
-- `max_features=All`: how many features each node tries, see [`All`](@ref),
+- `max_features=AllFeats`: how many features each node tries, see [`AllFeats`](@ref),
   [`Sqrt`](@ref), [`Log2`](@ref), [`Third`](@ref), [`Frac`](@ref), [`NFeats`](@ref).
 - `seed::Int=42`: the seed of the features drawn at each node.
 - `float_resolution::Type=Float32`: the float type `T` used for the data and the

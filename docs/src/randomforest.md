@@ -31,7 +31,7 @@ The package implements Breiman's (2001) random forest:
 - **Features per node.** Every node draws its own subset of the features, with
   the size set by `max_features`. That is a new draw at each split, not one
   random subspace per tree. `Sqrt` is the usual choice for classification and
-  `Third` for regression. The default, `All`, gives bagged trees.
+  `Third` for regression. The default, `AllFeats`, gives bagged trees.
 - **Class weights.** For classification, `balance_weights=SubSamples` (the
   default) balances each tree's classes on its own bootstrap sample. `Classes`
   balances them once on the whole `y` and `None` uses unit weights.

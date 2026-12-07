@@ -299,8 +299,8 @@ details):
 - `ntrees::Int=20`: the number of trees, at least 1.
 - `bootstrap::Real=0.7`: the size of each tree's bootstrap sample, as a fraction of
   the rows, in `(0, 1]`. The rows are drawn with replacement; `1.0` uses every row.
-- `max_features=All`: how many features each node tries, drawn anew at every node,
-  see [`All`](@ref), [`Sqrt`](@ref), [`Log2`](@ref), [`Third`](@ref), [`Frac`](@ref),
+- `max_features=AllFeats`: how many features each node tries, drawn anew at every node,
+  see [`AllFeats`](@ref), [`Sqrt`](@ref), [`Log2`](@ref), [`Third`](@ref), [`Frac`](@ref),
   [`NFeats`](@ref). `Sqrt` (classification) or `Third` (regression) are the usual
   choices for a forest.
 - `seed::Int=42`: the seed for each tree's rows and features. The same seed on the

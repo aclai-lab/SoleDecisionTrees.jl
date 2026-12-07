@@ -75,15 +75,15 @@ skips the task check.
 
   Independently of these keywords, a node also becomes a leaf when it is pure
   (classification) or when its targets are constant (regression).
-- `max_features=All`: how many features each node tries. The value is a type, not a
+- `max_features=AllFeats`: how many features each node tries. The value is a type, not a
   number, because it is resolved only at fit time, once the number of features `p` is
-  known: [`All`](@ref) (`p`), [`Sqrt`](@ref) (`floor(√p)`), [`Log2`](@ref)
+  known: [`AllFeats`](@ref) (`p`), [`Sqrt`](@ref) (`floor(√p)`), [`Log2`](@ref)
   (`floor(log2(p))`), [`Third`](@ref) (`p ÷ 3`), [`Frac(f)`](@ref Frac)
   (`floor(f * p)`), [`NFeats(k)`](@ref NFeats) (`k`), always clamped to `1:p`. The
   features are drawn at random at every node, without replacement. If none of them
   gives a valid split, the node keeps drawing from the rest before becoming a leaf.
   Subsampling is mostly useful in a random forest (see [`RandomForestSetup`](@ref)).
-- `seed::Int=42`: the seed of the features drawn at each node. With `All` it only
+- `seed::Int=42`: the seed of the features drawn at each node. With `AllFeats` it only
   decides the order in which the features are tried, which matters only when two
   features tie for the best split (the first one found is kept).
 - `float_resolution::Type=Float32`: the float type `T` used for the data, the weights,
@@ -120,7 +120,7 @@ struct DecisionTreeSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
         min_samples_leaf::Int=5,
         min_samples_split::Int=20,
         min_purity_increase::Real=0.01,
-        max_features::Type{F}=All,
+        max_features::Type{F}=AllFeats,
         balance_weights::Type{B}=None,
         seed::Int=42,
         float_resolution::Type=Float32

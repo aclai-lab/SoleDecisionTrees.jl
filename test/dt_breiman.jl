@@ -68,7 +68,7 @@ function br_load(loader, target, task)
     return Matrix{Float64}(Xdf), y, String.(names(Xdf))
 end
 
-rules = [SDT.All, Sqrt, Log2, Third]
+rules = [SDT.AllFeats, Sqrt, Log2, Third]
 seeds = 1:50
 # DecisionTree.jl defaults, so the two trees grow under the same stopping rules
 params = (; min_samples_leaf=1, min_samples_split=2, min_purity_increase=0.0)
@@ -187,7 +187,7 @@ try
                 end
 
                 # every node visits its features in a random order, also with
-                # `max_features=All` (where only tied splits depend on the order):
+                # `max_features=AllFeats` (where only tied splits depend on the order):
                 # the seed alone decides the tree, so refitting with the same seed
                 # must give the same tree
                 sdt_again, _ = fit_pair(
@@ -207,7 +207,7 @@ try
                 # same algorithm, same mtry, ties broken at random by both: the two
                 # packages must be equally good on average over the seeds (within
                 # two standard errors of the gap, or 2 points of accuracy / 5% of
-                # RMSE). with `All` the trees themselves are compared node by node
+                # RMSE). with `AllFeats` the trees themselves are compared node by node
                 # in loss.jl and regression.jl
                 begin
                     gap = br_mean(s.sdt_score) - br_mean(s.dt_score)

@@ -123,7 +123,7 @@ Then, until the stack is empty:
      `min_purity_increase`), it writes `nodes[id] = Node(outcome, ...)` and
      returns `0`.
    - **Split:** otherwise it tries the features drawn for the node (all of them
-     with the default `max_features=All`), finds the best `(feature, threshold)`,
+     with the default `max_features=AllFeats`), finds the best `(feature, threshold)`,
      reorders
      `idxs[node.region]` with `partition!` so that the left samples come first,
      writes `nodes[id] = Node(feature, threshold, ...)` and returns `split_at`,

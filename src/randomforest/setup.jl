@@ -43,9 +43,9 @@ Forest:
   replacement, so some rows appear more than once and others (the out-of-bag rows)
   are left out of the tree. With `1.0` every tree sees all the rows, without
   resampling, so the trees differ only through `max_features`.
-- `max_features=All`: how many features each node tries. The value is a type,
+- `max_features=AllFeats`: how many features each node tries. The value is a type,
   not a number, because it is resolved only at fit time, once the number of features
-  `p` is known: [`All`](@ref) (`p`), [`Sqrt`](@ref) (`floor(√p)`), [`Log2`](@ref)
+  `p` is known: [`AllFeats`](@ref) (`p`), [`Sqrt`](@ref) (`floor(√p)`), [`Log2`](@ref)
   (`floor(log2(p))`), [`Third`](@ref) (`p ÷ 3`), [`Frac(f)`](@ref Frac)
   (`floor(f * p)`), [`NFeats(k)`](@ref NFeats) (`k`, with `1 ≤ k ≤ p`).
   Every node draws its features at random, without replacement, from all `p` (a new
@@ -107,7 +107,7 @@ struct RandomForestSetup{L<:AbstractLoss,T<:AbstractFloat} <: AbstractConfig
         # random forest related
         ntrees::Int=20,
         bootstrap::Real=0.7,
-        max_features::Type{F}=All,
+        max_features::Type{F}=AllFeats,
         balance_weights::Type{B}=SubSamples,
         seed::Int=42,
         float_resolution::Type=Float32

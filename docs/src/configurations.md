@@ -53,8 +53,8 @@ specifically for the chosen loss and precision.
 | `min_samples_split` | `20` | A node with fewer samples than this becomes a leaf. |
 | `min_purity_increase` | `0.01` | Minimum improvement a split must achieve, per unit of (weighted) node size. If the best split improves impurity by less than `min_purity_increase × node size`, the node becomes a leaf. |
 | `balance_weights` | `None` | Classification only. How the class weights are computed when `w` is not passed to `SoleDecisionTree`: [`None`](@ref) gives every class weight 1 (raw class frequencies); [`Classes`](@ref) balances them so that every class carries the same total weight (`w_k = n / (K c_k)`); [`SubSamples`](@ref) is the same as `Classes` for a single tree. |
-| `max_features` | `All` | How many features each node tries: [`All`](@ref), [`Sqrt`](@ref), [`Log2`](@ref), [`Third`](@ref), [`Frac(f)`](@ref Frac) or [`NFeats(k)`](@ref NFeats). A type, resolved at fit time from the number of features. |
-| `seed` | `42` | Seed of the features drawn at each node. With `All` it only orders the features, which matters only when two of them tie for the best split. |
+| `max_features` | `AllFeats` | How many features each node tries: [`AllFeats`](@ref), [`Sqrt`](@ref), [`Log2`](@ref), [`Third`](@ref), [`Frac(f)`](@ref Frac) or [`NFeats(k)`](@ref NFeats). A type, resolved at fit time from the number of features. |
+| `seed` | `42` | Seed of the features drawn at each node. With `AllFeats` it only orders the features, which matters only when two of them tie for the best split. |
 | `float_resolution` | `Float32` | Floating-point type `T` used for the features, thresholds, weights and impurities. |
 
 The defaults for `min_samples_leaf`, `min_samples_split` and
@@ -155,7 +155,7 @@ Each rule is a type, resolved at fit time once the number of features `p` is
 known.
 
 ```@docs
-All
+AllFeats
 Sqrt
 Log2
 Third

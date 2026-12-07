@@ -11,7 +11,7 @@
 #
 #   rule              features tried at a node of p features
 #   ---------------   ---------------------------------------
-#   All               p
+#   AllFeats               p
 #   Sqrt              max(1, floor(√p))
 #   Log2              max(1, floor(log2 p))
 #   Third             max(1, floor(p / 3))
@@ -24,7 +24,7 @@
 # `Log2` and the fraction are accepted by scikit-learn.
 
 """
-    All <: AbstractFeatsMethod
+    AllFeats <: AbstractFeatsMethod
 
 Try every feature at each split: `p` features at a node of `p` features. This is a
 plain decision tree, with no feature subsampling, and the default of both setups.
@@ -32,7 +32,7 @@ plain decision tree, with no feature subsampling, and the default of both setups
 See also [`Sqrt`](@ref), [`Log2`](@ref), [`Third`](@ref),
 [`Frac`](@ref), [`NFeats`](@ref).
 """
-struct All <: AbstractFeatsMethod end
+struct AllFeats <: AbstractFeatsMethod end
 
 """
     Sqrt <: AbstractFeatsMethod
@@ -40,7 +40,7 @@ struct All <: AbstractFeatsMethod end
 Try `max(1, floor(√p))` features at each split, drawn at random from the `p`
 available. It is Breiman's default for classification forests.
 
-See also [`All`](@ref), [`Log2`](@ref), [`Third`](@ref),
+See also [`AllFeats`](@ref), [`Log2`](@ref), [`Third`](@ref),
 [`Frac`](@ref), [`NFeats`](@ref).
 """
 struct Sqrt <: AbstractFeatsMethod end
@@ -51,7 +51,7 @@ struct Sqrt <: AbstractFeatsMethod end
 Try `max(1, floor(log2(p)))` features at each split, drawn at random from the `p`
 available, as scikit-learn's `max_features="log2"`.
 
-See also [`All`](@ref), [`Sqrt`](@ref), [`Third`](@ref),
+See also [`AllFeats`](@ref), [`Sqrt`](@ref), [`Third`](@ref),
 [`Frac`](@ref), [`NFeats`](@ref).
 """
 struct Log2 <: AbstractFeatsMethod end
@@ -63,7 +63,7 @@ Try `max(1, floor(p / 3))` features at each split, drawn at random from the `p`
 available. It is the default of R's `randomForest` for regression (Liaw & Wiener,
 2002).
 
-See also [`All`](@ref), [`Sqrt`](@ref), [`Log2`](@ref),
+See also [`AllFeats`](@ref), [`Sqrt`](@ref), [`Log2`](@ref),
 [`Frac`](@ref), [`NFeats`](@ref).
 """
 struct Third <: AbstractFeatsMethod end
@@ -85,7 +85,7 @@ julia> Frac(0.3)
 Frac{0.3}
 ```
 
-See also [`NFeats`](@ref), [`All`](@ref), [`Sqrt`](@ref).
+See also [`NFeats`](@ref), [`AllFeats`](@ref), [`Sqrt`](@ref).
 """
 struct Frac{v} <: AbstractFeatsMethod end
 function Frac(v::Real)
@@ -110,7 +110,7 @@ julia> NFeats(5)
 NFeats{5}
 ```
 
-See also [`Frac`](@ref), [`All`](@ref), [`Sqrt`](@ref).
+See also [`Frac`](@ref), [`AllFeats`](@ref), [`Sqrt`](@ref).
 """
 struct NFeats{v} <: AbstractFeatsMethod end
 function NFeats(v::Int)
@@ -118,7 +118,7 @@ function NFeats(v::Int)
     return NFeats{v}
 end
 
-@inline max_feats(::Type{All}, nfeats::Int) = nfeats
+@inline max_feats(::Type{AllFeats}, nfeats::Int) = nfeats
 @inline max_feats(::Type{Sqrt}, nfeats::Int) = floor(Int, sqrt(nfeats))
 @inline max_feats(::Type{Log2}, nfeats::Int) = floor(Int, log2(nfeats))
 @inline max_feats(::Type{Third}, nfeats::Int) = nfeats ÷ 3
@@ -141,9 +141,9 @@ end
 # it allocates nothing. The generator is passed to each call, not stored, so a forest
 # can give every tree its own.
 
-# The draws are made even when `mtry` is the number of features (`All`): every
+# The draws are made even when `mtry` is the number of features (`AllFeats`): every
 # feature is then tried, in a random order. The order only decides which of several
-# equally good splits is kept (the first one found), so with `All` the seed matters
+# equally good splits is kept (the first one found), so with `AllFeats` the seed matters
 # only when two features tie for the best split.
 
 # The split search tries `mtry` features, then keeps drawing while it has not found a

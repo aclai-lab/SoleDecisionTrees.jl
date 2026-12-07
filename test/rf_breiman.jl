@@ -65,7 +65,7 @@ function br_load(loader, target, task)
     return Matrix{Float64}(Xdf), y, String.(names(Xdf))
 end
 
-rules = [SDT.All, Sqrt, Log2, Third]
+rules = [SDT.AllFeats, Sqrt, Log2, Third]
 # a forest costs `ntrees` trees per fit: fewer seeds than for single trees
 seeds = 1:10
 ntrees = 20

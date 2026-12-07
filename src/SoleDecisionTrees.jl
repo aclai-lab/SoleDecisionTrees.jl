@@ -55,7 +55,7 @@ include("utils/sort.jl")
 include("decisiontree/node.jl")
 include("decisiontree/buffer.jl")
 
-export All, Sqrt, Log2, Third, Frac, NFeats
+export AllFeats, Sqrt, Log2, Third, Frac, NFeats
 include("utils/features.jl")
 export None, Classes, SubSamples
 include("utils/weights.jl")
