@@ -3,19 +3,18 @@ module SolePostHocExt
 using SoleDecisionTrees
 using SoleDecisionTrees: AbstractSoleModel, AbstractLoss, 
     SoleDecisionTree, SoleRandomForest,
-    ClassificationLoss,
-    RegressionLoss, Rule, RuleCondition, listrules
+    ClassificationLoss, RegressionLoss, Rule, RuleCondition, listrules
 
 using SolePostHoc.Lumen
-using SolePostHoc.Lumen: LumenAtom, LumenNode, LumenEnsemble, ThresholdSpace
-    # LumenEnsemble, MajorityVote, evalop
-import SolePostHoc.Lumen: lumen_shannon, _fillensemble
+using SolePostHoc.Lumen: LumenAtom, LumenNode, ThresholdSpace
+    # MajorityVote, evalop
+import SolePostHoc.Lumen: LumenEnsemble, lumen_shannon, _fillensemble
 
 using SoleModels
-using CategoricalArrays
+using CategoricalArray
 
 function _fillensemble(
-    m::Vector{SoleDecisionTrees.Rule{T,I}},
+    r::Vector{Rule{T,I}},
     # atoms::Vector{LumenAtom{R,T}},
     # nodes::Vector{LumenNode{R}},
     # classes::Vector{S}
@@ -50,18 +49,30 @@ function _fillensemble(
     # return root
 end
 
+# the config form, as SolePostHoc has for `AbstractModel`: index and threshold
+# types come from the config
+@inline LumenEnsemble(
+    ::LumenConfig{R,T},
+    model::AbstractSoleModel
+) where {R<:Unsigned,T<:AbstractFloat} = LumenEnsemble(model, R, T)
+
 function LumenEnsemble(
-    model::SoleRandomForest{L,T},
+    model::SoleRandomForest,
     R::Type{<:Unsigned},
-) where {L<:AbstractLoss,T<:AbstractFloat,S<:CategoricalValue}
+    T::Type{<:AbstractFloat}
+)
     atoms = LumenAtom{R,T}[]
     nodes = LumenNode{R}[]
     roots = R[]
-    classes = S[]
+    # a leaf's class is the levelcode of its outcome (see `_fillensemble`)
+    classes = categorical(model.classlabels; levels=model.classlabels)
 
-    # for m in models(model)
-    #     push!(roots, _fillensemble(m, atoms, nodes, classes))
-    # end
+    rules = listrules(model)
+
+    for r in rules
+        # push!(roots, _fillensemble(m, atoms, nodes, classes))
+        _fillensemble(r, atoms, nodes, classes)
+    end
 
     # vote = MajorityVote(classes, SoleModels.weighted_aggregation(model))
 
