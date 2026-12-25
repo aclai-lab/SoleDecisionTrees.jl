@@ -1,6 +1,6 @@
 name = "SoleDecisionTrees"
 uuid = "9eb65cc3-76f4-4139-8277-49b43858aab4"
-version = "0.1.4-DEV"
+version = "0.1.5-DEV"
 authors = ["Riccardo PASINI", "Marco PERROTTA"]
 
 [deps]
@@ -12,12 +12,20 @@ MetaGraphsNext = "fa8bd995-216d-47f1-8a91-f3b68fbeb377"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 StatsBase = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
 
+[weakdeps]
+SolePostHoc = "cf1aa0c3-12c9-4ebe-9bdc-bd6c2ca79b72"
+SoleModels = "4249d9c7-3290-4ddd-961c-e1d3ec2467f8"
+
+[extensions]
+SolePostHocExt = ["SolePostHoc", "SoleModels"]
+
 [compat]
 CategoricalArrays = "1"
 DataFrames = "1"
 Graphs = "1"
 LinearAlgebra = "1"
 MetaGraphsNext = "0.8"
+SolePostHoc = "0.1"
 Random = "1"
 StatsBase = "0.34"
 julia = "1.11"
