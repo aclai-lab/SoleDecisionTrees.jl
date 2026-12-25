@@ -84,4 +84,7 @@ include("randomforest/solerandomforest.jl")
 export apply
 include("utils/apply.jl")
 
+export listrules, printrules
+include("utils/listrules.jl")
+
 end

@@ -20,6 +20,7 @@ test_suites = [
     ("Loss", ["loss.jl"]),
     ("Regression", ["regression.jl"]),
     ("Apply", ["benchmark_apply.jl"]),
+    ("List Rules", ["listrules.jl"]),
     ("Max Features", ["max_features.jl"]),
     ("Weights", ["weigths.jl"]),
     ("SDT vs DT", ["dt_breiman.jl"]),
