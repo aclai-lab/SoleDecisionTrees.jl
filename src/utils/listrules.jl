@@ -151,6 +151,12 @@ listrules(rf::SoleRandomForest{L,T}) where {L,T} = [
 ]
 
 # ---------------------------------------------------------------------------------------- #
+#                                     rule accessors                                       #
+# ---------------------------------------------------------------------------------------- #
+@inline antecedent(r::Rule) = r.conditions
+@inline consequent(r::Rule) = r.outcome
+
+# ---------------------------------------------------------------------------------------- #
 #                                        printing                                          #
 # ---------------------------------------------------------------------------------------- #
 # a rule prints with its feature names and, for classification, its class label, e.g.

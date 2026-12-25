@@ -25,6 +25,7 @@ test_suites = [
     ("Weights", ["weigths.jl"]),
     ("SDT vs DT", ["dt_breiman.jl"]),
     ("SRF vs DT", ["rf_breiman.jl"]),
+    ("SolePostHoc Ext", ["soleposthoc_ext.jl"]),
 ]
 
 @testset "SoleDecisionTrees.jl" begin
