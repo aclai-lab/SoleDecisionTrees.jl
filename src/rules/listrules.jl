@@ -100,8 +100,14 @@ function listrules(
             d = length(path)
             name = featurenames[node.feature]
             # right first, so the left child is popped next
-            push!(stack, (adj[3], d, RuleCondition(node.feature, name, node.threshold, false)))
-            push!(stack, (adj[2], d, RuleCondition(node.feature, name, node.threshold, true)))
+            push!(
+                stack,
+                (adj[3], d, RuleCondition(node.feature, name, node.threshold, false))
+            )
+            push!(
+                stack,
+                (adj[2], d, RuleCondition(node.feature, name, node.threshold, true))
+            )
         end
     end
 
@@ -113,6 +119,14 @@ end
 # function barrier for the abstractly typed `graph` and `forest` fields.
 @inline outcometype(::Type{<:ClassificationLoss}, ::Type{T}) where {T} = Int
 @inline outcometype(::Type{<:RegressionLoss}, ::Type{T}) where {T} = T
+
+# the two sides of a rule `antecedent ⇒ consequent`, named as in SoleModels:
+# - `antecedent`: the conditions on the path to the leaf, root first, all of which must
+#   hold; empty when the tree is a single leaf;
+# - `consequent`: the leaf's prediction, a class index into `classlabels` for
+#   classification (the class name is `r.label`), the predicted value for regression.
+@inline antecedent(r::Rule) = r.conditions
+@inline consequent(r::Rule) = r.outcome
 
 # ---------------------------------------------------------------------------------------- #
 #                                        listrules                                         #
@@ -150,61 +164,3 @@ listrules(rf::SoleRandomForest{L,T}) where {L,T} = [
     for tree in rf.forest
 ]
 
-# ---------------------------------------------------------------------------------------- #
-#                                     rule accessors                                       #
-# ---------------------------------------------------------------------------------------- #
-@inline antecedent(r::Rule) = r.conditions
-@inline consequent(r::Rule) = r.outcome
-
-# ---------------------------------------------------------------------------------------- #
-#                                        printing                                          #
-# ---------------------------------------------------------------------------------------- #
-# a rule prints with its feature names and, for classification, its class label, e.g.
-# `PetalLength ≥ 2.45 ∧ PetalWidth < 1.75 ⇒ versicolor`
-function Base.show(io::IO, c::RuleCondition)
-    print(io, c.featurename, " ", c.less ? "<" : "≥", " ", c.threshold)
-end
-
-function Base.show(io::IO, r::Rule)
-    if isempty(r.conditions)
-        print(io, "⊤")
-    else
-        join(io, r.conditions, " ∧ ")
-    end
-
-    print(io, " ⇒ ")
-    isempty(r.label) ? print(io, r.outcome) : print(io, r.label)
-end
-
-function printrules(io::IO, rules::Vector{<:Rule})
-    for r in rules
-        show(io, r)
-        println(io)
-    end
-end
-
-"""
-    printrules([io::IO=stdout], d::SoleDecisionTree)
-    printrules([io::IO=stdout], rf::SoleRandomForest)
-
-Print the rules of [`listrules`](@ref), one per line, with the model's feature names
-and, for classification, its class labels:
-
-```
-PetalLength < 2.45 ⇒ setosa
-PetalLength ≥ 2.45 ∧ PetalWidth < 1.75 ⇒ versicolor
-```
-
-For a forest each tree's rules follow a `# tree i` header.
-"""
-printrules(io::IO, d::SoleDecisionTree) = printrules(io, listrules(d))
-
-function printrules(io::IO, rf::SoleRandomForest)
-    for (i, rules) in enumerate(listrules(rf))
-        i > 1 && println(io)
-        println(io, "# tree ", i)
-        printrules(io, rules)
-    end
-end
-
-@inline printrules(m::AbstractSoleModel) = printrules(stdout, m)
