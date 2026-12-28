@@ -1,21 +1,36 @@
 # ---------------------------------------------------------------------------------------- #
 #                                     rule structures                                      #
 # ---------------------------------------------------------------------------------------- #
-#     RuleCondition{T}
+#     Atom{T}
 
 # One test on the path from the root to a leaf: `x[feature] < threshold` when `less`
 # is `true`, `x[feature] ≥ threshold` otherwise. It mirrors the split of the node it
 # comes from: the left child gets the `<` side, the right child the `≥` side.
 # `featurename` is the model's name for column `feature`, kept for printing.
-struct RuleCondition{T<:AbstractFloat}
+struct Atom{T<:AbstractFloat}
     feature::Int
-    featurename::String
     threshold::T
     less::Bool
 end
 
-@inline holds(c::RuleCondition, x::AbstractVector) =
+@inline holds(c::Atom, x::AbstractVector) =
     c.less ? x[c.feature] < c.threshold : !(x[c.feature] < c.threshold)
+
+op(a::Atom) = return a.less ? '<' : '≥'
+# the same condition with the other operator: `x < 10` ↔ `x ≥ 10`
+opposite(a::Atom) = Atom(a.feature, a.threshold, !a.less)
+
+# the names of the features present in `atoms`, in order of first appearance
+Base.unique(atoms::Vector{Atom}) = unique(a.feature for a in atoms)
+
+Base.show(io::IO, a::Atom) = print(io, a.feature, " ", op(a), " ", a.threshold)
+
+# drop the atoms whose opposite is also in `atoms`: together they cover every value,
+# so they say nothing. A feature with no atom left is uninformative.
+function informative_atoms(atoms::Vector{A}) where {A<:Atom}
+    present = Set(atoms)
+    return filter(a -> opposite(a) ∉ present, atoms)
+end
 
 """
     Rule{T,O}
@@ -24,7 +39,7 @@ One root-to-leaf path of a fitted tree, read as
 `if conditions[1] && conditions[2] && … then outcome`.
 
 # Fields
-- `conditions::Vector{RuleCondition{T}}`: the tests met along the path, root first.
+- `conditions::Vector{Atom{T}}`: the tests met along the path, root first.
   Each has a `feature` (a column of `X`), its `featurename`, a `threshold` and `less`:
   `true` for `x[feature] < threshold`, `false` for `x[feature] ≥ threshold`. Empty
   when the tree is a single leaf.
@@ -42,13 +57,21 @@ A sample with a `NaN` feature fails every `<` test, so it follows the `≥` side
 `apply` does.
 """
 struct Rule{T<:AbstractFloat,O<:Real}
-    conditions::Vector{RuleCondition{T}}
+    conditions::Vector{Atom{T}}
     outcome::O
-    label::String
+    # label::UInt16
     leaf::Int
 end
 
-@inline holds(r::Rule, x::AbstractVector) = all(c -> holds(c, x), r.conditions)
+@inline holds(r::R, x::AbstractVector) where {R<:Rule} = all(c -> holds(c, x), r.conditions)
+
+rules(rules::Vector{Vector{R}}) where {R<:Rule} = [ r for r in reduce(vcat, rules)]
+
+# the atoms of a rule, root first
+atoms(rule::R) where {R<:Rule} = rule.conditions
+atoms(rules::Vector{R}) where {R<:Rule} = reduce(vcat, atoms(rule) for rule in rules)
+atoms(rules::Vector{Vector{R}}) where {R<:Rule} =
+    reduce(vcat, atoms(rule) for rule in rules)
 
 # ---------------------------------------------------------------------------------------- #
 #                                   rule graph walking                                     #
@@ -74,15 +97,14 @@ end
 function listrules(
     ::Type{O},
     tree::MetaGraph{<:Int,<:SimpleGraph,<:Any,Node{T}},
-    featurenames::Vector{String},
-    classlabels::Vector{String}
+    classlabels::Vector{UInt16}
 ) where {O<:Real,T<:AbstractFloat}
     fadjlist = tree.graph.fadjlist
     rules = Rule{T,O}[]
-    path = RuleCondition{T}[]
+    path = Atom{T}[]
 
     # the root has no incoming condition: a placeholder, never pushed to `path`
-    stack = Tuple{Int,Int,RuleCondition{T}}[(1, 0, RuleCondition(0, "", zero(T), true))]
+    stack = Tuple{Int,Int,Atom{T}}[(1, 0, Atom(0, zero(T), true))]
 
     while !isempty(stack)
         v, depth, cond = pop!(stack)
@@ -94,19 +116,17 @@ function listrules(
 
         if length(adj) == 1
             outcome = O(node.outcome)
-            label = isempty(classlabels) ? "" : classlabels[outcome]
-            push!(rules, Rule(copy(path), outcome, label, v))
+            push!(rules, Rule(copy(path), outcome, v))
         else
             d = length(path)
-            name = featurenames[node.feature]
             # right first, so the left child is popped next
             push!(
                 stack,
-                (adj[3], d, RuleCondition(node.feature, name, node.threshold, false))
+                (adj[3], d, Atom(node.feature, node.threshold, false))
             )
             push!(
                 stack,
-                (adj[2], d, RuleCondition(node.feature, name, node.threshold, true))
+                (adj[2], d, Atom(node.feature, node.threshold, true))
             )
         end
     end
@@ -125,8 +145,8 @@ end
 #   hold; empty when the tree is a single leaf;
 # - `consequent`: the leaf's prediction, a class index into `classlabels` for
 #   classification (the class name is `r.label`), the predicted value for regression.
-@inline antecedent(r::Rule) = r.conditions
-@inline consequent(r::Rule) = r.outcome
+@inline antecedent(r::R) where {R<:Rule} = r.conditions
+@inline consequent(r::R) where {R<:Rule} = r.label
 
 # ---------------------------------------------------------------------------------------- #
 #                                        listrules                                         #
@@ -156,11 +176,16 @@ rules[1].label                    # == tree.classlabels[rules[1].outcome]
 rules[1].conditions[1].featurename
 ```
 """
-@inline listrules(d::SoleDecisionTree{L,T}) where {L,T} =
-    listrules(outcometype(L, T), d.graph, d.featurenames, d.classlabels)
+function listrules(d::SoleDecisionTree{L,T}) where {L,T}
+    _, class_encoded = encode(d.classlabels)
+    listrules(outcometype(L, T), d.graph, class_encoded)
+end
 
-listrules(rf::SoleRandomForest{L,T}) where {L,T} = [
-    listrules(outcometype(L, T), tree, rf.featurenames, rf.classlabels)
-    for tree in rf.forest
-]
+function listrules(rf::SoleRandomForest{L,T}) where {L,T}
+    _, class_encoded = encode(rf.classlabels)
+    [listrules(outcometype(L, T), tree, class_encoded)
+        for tree in rf.forest
+    ]
+end
+
 
