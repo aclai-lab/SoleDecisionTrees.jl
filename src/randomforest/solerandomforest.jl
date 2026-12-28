@@ -81,7 +81,7 @@ end
 function SoleRandomForest(
     setup::RandomForestSetup{L,T},
     X::AbstractMatrix{T},
-    y::AbstractVector{Int},
+    y::AbstractVector{UInt16},
     w::AbstractVector{T}=balance_weights(setup.dtsetup.balance_weights, T, y),
     featurenames::Vector{String}=defaultnames(size(X, 2)),
     classlabels::Vector{String}=string.(sort!(unique(y)))
@@ -210,12 +210,12 @@ function SoleRandomForest(
     w::AbstractVector=[],
     featurenames::Vector{String}=defaultnames(size(X, 2)),
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
-    classlabels, y_coded = assign(y)
-    isempty(w) && (w = balance_weights(setup.dtsetup.balance_weights, T, y_coded))
+    classlabels, y_encoded = encode(y)
+    isempty(w) && (w = balance_weights(setup.dtsetup.balance_weights, T, y_encoded))
     SoleRandomForest(
         setup,
         X isa Matrix{T} ? X : Matrix{T}(X),
-        y_coded,
+        y_encoded,
         w isa Vector{T} ? w : T.(w),
         featurenames,
         classlabels

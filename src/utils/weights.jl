@@ -63,17 +63,17 @@ struct SubSamples <: AbstractWeights end
 @inline balance_weights(
     ::Type{None},
     ::Type{T},
-    y::Vector{Int}
+    y::Vector{UInt16}
 ) where {T<:AbstractFloat} = ones(T, length(unique(y)))
 @inline balance_weights(
     ::Type{Classes},
     ::Type{T},
-    y::Vector{Int}
+    y::Vector{UInt16}
 ) where {T<:AbstractFloat} = balance_weights(T, y)
 @inline balance_weights(
     ::Type{SubSamples},
     ::Type{T},
-    y::Vector{Int}
+    y::Vector{UInt16}
 ) where {T<:AbstractFloat} = balance_weights(T, y)
 
 # compute class-balancing weights for the encoded labels `y`, which must take
@@ -81,7 +81,7 @@ struct SubSamples <: AbstractWeights end
 # class carries the same total weight `n / nclasses`. `nclasses` counts only the
 # classes present in `y`; a class code that does not occur gets weight `Inf`, which
 # never enters a sum since no row has that class.
-function balance_weights(::Type{T}, y::AbstractVector{Int}) where {T<:AbstractFloat}
+function balance_weights(::Type{T}, y::AbstractVector{UInt16}) where {T<:AbstractFloat}
     counts = zeros(Int, maximum(y))
     @inbounds for i in eachindex(y)
         counts[y[i]] += 1

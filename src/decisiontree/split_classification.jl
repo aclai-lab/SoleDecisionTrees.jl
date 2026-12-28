@@ -24,9 +24,9 @@ function split!(
     node::BufferNode,
     id::Int,
     X::AbstractMatrix{T},
-    y::AbstractVector{Int},
+    y::AbstractVector{UInt16},
     w::Vector{T},
-    classlabels::Vector{String},
+    nclasses::Int,
     fs::FeatureSampler,
     nfeats::Int,
     rng::AbstractRNG
@@ -126,7 +126,7 @@ function split!(
             end
 
             nr = zero(T)
-            @inbounds for lab in 1:length(classlabels)
+            @inbounds for lab in 1:nclasses
                 nr += buffer.ncr[lab]
                 buffer.ncl[lab] = buffer.nc[lab] - buffer.ncr[lab]
             end
@@ -210,7 +210,7 @@ end
 function summarize!(
     buffer::ClassificationBuffer{L,T},
     node::BufferNode,
-    y::AbstractVector{Int},
+    y::AbstractVector{UInt16},
     w::Vector{T}
 ) where {L,T<:AbstractFloat}
     fill!(buffer.nc, zero(T))

@@ -73,9 +73,9 @@ end
 
 # map categorical labels onto integers
 # sort classlabels
-function assign(y::AbstractVector{S}) where {S}
+function encode(y::AbstractVector{S}) where {S}
     classlabels = sort!(unique(y))
-    dict = Dict{S,Int}(v => i for (i, v) in enumerate(classlabels))
+    dict = Dict{S,UInt16}(v => i for (i, v) in enumerate(classlabels))
     return string.(classlabels), [dict[t] for t in y]
 end
 
@@ -91,7 +91,7 @@ end
 function check_data(
     ::Type{L},
     X::AbstractMatrix{T},
-    y::AbstractVector{Int},
+    y::AbstractVector{UInt16},
     featurenames::Vector{String},
     classlabels::Vector{String}
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
@@ -106,7 +106,7 @@ function check_data(
 
     (L === DKM || L === Hellinger) && nclasses !== 2 &&
         throw(ArgumentError("$L is defined for two-class problems only."))
-    return nobs, nfeats
+    return nobs, nfeats, nclasses
 end
 
 function check_data(
@@ -142,7 +142,7 @@ end
 
 function check_missing(
     X::AbstractMatrix{T},
-    y::AbstractVector{<:Union{Int,T}}
+    y::AbstractVector{<:Union{UInt16,T}}
 ) where {T<:AbstractFloat}
     isinvalid(v) =
         ismissing(v) || isnothing(v) || (v isa AbstractFloat && isnan(v))

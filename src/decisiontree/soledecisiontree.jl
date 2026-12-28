@@ -59,16 +59,16 @@ end
 function _SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
     X::AbstractMatrix{T},
-    y::AbstractVector{Int},
+    y::AbstractVector{UInt16},
     w::AbstractVector{T}=balance_weights(setup.balance_weights, T, y),
     featurenames::Vector{String}=defaultnames(size(X, 2)),
     classlabels::Vector{String}=string.(sort!(unique(y)));
     rng::AbstractRNG=Xoshiro(setup.seed)
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
-    nobs, nfeats = check_data(L, X, y, featurenames, classlabels)
+    nobs, nfeats, nclasses = check_data(L, X, y, featurenames, classlabels)
     fs = FeatureSampler(nfeats, max_feats(setup.max_features, nfeats))
 
-    buffer = ClassificationBuffer{L,T}(nobs, length(classlabels))
+    buffer = ClassificationBuffer{L,T}(nobs, nclasses)
     node = BufferNode(0, 1:nobs, trues(nfeats))
     nodes, stack, id = init(T, node)
 
@@ -77,7 +77,7 @@ function _SoleDecisionTree(
         id += 1
 
         split_at = split!(
-            nodes, setup, buffer, node, id, X, y, w, classlabels, fs, nfeats, rng)
+            nodes, setup, buffer, node, id, X, y, w, nclasses, fs, nfeats, rng)
 
         nodes[parent, id] = side
 
@@ -132,7 +132,7 @@ end
 function SoleDecisionTree(
     setup::DecisionTreeSetup{L,T},
     X::AbstractMatrix{T},
-    y::AbstractVector{Int},
+    y::AbstractVector{UInt16},
     w::AbstractVector{T}=balance_weights(setup.balance_weights, T, y),
     featurenames::Vector{String}=defaultnames(size(X, 2)),
     classlabels::Vector{String}=string.(sort!(unique(y)))
@@ -206,12 +206,12 @@ function SoleDecisionTree(
     w::AbstractVector=[],
     featurenames::Vector{String}=defaultnames(size(X, 2)),
 ) where {L<:ClassificationLoss,T<:AbstractFloat}
-    classlabels, y_coded = assign(y)
-    isempty(w) && (w = balance_weights(setup.balance_weights, T, y_coded))
+    classlabels, y_encoded = encode(y)
+    isempty(w) && (w = balance_weights(setup.balance_weights, T, y_encoded))
     SoleDecisionTree(
         setup,
         X isa Matrix{T} ? X : Matrix{T}(X),
-        y_coded,
+        y_encoded,
         w isa Vector{T} ? w : T.(w),
         featurenames,
         classlabels
